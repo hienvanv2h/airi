@@ -12,6 +12,11 @@ export interface VRMMotionOptions {
   metadata?: VRMAnimationMetadata
   /** Seconds of cross-fade between clips; a clip's own `fade` in the metadata wins. */
   fade?: number
+  /**
+   * Seconds spent fading back to the base idle when one non-base clip follows another, before
+   * the next one fades in (0: cross-fade straight across). See fadeTo.
+   */
+  via?: number
   /** Returns a number in [0, 1); injectable for tests. */
   random?: () => number
 }
@@ -43,6 +48,7 @@ export function useVRMMotion(
   options: VRMMotionOptions = {},
 ) {
   const fade = options.fade ?? 0.6
+  const via = options.via ?? 0.35
   const random = options.random ?? Math.random
   const metadata = options.metadata
   const clipFades = new Map(Object.entries(metadata?.clips ?? {})
@@ -66,6 +72,7 @@ export function useVRMMotion(
     if (valid.length > 0)
       emotionNames[emotion] = valid
   }
+  const baseSet = new Set(baseNames)
   const [minInterval, maxInterval] = metadata?.idle.interval ?? DEFAULT_FIDGET_INTERVAL
 
   const currentClip = shallowRef<string>()
@@ -74,6 +81,9 @@ export function useVRMMotion(
   let fidgetIn = 0
   // Who holds the clip, so one owner's release cannot end another owner's hold.
   let holdTag: string | undefined
+  // A clip waiting for the fade back to the base to finish (see fadeTo).
+  let pending: { name: string, restart: boolean, duration: number } | undefined
+  let pendingIn = 0
 
   function pick(names: readonly string[]): string | undefined {
     return names[Math.floor(random() * names.length)] ?? names[0]
@@ -100,11 +110,34 @@ export function useVRMMotion(
   }
 
   /**
-   * Cross-fades to a clip, over `duration` seconds (by default the clip's own fade). Without
+   * Fades to a clip, over `duration` seconds (by default the clip's own fade). Without
    * restart, a clip faded out earlier resumes where it stopped, so a base idle does not jump
    * back to its first frame.
+   *
+   * Between two non-base clips it goes through the base: `via` seconds back to the base, then
+   * the next clip fades in. A straight cross-fade blends each bone's rotation from one pose to
+   * the other, and between two arm poses (a hand at the cheek, a sleeve over the mouth) that
+   * path can sweep a hand through the body; each clip's way in from and out to the base is
+   * posed, so it is clear. A clip with its own fade (a startle) still starts at once.
    */
   function fadeTo(name: string, restart: boolean, duration = fadeOf(name)) {
+    pending = undefined
+    const from = currentClip.value
+    if (via > 0 && current && from !== undefined && from !== name && !baseSet.has(from) && !baseSet.has(name)
+      && !clipFades.has(name) && named.has(name)) {
+      const base = pick(baseNames)
+      if (base && crossFade(base, false, via)) {
+        pending = { name, restart, duration }
+        pendingIn = via
+        // Callers see the clip they asked for; the base is only on the way.
+        currentClip.value = name
+        return true
+      }
+    }
+    return crossFade(name, restart, duration)
+  }
+
+  function crossFade(name: string, restart: boolean, duration: number) {
     const next = actionOf(name)
     if (!next)
       return false
@@ -194,6 +227,15 @@ export function useVRMMotion(
   }
 
   function update(delta: number) {
+    if (pending) {
+      pendingIn -= delta
+      if (pendingIn <= 0) {
+        const { name, restart, duration } = pending
+        pending = undefined
+        crossFade(name, restart, duration)
+      }
+      return
+    }
     if (mode.value === 'base') {
       if (fidgetNames.length === 0)
         return
@@ -216,6 +258,7 @@ export function useVRMMotion(
   }
 
   function dispose() {
+    pending = undefined
     mixer.stopAllAction()
     current = undefined
     currentClip.value = undefined

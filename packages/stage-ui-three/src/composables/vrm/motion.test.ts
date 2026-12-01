@@ -149,6 +149,29 @@ describe('useVRMMotion', () => {
     expect(weightOf('breathing')).toBe(1)
   })
 
+  it('goes through the base between two non-base clips', () => {
+    // ROOT CAUSE:
+    //
+    // A straight cross-fade between two arm poses swept a hand through the body (seen in AIRI).
+    //
+    // We fixed this by fading back to the base first, then into the next clip.
+    const { motion, weightOf, step } = setup(metadata)
+    motion.hold(metadata.think, 'think')
+    step(0.6)
+    expect(weightOf('thinking')).toBe(1)
+
+    motion.playEmotion('angry')
+    expect(motion.currentClip.value).toBe('arms_crossed')
+    step(0.3)
+    // Still on the way back to the base (0.35 s); the next clip has not started.
+    expect(weightOf('arms_crossed')).toBe(0)
+    expect(weightOf('breathing')).toBeGreaterThan(0.8)
+
+    step(0.7)
+    expect(weightOf('arms_crossed')).toBe(1)
+    expect(weightOf('thinking')).toBe(0)
+  })
+
   it('ignores unknown clips', () => {
     const { motion } = setup(metadata)
     expect(motion.play('nope')).toBe(false)
