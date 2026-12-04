@@ -2,6 +2,7 @@ menu:
   labels:
     label:
       show: แสดง
+      hide: ซ่อน
       adjust_sizes: ปรับขนาด
       recommended_size: ขนาดที่แนะนำ (450x600)
       full_height: เต็มความสูง

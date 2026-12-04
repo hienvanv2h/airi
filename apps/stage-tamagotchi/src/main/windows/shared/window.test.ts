@@ -1,6 +1,8 @@
+import type { BrowserWindow } from 'electron'
+
 import { describe, expect, it, vi } from 'vitest'
 
-import { resizeBoundsByDelta, setWindowAlwaysOnTop } from './window'
+import { resizeBoundsByDelta, setWindowAlwaysOnTop, toggleWindowVisibility } from './window'
 
 const mocks = vi.hoisted(() => ({
   isMacOS: false,
@@ -98,5 +100,58 @@ describe('resizeBoundsByDelta', () => {
 
     expect(resizeBoundsByDelta(bounds, { deltaX: 1000, deltaY: 1000, direction: 'nw', minWidth: 300, minHeight: 250 }))
       .toEqual({ x: 200, y: 350, width: 300, height: 250 })
+  })
+})
+
+describe('toggleWindowVisibility', () => {
+  /**
+   * @example
+   * fakeWindow({ visible: true }) // a live window on screen
+   */
+  function fakeWindow(state: { visible: boolean, minimized?: boolean, destroyed?: boolean }) {
+    return {
+      isDestroyed: () => Boolean(state.destroyed),
+      webContents: { isDestroyed: () => false, isCrashed: () => false },
+      isVisible: () => state.visible,
+      isMinimized: () => Boolean(state.minimized),
+      hide: vi.fn(),
+      show: vi.fn(),
+      showInactive: vi.fn(),
+      focus: vi.fn(),
+      restore: vi.fn(),
+    }
+  }
+
+  it('hides a window that is on screen', () => {
+    const window = fakeWindow({ visible: true })
+
+    expect(toggleWindowVisibility(window as unknown as BrowserWindow)).toBe(true)
+    expect(window.hide).toHaveBeenCalledOnce()
+    expect(window.show).not.toHaveBeenCalled()
+  })
+
+  it('shows and focuses a hidden window', () => {
+    const window = fakeWindow({ visible: false })
+
+    expect(toggleWindowVisibility(window as unknown as BrowserWindow)).toBe(false)
+    expect(window.hide).not.toHaveBeenCalled()
+    expect(window.show).toHaveBeenCalledOnce()
+    expect(window.focus).toHaveBeenCalledOnce()
+  })
+
+  it('restores a minimized window instead of hiding it', () => {
+    const window = fakeWindow({ visible: true, minimized: true })
+
+    expect(toggleWindowVisibility(window as unknown as BrowserWindow)).toBe(false)
+    expect(window.restore).toHaveBeenCalledOnce()
+    expect(window.hide).not.toHaveBeenCalled()
+  })
+
+  it('does nothing for a missing or destroyed window', () => {
+    const window = fakeWindow({ visible: true, destroyed: true })
+
+    expect(toggleWindowVisibility(null)).toBe(false)
+    expect(toggleWindowVisibility(window as unknown as BrowserWindow)).toBe(false)
+    expect(window.hide).not.toHaveBeenCalled()
   })
 })

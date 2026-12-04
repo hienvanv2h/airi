@@ -30,6 +30,28 @@ export function toggleWindowShow(window?: BrowserWindow | null): void {
   focusWindow(window)
 }
 
+/**
+ * Hides a window that is on screen, and otherwise shows it like `toggleWindowShow`.
+ *
+ * Use when:
+ * - A tray item should both hide and bring back a window. `toggleWindowShow` only brings it back.
+ *
+ * Returns:
+ * - `true` when the window is now hidden, `false` when it was shown or nothing happened.
+ */
+export function toggleWindowVisibility(window?: BrowserWindow | null): boolean {
+  if (!window || isRendererUnavailable(window))
+    return false
+
+  if (window.isVisible() && !window.isMinimized()) {
+    window.hide()
+    return true
+  }
+
+  toggleWindowShow(window)
+  return false
+}
+
 export function transparentWindowConfig(): BrowserWindowConstructorOptions {
   return {
     frame: false,

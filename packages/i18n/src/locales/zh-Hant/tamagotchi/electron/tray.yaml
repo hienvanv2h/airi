@@ -2,6 +2,7 @@ menu:
   labels:
     label:
       show: 顯示
+      hide: 隱藏
       adjust_sizes: 調整大小
       recommended_size: 建議(450x600)
       full_height: 完整高度

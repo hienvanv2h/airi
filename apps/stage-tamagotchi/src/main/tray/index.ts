@@ -29,7 +29,7 @@ import { showWindow } from '../libs/electron/focus'
 import { Animator } from '../windows/shared/animator'
 import { AppIconVisibility } from '../windows/shared/app-icon'
 import { computeResizedBoundsAnchoredToDominantDisplay } from '../windows/shared/display'
-import { toggleWindowShow } from '../windows/shared/window'
+import { toggleWindowShow, toggleWindowVisibility } from '../windows/shared/window'
 
 const RECOMMENDED_WIDTH = 450
 const RECOMMENDED_HEIGHT = 600
@@ -151,7 +151,13 @@ const setupTrayOnce = once((params: SetupTrayParams): void => {
     const halfWidthTarget = Math.floor(halfHeightTarget * ASPECT_RATIO)
 
     const contextMenu = Menu.buildFromTemplate([
-      { label: params.i18n.t('tamagotchi.electron.tray.menu.labels.label.show'), click: () => toggleWindowShow(params.mainWindow) },
+      // One item hides and shows the main window; its label says what a click does now.
+      {
+        label: params.i18n.t(params.mainWindow.isVisible() && !params.mainWindow.isMinimized()
+          ? 'tamagotchi.electron.tray.menu.labels.label.hide'
+          : 'tamagotchi.electron.tray.menu.labels.label.show'),
+        click: () => toggleWindowVisibility(params.mainWindow),
+      },
       { label: params.i18n.t('settings.pages.modules.mcp-server.terminal.restore'), click: params.terminalApproval.restore },
       { type: 'separator' },
       {
@@ -257,6 +263,11 @@ const setupTrayOnce = once((params: SetupTrayParams): void => {
 
   params.mainWindow.on('resize', rebuildContextMenu)
   params.mainWindow.on('move', rebuildContextMenu)
+  // The show/hide item's label follows the main window, also when it hides on close (Alt+F4).
+  params.mainWindow.on('show', rebuildContextMenu)
+  params.mainWindow.on('hide', rebuildContextMenu)
+  params.mainWindow.on('minimize', rebuildContextMenu)
+  params.mainWindow.on('restore', rebuildContextMenu)
   const visibilityChangeUnListener = params.captionWindow.onVisibilityChanged(rebuildContextMenu)
 
   rebuildContextMenu()
@@ -280,6 +291,10 @@ const setupTrayOnce = once((params: SetupTrayParams): void => {
     // The tray must remain alive until no callback can reach it.
     params.mainWindow.off('resize', rebuildContextMenu)
     params.mainWindow.off('move', rebuildContextMenu)
+    params.mainWindow.off('show', rebuildContextMenu)
+    params.mainWindow.off('hide', rebuildContextMenu)
+    params.mainWindow.off('minimize', rebuildContextMenu)
+    params.mainWindow.off('restore', rebuildContextMenu)
 
     visibilityChangeUnListener()
     stopLocaleEffect()
