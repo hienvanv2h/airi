@@ -2,6 +2,7 @@ menu:
   labels:
     label:
       show: Afficher
+      hide: Masquer
       adjust_sizes: Ajuster les dimensions
       recommended_size: Recommandée (450x600)
       full_height: Pleine hauteur

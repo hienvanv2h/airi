@@ -2,6 +2,7 @@ menu:
   labels:
     label:
       show: Mostrar
+      hide: Ocultar
       adjust_sizes: Ajustar tamaños
       recommended_size: Recomendado (450x600)
       full_height: Altura Completa
