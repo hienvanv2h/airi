@@ -1,0 +1,34 @@
+<script setup lang="ts">
+/**
+ * Mounts the stage parts of the lunari modules that are on.
+ *
+ * The stage page renders this once, beside the stage. Each module gets the stage instance, which reaches the VRM scene
+ * through `vrmViewer()`. A module that is off is not mounted, so it runs nothing.
+ */
+import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
+
+import { useLogg } from '@guiiai/logg'
+import { watch } from 'vue'
+
+import { useLunariModuleEnabled } from './settings'
+
+const props = defineProps<{
+  /** The stage of the page. It is undefined until the stage mounts. */
+  stage?: InstanceType<typeof WidgetStage>
+}>()
+
+const log = useLogg('lunari:stage-host').useGlobalConfig()
+const desktopPetEnabled = useLunariModuleEnabled('desktop-pet')
+
+watch(desktopPetEnabled, enabled => log.log(`desktop-pet is ${enabled ? 'on' : 'off'}`), { immediate: true })
+
+// The VRM viewer comes and goes with the model and the renderer the user picks, so modules must follow it.
+watch(() => props.stage?.vrmViewer() !== undefined, (available) => {
+  log.log(`VRM viewer is ${available ? 'available' : 'gone'}`)
+}, { immediate: true })
+</script>
+
+<template>
+  <!-- The stage parts of the lunari modules mount here, each behind its own switch. -->
+  <div v-if="desktopPetEnabled" hidden data-lunari-module="desktop-pet" />
+</template>
