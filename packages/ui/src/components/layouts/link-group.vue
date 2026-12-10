@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { LinkGroupItemHandle } from './link-group-context'
 
-import { useResizeObserver } from '@vueuse/core'
-import { nextTick, provide, useTemplateRef } from 'vue'
+import { provide, useTemplateRef } from 'vue'
 
 import { linkGroupContextKey } from './link-group-context'
 
@@ -16,33 +15,26 @@ defineProps<{
 const group = useTemplateRef<HTMLElement>('group')
 const items = new Set<LinkGroupItemHandle>()
 
-// The dots of a hovered item sit on the dot grid of the group. The group shifts them by the offset of the item,
-// again when its size changes, as items come or go.
-function alignDots() {
+// The dots of a hovered or focused item sit on the dot grid of the group, so the group aligns only that item, when
+// the pointer or focus enters it. Aligning all items per update forced a layout per group: most of a second for a
+// one-letter settings search.
+function alignDots(event: Event) {
+  const target = event.target
+  if (!(target instanceof Node))
+    return
   for (const item of items) {
     const element = item.element()
-    element?.style.setProperty('--link-group-dot-x', `${-element.offsetLeft}px`)
-    element?.style.setProperty('--link-group-dot-y', `${-element.offsetTop}px`)
-  }
-}
-useResizeObserver(group, alignDots)
-
-// Many items mount in one update, so they share one alignment after it.
-let alignScheduled = false
-function scheduleAlign() {
-  if (alignScheduled)
+    if (!element?.contains(target))
+      continue
+    element.style.setProperty('--link-group-dot-x', `${-element.offsetLeft}px`)
+    element.style.setProperty('--link-group-dot-y', `${-element.offsetTop}px`)
     return
-  alignScheduled = true
-  void nextTick(() => {
-    alignScheduled = false
-    alignDots()
-  })
+  }
 }
 
 provide(linkGroupContextKey, {
   register(item) {
     items.add(item)
-    scheduleAlign()
     return () => items.delete(item)
   },
 })
@@ -74,6 +66,8 @@ defineExpose({ naturalWidth })
       'border-2 border-solid border-neutral-100 dark:border-neutral-800/25',
       'bg-neutral-50 dark:bg-neutral-900',
     ]"
+    @pointerover="alignDots"
+    @focusin="alignDots"
   >
     <!-- The faded icon sits in the bottom-right corner and the edge cuts it, as on the settings category cards. -->
     <div
