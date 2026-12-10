@@ -873,6 +873,9 @@ defineExpose({
    */
   captureFrame: captureCharacterFrame,
   readRenderTargetRegionAtClientPoint,
+  // #region lunari:core — lets lunari modules of the desktop app reach the VRM scene (camera, frame hook, motions)
+  vrmViewer: () => vrmViewerRef.value,
+  // #endregion lunari:core
   setExpression: async (expression: string, intensity = 1) => {
     if (stageModelRenderer.value === 'vrm') {
       await vrmViewerRef.value?.setExpression(expression, intensity)

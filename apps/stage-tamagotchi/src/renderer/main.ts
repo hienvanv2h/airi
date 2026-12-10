@@ -28,6 +28,7 @@ import { electronWindowBackdropUpdate } from '../shared/eventa'
 import { nestFullscreenSurfaces } from './components/fullscreen/surfaces'
 import { createWindowBackdropHost } from './composables/window-backdrop'
 import { createElectronMainAuthBackend } from './libs/electron-auth-backend'
+import { installLunari } from './lunari'
 import { i18n } from './modules/i18n'
 import { resolveRendererWindowContext } from './window-context'
 
@@ -100,6 +101,10 @@ startErrorReporting(app, () => useSettingsAnalytics(pinia).analyticsEnabled, asy
   const { createSentryAdapter } = await import('./modules/sentry')
   return createSentryAdapter(options)
 })
+
+// #region lunari:core — merge lunari strings before the app mounts, see src/renderer/lunari
+installLunari(app)
+// #endregion lunari:core
 
 app
   .use(synced.vue)

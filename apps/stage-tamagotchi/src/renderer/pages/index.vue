@@ -39,6 +39,7 @@ import ControlsIslandRoot from '../components/stage-islands/controls-island/cont
 import ControlsIsland from '../components/stage-islands/controls-island/index.vue'
 import ResourceStatusIsland from '../components/stage-islands/resource-status-island/index.vue'
 import WindowResizeBorder from '../components/window-resize-border.vue'
+import LunariStageHost from '../lunari/shared/LunariStageHost.vue'
 
 import { defaultFullscreenSurface, electronAppIsWayland, electronFullscreenExit, electronFullscreenSetMode, electronMainPageMounted, electronMainWindowEnterFullscreen, electronMainWindowGetFullscreenState, electronMainWindowSetFullscreenBounds, electronOpenInlay, electronOpenOnboarding, electronOpenSettings } from '../../shared/eventa'
 import { fullscreenHostPages, fullscreenSurfaceOf } from '../components/fullscreen/surfaces'
@@ -49,6 +50,7 @@ import { provideFullscreenLayout } from '../composables/use-fullscreen-layout'
 import { usePushToTalkShortcut } from '../composables/use-push-to-talk-shortcut'
 import { useScreenAmbientLight } from '../composables/use-screen-ambient-light'
 import { stageOpaqueAttribute } from '../composables/use-stage-painted-mask'
+import { lunariPointerHeld } from '../lunari/shared/pointer-hold'
 import { useControlsIslandStore } from '../stores/controls-island'
 import { useFullscreenStore } from '../stores/fullscreen'
 import { useStageWindowLifecycleStore } from '../stores/stage-window-lifecycle'
@@ -599,6 +601,15 @@ watch(fullscreenPhase, (phase) => {
  * - {@link setIgnoreMouseEvents}
  */
 function handleFadeOnHoverInteractionChange() {
+  // #region lunari:core — a lunari module that holds the pointer (a drag of the character) keeps the window interactive
+  if (lunariPointerHeld.value) {
+    isIgnoringMouseEvents.value = false
+    shouldFadeOnCursorWithin.value = false
+    setIgnoreMouseEvents([false, { forward: true }])
+    return
+  }
+  // #endregion lunari:core
+
   // Settings cover the work area, so the whole window takes the pointer and the stage never fades.
   if (stagePaused.value || fullscreenActive.value) {
     isIgnoringMouseEvents.value = false
@@ -654,6 +665,9 @@ watch(
   handleFadeOnHoverInteractionChange,
   { immediate: true },
 )
+// #region lunari:core
+watch(lunariPointerHeld, handleFadeOnHoverInteractionChange)
+// #endregion lunari:core
 
 useModelSettingsRuntimeOwner({
   ownerInstanceId: modelSettingsRuntimeOwnerInstanceId,
@@ -752,6 +766,9 @@ const cursorPosition = computed(() => ({
           @select-avatar-model="openSettings({ route: '/settings/models' })"
           @manage-characters="openSettings({ route: '/settings/airi-card' })"
         />
+        <!-- #region lunari:core -->
+        <LunariStageHost :stage="widgetStageRef" />
+        <!-- #endregion lunari:core -->
         <!--
           The line of the chat magnet runs over the character and under the Controls Island. It has no opaque marker: the
           marker covers the whole box of an element, and this box is the whole window.

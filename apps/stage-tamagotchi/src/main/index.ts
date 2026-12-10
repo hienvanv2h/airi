@@ -44,6 +44,7 @@ import { createIOTraceRecordingConfig } from './configs/io-trace-recording'
 import { emitAppBeforeQuit, emitAppWindowAllClosed } from './libs/bootkit/lifecycle'
 import { getRendererRoot, setElectronMainDirname } from './libs/electron/location'
 import { createI18n } from './libs/i18n'
+import { setupLunariModules } from './lunari'
 import { setupAppleSpeechTranscriptionService } from './services/airi/apple-speech-transcription'
 import { setupAppleVisionService } from './services/airi/apple-vision'
 import { setupElectronAuthManager } from './services/airi/auth-manager'
@@ -617,6 +618,17 @@ app.whenReady().then(async () => {
       build: async ({ dependsOn }) => setupDesktopOverlayWindow(dependsOn),
     })
   }
+
+  // #region lunari:core — the custom features of this fork, see src/main/lunari
+  // injeca.start() builds every registered service, so lunari needs no consumer either.
+  injeca.provide('lunari:modules', {
+    build: ({ on }) => {
+      const lunari = setupLunariModules()
+      on('stop', () => lunari.dispose())
+      return lunari
+    },
+  })
+  // #endregion lunari:core
 
   injeca.invoke({
     dependsOn: { mainWindow, tray, serverChannel, airiHttpServer, godotStageManager, pluginHost, mcpManager, approvalGrantHandlers, onboardingWindow: onboardingWindowManager, widgetsWindow: widgetsManager, spotlightWindow, artistryConfig },
