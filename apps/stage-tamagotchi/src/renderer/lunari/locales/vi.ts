@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',
-    'coming-soon': 'Các tùy chọn của module này sẽ có ở giai đoạn đầu tiên của nó. Hiện tại chỉ có công tắc.',
+    'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật. Kéo ở chân hoặc tóc vẫn xoay camera như cũ.',
+    'gravity': {
+      title: 'Rơi khi thả',
+      description: 'Nhân vật rơi xuống taskbar. Tắt thì thả ở đâu đứng ở đó.',
+    },
+    'throw-strength': {
+      title: 'Lực quăng',
+      description: 'Độ xa nhân vật bay đi khi nhả chuột lúc tay còn đang vẩy. 0 là không quăng.',
+    },
+    'show-zones': {
+      title: 'Hiện vùng nắm',
+      description: 'Vẽ các hộp nắm được lên model, để kiểm tra có khớp không.',
+    },
   },
 } satisfies typeof en

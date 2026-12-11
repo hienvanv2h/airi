@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': '데스크톱 컴패니언',
     'description': '캐릭터의 손, 배, 머리, 엉덩이를 잡아 끌거나 던지면 작업 표시줄에 착지합니다.',
-    'coming-soon': '이 모듈의 옵션은 첫 번째 단계에서 추가됩니다. 지금은 스위치만 있습니다.',
+    'hint': '손, 배, 머리, 엉덩이를 잡고 끌어 보세요. 다리나 머리카락을 끌면 예전처럼 카메라가 회전합니다.',
+    'gravity': {
+      title: '놓으면 떨어지기',
+      description: '작업 표시줄 위로 떨어집니다. 끄면 놓은 자리에 그대로 있습니다.',
+    },
+    'throw-strength': {
+      title: '던지는 힘',
+      description: '움직이는 도중에 놓았을 때 날아가는 거리입니다. 0이면 던지지 않습니다.',
+    },
+    'show-zones': {
+      title: '잡을 수 있는 영역 표시',
+      description: '잡을 수 있는 상자를 모델 위에 그려 위치를 확인합니다.',
+    },
   },
 } satisfies typeof en

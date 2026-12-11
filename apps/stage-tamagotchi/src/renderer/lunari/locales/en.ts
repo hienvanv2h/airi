@@ -23,6 +23,18 @@ export default {
   'desktop-pet': {
     'title': 'Desktop companion',
     'description': 'Grab the character by a hand, the body, the head or the hips, throw her, and watch her land on the taskbar.',
-    'coming-soon': 'The options of this module arrive with its first phase. For now, only the switch is here.',
+    'hint': 'Drag her by a hand, the body, the head or the hips. A drag on her legs or hair still turns the camera.',
+    'gravity': {
+      title: 'Fall when released',
+      description: 'She drops onto the taskbar. Off: she stays where you let her go.',
+    },
+    'throw-strength': {
+      title: 'Throw strength',
+      description: 'How far she flies when you let go mid-swing. 0 never throws.',
+    },
+    'show-zones': {
+      title: 'Show grab zones',
+      description: 'Draws the boxes you can grab her by, to check them against the model.',
+    },
   },
 }

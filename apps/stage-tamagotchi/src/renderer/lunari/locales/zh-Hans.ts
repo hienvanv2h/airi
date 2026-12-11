@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': '桌面伙伴',
     'description': '抓住角色的手、肚子、头或腰来拖动、扔出去，看她落在任务栏上。',
-    'coming-soon': '此模块的选项会在它的第一阶段加入。目前只有开关。',
+    'hint': '抓住手、肚子、头或腰来拖动她。拖动腿或头发仍会像以前一样旋转镜头。',
+    'gravity': {
+      title: '松开后掉落',
+      description: '她会落到任务栏上。关闭后，在哪里松开她就停在哪里。',
+    },
+    'throw-strength': {
+      title: '投掷力度',
+      description: '挥动途中松开时她飞出的距离。0 表示不投掷。',
+    },
+    'show-zones': {
+      title: '显示可抓取区域',
+      description: '在模型上画出可以抓取的方框，方便检查位置。',
+    },
   },
 } satisfies typeof en

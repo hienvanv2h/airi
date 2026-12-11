@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': '桌面夥伴',
     'description': '抓住角色的手、肚子、頭或腰來拖動、丟出去，看她落在工作列上。',
-    'coming-soon': '此模組的選項會在它的第一階段加入。目前只有開關。',
+    'hint': '抓住手、肚子、頭或腰來拖動她。拖動腿或頭髮仍會像以前一樣旋轉鏡頭。',
+    'gravity': {
+      title: '放開後掉落',
+      description: '她會落到工作列上。關閉後，在哪裡放開她就停在哪裡。',
+    },
+    'throw-strength': {
+      title: '投擲力道',
+      description: '揮動途中放開時她飛出的距離。0 表示不投擲。',
+    },
+    'show-zones': {
+      title: '顯示可抓取區域',
+      description: '在模型上畫出可以抓取的方框，方便檢查位置。',
+    },
   },
 } satisfies typeof en

@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',
-    'coming-soon': 'Les options de ce module arriveront avec sa première phase. Pour l’instant, seul l’interrupteur est là.',
+    'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches. Un glisser sur ses jambes ou ses cheveux fait toujours tourner la caméra.',
+    'gravity': {
+      title: 'Tomber une fois lâchée',
+      description: 'Elle tombe sur la barre des tâches. Désactivé : elle reste là où vous la lâchez.',
+    },
+    'throw-strength': {
+      title: 'Force du lancer',
+      description: 'Jusqu’où elle s’envole si vous la lâchez en plein mouvement. 0 ne la lance jamais.',
+    },
+    'show-zones': {
+      title: 'Afficher les zones de prise',
+      description: 'Dessine les boîtes par lesquelles vous pouvez l’attraper, pour les comparer au modèle.',
+    },
   },
 } satisfies typeof en

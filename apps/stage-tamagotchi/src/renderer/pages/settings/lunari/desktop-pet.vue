@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { FieldCheckbox } from '@proj-airi/ui'
+import { FieldCheckbox, FieldRange } from '@proj-airi/ui'
 import { useI18n } from 'vue-i18n'
 
+import { useDesktopPetSettings } from '../../../lunari/desktop-pet/settings'
 import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
+const { gravity, throwStrength, showZones } = useDesktopPetSettings()
+
+function formatMultiplier(value: number) {
+  return `×${value.toFixed(1)}`
+}
 </script>
 
 <template>
@@ -16,8 +22,32 @@ const enabled = useLunariModuleEnabled('desktop-pet')
       :description="t('lunari.desktop-pet.description')"
     />
     <p :class="['text-sm text-neutral-500 dark:text-neutral-400']">
-      {{ t('lunari.desktop-pet.coming-soon') }}
+      {{ t('lunari.desktop-pet.hint') }}
     </p>
+
+    <div :class="['flex flex-col gap-6', enabled ? '' : 'pointer-events-none opacity-50']">
+      <FieldCheckbox
+        v-model="gravity"
+        :label="t('lunari.desktop-pet.gravity.title')"
+        :description="t('lunari.desktop-pet.gravity.description')"
+      />
+      <FieldRange
+        v-model="throwStrength"
+        as="div"
+        :min="0"
+        :max="2"
+        :step="0.1"
+        :default-value="1"
+        :format-value="formatMultiplier"
+        :label="t('lunari.desktop-pet.throw-strength.title')"
+        :description="t('lunari.desktop-pet.throw-strength.description')"
+      />
+      <FieldCheckbox
+        v-model="showZones"
+        :label="t('lunari.desktop-pet.show-zones.title')"
+        :description="t('lunari.desktop-pet.show-zones.description')"
+      />
+    </div>
   </div>
 </template>
 

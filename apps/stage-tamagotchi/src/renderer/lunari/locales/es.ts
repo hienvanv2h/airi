@@ -20,6 +20,18 @@ export default {
   'desktop-pet': {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',
-    'coming-soon': 'Las opciones de este módulo llegarán con su primera fase. Por ahora solo está el interruptor.',
+    'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera. Arrastrar sus piernas o su pelo sigue girando la cámara.',
+    'gravity': {
+      title: 'Caer al soltarla',
+      description: 'Cae sobre la barra de tareas. Desactivado: se queda donde la sueltes.',
+    },
+    'throw-strength': {
+      title: 'Fuerza de lanzamiento',
+      description: 'Qué tan lejos vuela si la sueltas en pleno movimiento. 0 nunca la lanza.',
+    },
+    'show-zones': {
+      title: 'Mostrar zonas de agarre',
+      description: 'Dibuja las cajas por las que puedes agarrarla, para compararlas con el modelo.',
+    },
   },
 } satisfies typeof en

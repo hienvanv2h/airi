@@ -10,6 +10,8 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import { useLogg } from '@guiiai/logg'
 import { watch } from 'vue'
 
+import DesktopPet from '../desktop-pet/DesktopPet.vue'
+
 import { useLunariModuleEnabled } from './settings'
 
 const props = defineProps<{
@@ -30,5 +32,5 @@ watch(() => props.stage?.vrmViewer() !== undefined, (available) => {
 
 <template>
   <!-- The stage parts of the lunari modules mount here, each behind its own switch. -->
-  <div v-if="desktopPetEnabled" hidden data-lunari-module="desktop-pet" />
+  <DesktopPet v-if="desktopPetEnabled" :stage="props.stage" />
 </template>

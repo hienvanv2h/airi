@@ -7,6 +7,7 @@ import { createContext } from '@moeru/eventa/adapters/electron/main'
 import { app, ipcMain, shell } from 'electron'
 
 import { lunariCoreGetInfo, lunariCoreOpenDataDir } from '../../shared/lunari/core'
+import { setupDesktopPet } from './desktop-pet'
 
 /** The folder of lunari's own files, inside the app's user data. */
 export function getLunariDataDir(): string {
@@ -36,7 +37,16 @@ export function setupLunariModules() {
       throw new Error(failure)
   })
 
+  // Modules serve their IPC whether they are on or not. A module that is off in the renderer sends nothing, so it runs
+  // nothing here either.
+  const desktopPet = setupDesktopPet(context)
+
   log.log('Lunari modules started')
 
-  return { dispose }
+  return {
+    dispose() {
+      desktopPet.dispose()
+      dispose()
+    },
+  }
 }
