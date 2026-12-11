@@ -10,7 +10,7 @@ import { useEventListener } from '@vueuse/core'
 import { onScopeDispose, watch } from 'vue'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion } from '../../../shared/lunari/desktop-pet'
-import { lunariStageUiHidden } from '../shared/stage-ui'
+import { lunariStageClickThrough, lunariStageUiHidden } from '../shared/stage-ui'
 import { aimCompanionCamera, frameFor, measureReach, snapshotCamera } from './companion-frame'
 
 /** How long the islands stay after a click on her, while the user does nothing with them. */
@@ -104,10 +104,12 @@ export function useCompanionMode(options: {
   })
 
   hideUi()
+  lunariStageClickThrough.value = true
 
   function stop() {
     clearTimeout(hideTimer)
     lunariStageUiHidden.value = false
+    lunariStageClickThrough.value = false
     restoreCamera?.()
     restoreCamera = undefined
     measuredVrm = undefined

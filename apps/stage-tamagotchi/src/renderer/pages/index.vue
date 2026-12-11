@@ -51,7 +51,7 @@ import { usePushToTalkShortcut } from '../composables/use-push-to-talk-shortcut'
 import { useScreenAmbientLight } from '../composables/use-screen-ambient-light'
 import { stageOpaqueAttribute } from '../composables/use-stage-painted-mask'
 import { lunariPointerHeld } from '../lunari/shared/pointer-hold'
-import { lunariStageUiHidden } from '../lunari/shared/stage-ui'
+import { lunariStageClickThrough, lunariStageUiHidden } from '../lunari/shared/stage-ui'
 import { useControlsIslandStore } from '../stores/controls-island'
 import { useFullscreenStore } from '../stores/fullscreen'
 import { useStageWindowLifecycleStore } from '../stores/stage-window-lifecycle'
@@ -631,7 +631,9 @@ function handleFadeOnHoverInteractionChange() {
   // Waiting for the debounce on the way in would leave the button click-through for
   // 250ms, which the pixel hit test reads as blank canvas and passes to the app below.
   const insideControls = !isOutside.value || !isOutsideFor250Ms.value
-  const nearBorder = isAroundWindowBorder.value || isAroundWindowBorderFor250Ms.value
+  // #region lunari:desktop-pet — the companion lets clicks through near the edges too; she is never resized by hand
+  const nearBorder = !lunariStageClickThrough.value && (isAroundWindowBorder.value || isAroundWindowBorderFor250Ms.value)
+  // #endregion lunari:desktop-pet
 
   if (insideControls || nearBorder) {
     // Inside interactive controls or near resize border: do NOT ignore events
@@ -641,7 +643,9 @@ function handleFadeOnHoverInteractionChange() {
   }
   else {
     const interaction = resolveFadeOnHoverInteraction({
-      alwaysOnTop: alwaysOnTop.value,
+      // #region lunari:desktop-pet — the companion lets clicks on empty pixels through, pinned or not
+      alwaysOnTop: alwaysOnTop.value || lunariStageClickThrough.value,
+      // #endregion lunari:desktop-pet
       cursorInsideWindow: !isOutsideWindow.value,
       // NOTICE:
       // On native Wayland the polled cursor position can stick stale (#2521),
@@ -669,6 +673,9 @@ watch(
 // #region lunari:core
 watch(lunariPointerHeld, handleFadeOnHoverInteractionChange)
 // #endregion lunari:core
+// #region lunari:desktop-pet
+watch(lunariStageClickThrough, handleFadeOnHoverInteractionChange)
+// #endregion lunari:desktop-pet
 
 useModelSettingsRuntimeOwner({
   ownerInstanceId: modelSettingsRuntimeOwnerInstanceId,

@@ -5,6 +5,8 @@ import type { StageVrm as VRM, StageVrmBoneName as VRMHumanBoneName } from './vr
 
 import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 
+import { forEachDrawnVertex } from './mesh-measure'
+
 /** Upstream sizes its click colliders against a model of this height, so lunari does too. */
 const REFERENCE_MODEL_HEIGHT = 1.6
 
@@ -52,6 +54,21 @@ const SEGMENTS: SegmentCollider[] = [
 ]
 
 const UP = new Vector3(0, 1, 0)
+
+/**
+ * The bottom of a shoe, as points in the space of its foot bone.
+ *
+ * They set how low she reaches on the screen. A box around the shoe would reach lower: its corner takes the height of
+ * the heel at the depth of the toes, nearer to the camera, which draws it below every point of the real shoe.
+ */
+interface Sole {
+  foot: Object3D
+  points: Vector3[]
+}
+
+/** How high above the lowest point of a shoe its sole reaches, for a 1.6 m model. The toes curve up a little. */
+const SOLE_BAND = 0.03
+const MAX_SOLE_POINTS = 96
 
 export interface PetColliderSet {
   readonly meshes: readonly Mesh[]
@@ -124,6 +141,7 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
     meshes.push(addBox(from, segment.zone, new Vector3(segment.width * scale, length, segment.depth * scale), center, direction))
   }
 
+  let soles: Sole[] = []
   const hips = bone('hips')
   const leftLeg = bone('leftUpperLeg')
   const rightLeg = bone('rightUpperLeg')
@@ -134,22 +152,7 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
     const center = new Vector3(0, legs.y - 0.02 * scale, 0)
     meshes.push(addBox(hips, 'hips', new Vector3(legWidth + 0.14 * scale, 0.2 * scale, 0.22 * scale), center))
 
-    // Each foot box reaches from the ankle down to the ground, the origin of the model, so its bottom is the sole.
-    for (const side of ['left', 'right'] as const) {
-      const foot = bone(`${side}Foot`)
-      const ankle = foot && endInRest(hips, foot)
-      if (!foot || !ankle)
-        continue
-      const ankleHeight = hips.position.y + ankle.y
-      const toes = bone(`${side}Toes`)
-      const toesOffset = toes ? endInRest(foot, toes) : undefined
-      const reach = toesOffset ? toesOffset.z : 0
-      const length = Math.abs(reach) + 0.1 * scale
-      if (ankleHeight <= 0)
-        continue
-      const center = new Vector3(toesOffset ? toesOffset.x / 2 : 0, -ankleHeight / 2, reach / 2)
-      meshes.push(addBox(foot, 'leg', new Vector3(0.1 * scale, ankleHeight, length), center))
-    }
+    soles = addFeet(vrm, hips, scale, meshes)
   }
 
   const raycaster = new Raycaster()
@@ -182,6 +185,7 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
       let bottom = -Infinity
       for (const mesh of meshes) {
         const box = mesh.geometry.boundingBox ?? (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox!)
+        const isFoot = mesh.userData.lunariFoot === true
         for (let i = 0; i < 8; i++) {
           corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
           corner.applyMatrix4(mesh.matrixWorld).project(camera)
@@ -190,7 +194,15 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
           left = Math.min(left, x)
           right = Math.max(right, x)
           top = Math.min(top, y)
-          bottom = Math.max(bottom, y)
+          // The soles below say how low a measured shoe reaches.
+          if (!isFoot)
+            bottom = Math.max(bottom, y)
+        }
+      }
+      for (const sole of soles) {
+        for (const point of sole.points) {
+          corner.copy(point).applyMatrix4(sole.foot.matrixWorld).project(camera)
+          bottom = Math.max(bottom, rect.top + (1 - corner.y) / 2 * rect.height)
         }
       }
       if (![left, top, right, bottom].every(Number.isFinite))
@@ -214,6 +226,58 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
  * A normalized bone keeps its rest offset in `position` and has no rotation at rest, so the offsets of the bones
  * between them add up.
  */
+/**
+ * Adds a box around each shoe: the drawn vertices below that ankle, nearer to it than to the other one. Its bottom is
+ * the real sole, which stands her on the taskbar; a box guessed from the bones stops a few pixels away from it.
+ *
+ * The box sits in the space of the normalized foot bone, which turns as the foot turns, so it fits in any pose.
+ */
+function addFeet(vrm: VRM, hips: Object3D, scale: number, meshes: Mesh[]): Sole[] {
+  const feet = (['left', 'right'] as const).map(side => vrm.humanoid?.getNormalizedBoneNode(`${side}Foot`) ?? undefined)
+  const [left, right] = feet
+  if (!left || !right)
+    return []
+
+  const ankles = [left.getWorldPosition(new Vector3()), right.getWorldPosition(new Vector3())]
+  const reach = 0.25 * scale * (vrm.scene.getWorldScale(new Vector3()).y || 1)
+  const boxes = [new Box3(), new Box3()]
+  const points: Vector3[][] = [[], []]
+  forEachDrawnVertex(vrm, (vertex) => {
+    const side = vertex.distanceToSquared(ankles[0]) <= vertex.distanceToSquared(ankles[1]) ? 0 : 1
+    const ankle = ankles[side]
+    if (vertex.y > ankle.y || Math.hypot(vertex.x - ankle.x, vertex.z - ankle.z) > reach)
+      return
+    const local = feet[side]!.worldToLocal(vertex.clone())
+    boxes[side].expandByPoint(local)
+    points[side].push(local)
+  })
+
+  const soles: Sole[] = []
+  boxes.forEach((box, side) => {
+    const foot = feet[side]!
+    if (!box.isEmpty()) {
+      const mesh = addBox(foot, 'leg', box.getSize(new Vector3()), box.getCenter(new Vector3()))
+      mesh.userData.lunariFoot = true
+      meshes.push(mesh)
+      soles.push({ foot, points: solePoints(points[side], box.min.y + SOLE_BAND * scale) })
+      return
+    }
+    // A model with no mesh under the ankle: a box from the ankle down to the origin of the model.
+    const ankle = endInRest(hips, foot)
+    const ankleHeight = ankle ? hips.position.y + ankle.y : 0
+    if (ankleHeight > 0)
+      meshes.push(addBox(foot, 'leg', new Vector3(0.1 * scale, ankleHeight, 0.2 * scale), new Vector3(0, -ankleHeight / 2, 0.03 * scale)))
+  })
+  return soles
+}
+
+/** The vertices of a shoe up to `maxY` above its sole, at most `MAX_SOLE_POINTS` of them, spread along it. */
+function solePoints(points: Vector3[], maxY: number): Vector3[] {
+  const low = points.filter(point => point.y <= maxY)
+  const step = Math.max(1, Math.ceil(low.length / MAX_SOLE_POINTS))
+  return low.filter((_, i) => i % step === 0)
+}
+
 function endInRest(from: Object3D, end: Object3D): Vector3 | undefined {
   const sum = new Vector3()
   for (let node: Object3D | null = end; node; node = node.parent) {

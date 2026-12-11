@@ -8,6 +8,11 @@ import { screen } from 'electron'
 import { createVelocityTracker, isThrow, releaseBody, stepBody } from './physics'
 
 const TICK_MS = 16
+/**
+ * How far, in DIP, her soles may move off the floor she landed on and still stand on it. Her idle pose lifts them a
+ * few pixels. Farther than this, something else moved the window, and she no longer stands there.
+ */
+const STANDING_REACH = 24
 
 /**
  * Moves one window while the user drags the character in it, and while she falls after the release.
@@ -27,6 +32,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   /** The cursor relative to the window corner when the drag began. */
   let grabOffset = { x: 0, y: 0 }
   let body: PetBody | undefined
+  /** The screen y of the floor she landed on, while she still stands there. */
+  let standingOn: number | undefined
   /** The work area of the display she falls on, picked at the release. */
   let workArea: Rectangle | undefined
   const hand = createVelocityTracker()
@@ -126,10 +133,30 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         emit({ state: 'falling', landing: result.landed })
       if (result.settled) {
         stopLoop()
+        standingOn = body.grounded ? workArea.y + workArea.height : undefined
         body = undefined
         setState({ state: 'idle' })
       }
     }
+  }
+
+  /**
+   * Keeps her soles on the floor she landed on as her pose moves them: the lowest point of her body moves with the idle
+   * pose, and a new scale of the window moves it too.
+   */
+  function keepStanding() {
+    if (standingOn === undefined || state !== 'idle' || !bodyBounds || window.isDestroyed())
+      return
+    const bounds = window.getBounds()
+    const gap = standingOn - (bounds.y + bodyBounds.bottom)
+    if (Math.abs(gap) < 1)
+      return
+    if (Math.abs(gap) > STANDING_REACH) {
+      standingOn = undefined
+      return
+    }
+    rememberSize(bounds)
+    moveTo(bounds.x, bounds.y + gap)
   }
 
   /** A window that fills its display is in AIRI's fullscreen mode. Dragging it would break that mode. */
@@ -145,6 +172,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
 
     setBodyBounds(next: DesktopPetBodyBounds) {
       bodyBounds = next
+      keepStanding()
     },
 
     grabStart(): boolean {
@@ -155,6 +183,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         return false
       // A grab can catch her in the air. The fall stops, and the hand takes over from where she is.
       body = undefined
+      standingOn = undefined
       rememberSize(bounds)
       const cursor = screen.getCursorScreenPoint()
       grabOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }

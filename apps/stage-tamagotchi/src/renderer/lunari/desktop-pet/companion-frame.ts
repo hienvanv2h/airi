@@ -1,8 +1,10 @@
-import type { Mesh, Object3D, PerspectiveCamera } from 'three'
+import type { Object3D, PerspectiveCamera } from 'three'
 
 import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 
 import { Box3, Quaternion, Vector3 } from 'three'
+
+import { forEachDrawnVertex } from './mesh-measure'
 
 /** At scale 1, one meter of the model takes this many pixels: a 1.6 m character stands 300 px tall. */
 export const PIXELS_PER_METER = 187.5
@@ -20,7 +22,7 @@ const FLOOR_MARGIN = 0.06
  * that hangs her from a hand stays inside the window.
  */
 export interface CompanionReach {
-  /** From the soles to the top of the mesh, hair included. Scale works on this real height. */
+  /** From the ground to the top of the mesh as drawn, hair included. Scale works on this real height. */
   height: number
   /** From the soles to the highest point a raised hand reaches, or the top of the head if that is higher. */
   top: number
@@ -47,18 +49,6 @@ function restPosition(hips: Object3D, bone: Object3D | undefined): Vector3 | und
   return undefined
 }
 
-/** The box of the visible meshes of the model. The invisible hitboxes of upstream and lunari stay out of it. */
-function meshBox(vrm: VRM): Box3 {
-  const box = new Box3()
-  vrm.scene.traverse((node) => {
-    const mesh = node as Mesh
-    if (!mesh.isMesh || node.name.startsWith('lunari_') || node.name.startsWith('vrm_interaction_'))
-      return
-    box.union(new Box3().setFromObject(mesh, false))
-  })
-  return box
-}
-
 /** Measures the reach of a model, or returns undefined if it lacks the bones for it. */
 export function measureReach(vrm: VRM): CompanionReach | undefined {
   const bone = (name: StageVrmBoneName) => vrm.humanoid?.getNormalizedBoneNode(name) ?? undefined
@@ -68,7 +58,9 @@ export function measureReach(vrm: VRM): CompanionReach | undefined {
 
   const origin = vrm.scene.getWorldPosition(new Vector3())
   const stageScale = vrm.scene.getWorldScale(new Vector3()).y || 1
-  const meshTop = (meshBox(vrm).max.y - origin.y) / stageScale
+  const drawn = new Box3()
+  forEachDrawnVertex(vrm, vertex => drawn.expandByPoint(vertex))
+  const meshTop = (drawn.max.y - origin.y) / stageScale
 
   let top = meshTop
   let halfSpan = 0

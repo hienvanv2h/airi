@@ -7,3 +7,13 @@ import { ref } from 'vue'
  * seconds after a click on the character.
  */
 export const lunariStageUiHidden = ref(false)
+
+/**
+ * Whether a lunari module lets the clicks on the empty parts of the stage window through to the apps below, as if the
+ * window were pinned on top.
+ *
+ * Upstream does that only for a pinned window or with Auto Hide, since an unpinned window that lets a click through
+ * sinks behind the app it activates. A desktop companion stands on the desktop, so sinking is what it should do. The
+ * band along the edges of the window, kept for resizing, lets the clicks through too.
+ */
+export const lunariStageClickThrough = ref(false)

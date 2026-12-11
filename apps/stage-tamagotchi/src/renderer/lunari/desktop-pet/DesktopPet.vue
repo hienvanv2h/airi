@@ -38,6 +38,8 @@ const BOUNDS_INTERVAL_IDLE_MS = 100
 const BOUNDS_INTERVAL_MOVING_MS = 33
 /** Changes smaller than this, in pixels, are not sent. */
 const BOUNDS_MIN_CHANGE = 1
+/** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
+const MODEL_ALPHA = 10
 
 const log = useLogg('lunari:desktop-pet').useGlobalConfig()
 const settings = useDesktopPetSettings()
@@ -133,12 +135,20 @@ function canvasOf(event: Event): HTMLCanvasElement | undefined {
   return canvas && event.target === canvas ? canvas : undefined
 }
 
-function release(dragged: boolean) {
+/** Whether the model is drawn at a point of the window, hair and clothes included, not only where a hitbox is. */
+function drawsModelAt(clientX: number, clientY: number) {
+  const read = props.stage?.readRenderTargetRegionAtClientPoint(clientX, clientY, 0)
+  return read ? read.data[3] >= MODEL_ALPHA : false
+}
+
+function release(dragged: boolean, clientX?: number, clientY?: number) {
   const zone = hold?.zone
   hold = undefined
   lunariPointerHeld.value = false
   if (!dragged) {
-    companion.showUi()
+    // A click on the empty canvas, which the edges of the window can still take, leaves the islands hidden.
+    if (zone || (clientX !== undefined && clientY !== undefined && drawsModelAt(clientX, clientY)))
+      companion.showUi()
     return
   }
   if (!zone)
@@ -189,7 +199,7 @@ useEventListener(window, 'pointerup', (event: PointerEvent) => {
     const canvas = viewer.value?.canvasElement()
     canvas?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, isPrimary: true, bubbles: true }))
   }
-  release(dragged)
+  release(dragged, event.clientX, event.clientY)
 }, { capture: true })
 
 useEventListener(window, 'pointercancel', (event: PointerEvent) => {
