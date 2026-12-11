@@ -21,10 +21,22 @@ export interface DesktopPetRelease {
   throwStrength: number
 }
 
-/** The point under the character's feet, in DIP from the top-left corner of the window. */
-export interface DesktopPetFeet {
-  x: number
-  y: number
+/**
+ * The box around her body as it stands now, in DIP from the top-left corner of the window.
+ *
+ * It bounds her hitboxes, legs included, so it follows her pose: a raised arm lifts `top`, the soles set `bottom`.
+ */
+export interface DesktopPetBodyBounds {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** The size of the window in companion mode, in DIP. */
+export interface DesktopPetCompanionSize {
+  width: number
+  height: number
 }
 
 export interface DesktopPetStateChange {
@@ -37,5 +49,9 @@ export interface DesktopPetStateChange {
 
 export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>('eventa:invoke:lunari:desktop-pet:grab-start')
 export const desktopPetGrabEnd = defineInvokeEventa<void, DesktopPetRelease>('eventa:invoke:lunari:desktop-pet:grab-end')
-export const desktopPetSetFeet = defineInvokeEventa<void, DesktopPetFeet>('eventa:invoke:lunari:desktop-pet:feet')
+export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBounds>('eventa:invoke:lunari:desktop-pet:body-bounds')
+/** Resizes the window for companion mode, and remembers its size and place from before, once. */
+export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompanionSize>('eventa:invoke:lunari:desktop-pet:companion-enter')
+/** Gives the window back the size and place it had before companion mode. */
+export const desktopPetExitCompanion = defineInvokeEventa<void>('eventa:invoke:lunari:desktop-pet:companion-exit')
 export const desktopPetStateChanged = defineEventa<DesktopPetStateChange>('eventa:event:lunari:desktop-pet:state')

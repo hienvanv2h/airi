@@ -20,10 +20,14 @@ export default {
   'desktop-pet': {
     'title': '桌面夥伴',
     'description': '抓住角色的手、肚子、頭或腰來拖動、丟出去，看她落在工作列上。',
-    'hint': '抓住手、肚子、頭或腰來拖動她。拖動腿或頭髮仍會像以前一樣旋轉鏡頭。',
+    'hint': '抓住手、肚子、頭或腰來拖動她。點擊她可以顯示控制列幾秒鐘。',
     'gravity': {
       title: '放開後掉落',
       description: '她會落到工作列上。關閉後，在哪裡放開她就停在哪裡。',
+    },
+    'scale': {
+      title: '縮放',
+      description: '相對於模型真實身高的大小。100 % 時，身高 1.6 公尺的角色高 300 px。',
     },
     'throw-strength': {
       title: '投擲力道',

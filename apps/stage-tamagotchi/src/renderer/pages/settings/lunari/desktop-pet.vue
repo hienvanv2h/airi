@@ -7,7 +7,11 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, scale, showZones } = useDesktopPetSettings()
+
+function formatPercent(value: number) {
+  return `${Math.round(value * 100)} %`
+}
 
 function formatMultiplier(value: number) {
   return `×${value.toFixed(1)}`
@@ -26,6 +30,17 @@ function formatMultiplier(value: number) {
     </p>
 
     <div :class="['flex flex-col gap-6', enabled ? '' : 'pointer-events-none opacity-50']">
+      <FieldRange
+        v-model="scale"
+        as="div"
+        :min="0.5"
+        :max="2"
+        :step="0.05"
+        :default-value="1"
+        :format-value="formatPercent"
+        :label="t('lunari.desktop-pet.scale.title')"
+        :description="t('lunari.desktop-pet.scale.description')"
+      />
       <FieldCheckbox
         v-model="gravity"
         :label="t('lunari.desktop-pet.gravity.title')"

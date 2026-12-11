@@ -39,7 +39,7 @@ export function setupLunariModules() {
 
   // Modules serve their IPC whether they are on or not. A module that is off in the renderer sends nothing, so it runs
   // nothing here either.
-  const desktopPet = setupDesktopPet(context)
+  const desktopPet = setupDesktopPet(context, getLunariDataDir())
 
   log.log('Lunari modules started')
 

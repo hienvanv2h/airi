@@ -9,6 +9,8 @@ export function useDesktopPetSettings() {
     gravity: useLocalStorage(lunariSettingKey('desktop-pet', 'gravity'), true),
     /** Scales the speed of a throw. 0 never throws. */
     throwStrength: useLocalStorage(lunariSettingKey('desktop-pet', 'throw-strength'), 1),
+    /** The size of the companion against the real height of the model: at 1, a 1.6 m character stands 300 px tall. */
+    scale: useLocalStorage(lunariSettingKey('desktop-pet', 'scale'), 1),
     /** Draws the grab zones over the model. */
     showZones: useLocalStorage(lunariSettingKey('desktop-pet', 'show-zones'), false),
   }

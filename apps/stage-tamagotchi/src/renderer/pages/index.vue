@@ -51,6 +51,7 @@ import { usePushToTalkShortcut } from '../composables/use-push-to-talk-shortcut'
 import { useScreenAmbientLight } from '../composables/use-screen-ambient-light'
 import { stageOpaqueAttribute } from '../composables/use-stage-painted-mask'
 import { lunariPointerHeld } from '../lunari/shared/pointer-hold'
+import { lunariStageUiHidden } from '../lunari/shared/stage-ui'
 import { useControlsIslandStore } from '../stores/controls-island'
 import { useFullscreenStore } from '../stores/fullscreen'
 import { useStageWindowLifecycleStore } from '../stores/stage-window-lifecycle'
@@ -720,7 +721,8 @@ const cursorPosition = computed(() => ({
     relative z-2 h-full overflow-hidden rounded-xl
     transition="opacity duration-500 ease-in-out"
   >
-    <div v-show="!settingsStore.streamerMode && !fullscreenActive" ref="authStatusElement" :class="['absolute left-1/2 top-3 z-40 w-fit -translate-x-1/2']">
+    <!-- lunari:desktop-pet — `!lunariStageUiHidden`: the desktop companion hides this island until a click on her -->
+    <div v-show="!settingsStore.streamerMode && !fullscreenActive && !lunariStageUiHidden" ref="authStatusElement" :class="['absolute left-1/2 top-3 z-40 w-fit -translate-x-1/2']">
       <AuthStatusIsland />
     </div>
     <!-- Stage is always in DOM so TresCanvas can measure dimensions -->
@@ -767,14 +769,15 @@ const cursorPosition = computed(() => ({
           @manage-characters="openSettings({ route: '/settings/airi-card' })"
         />
         <!-- #region lunari:core -->
-        <LunariStageHost :stage="widgetStageRef" />
+        <LunariStageHost :stage="widgetStageRef" :controls-island="controlsIslandRef" />
         <!-- #endregion lunari:core -->
         <!--
           The line of the chat magnet runs over the character and under the Controls Island. It has no opaque marker: the
           marker covers the whole box of an element, and this box is the whole window.
         -->
         <ChatMagnetFrame v-if="!fullscreenActive" :magnet="chatMagnet" />
-        <div v-show="!fullscreenActive">
+        <!-- lunari:desktop-pet — `!lunariStageUiHidden`: the desktop companion hides this island until a click on her -->
+        <div v-show="!fullscreenActive && !lunariStageUiHidden">
           <ControlsIslandRoot :frozen="controlsIslandInteractionActive">
             <ControlsIsland
               ref="controlsIslandRef"

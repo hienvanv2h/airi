@@ -20,10 +20,14 @@ export default {
   'desktop-pet': {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',
-    'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera. Arrastrar sus piernas o su pelo sigue girando la cámara.',
+    'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera. Haz clic en ella para mostrar los controles unos segundos.',
     'gravity': {
       title: 'Caer al soltarla',
       description: 'Cae sobre la barra de tareas. Desactivado: se queda donde la sueltes.',
+    },
+    'scale': {
+      title: 'Escala',
+      description: 'Su tamaño según la altura real del modelo. Al 100 %, un personaje de 1,6 m mide 300 px.',
     },
     'throw-strength': {
       title: 'Fuerza de lanzamiento',

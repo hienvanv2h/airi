@@ -23,10 +23,14 @@ export default {
   'desktop-pet': {
     'title': 'Desktop companion',
     'description': 'Grab the character by a hand, the body, the head or the hips, throw her, and watch her land on the taskbar.',
-    'hint': 'Drag her by a hand, the body, the head or the hips. A drag on her legs or hair still turns the camera.',
+    'hint': 'Drag her by a hand, the body, the head or the hips. Click her to show the controls for a few seconds.',
     'gravity': {
       title: 'Fall when released',
       description: 'She drops onto the taskbar. Off: she stays where you let her go.',
+    },
+    'scale': {
+      title: 'Scale',
+      description: 'Her size against the real height of the model. At 100 %, a 1.6 m character stands 300 px tall.',
     },
     'throw-strength': {
       title: 'Throw strength',

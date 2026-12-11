@@ -2,12 +2,15 @@ import type { createContext, ElectronMainEmitOptions } from '@moeru/eventa/adapt
 
 import type { PetMotion } from './motion'
 
+import { join } from 'node:path'
+
 import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { BrowserWindow } from 'electron'
 
-import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetFeet, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
+import { createCompanionWindow } from './companion-window'
 import { createPetMotion } from './motion'
 
 /**
@@ -16,16 +19,21 @@ import { createPetMotion } from './motion'
  * The renderer asks through `context`, which hears every window. Each window that asks gets its own motion and its own
  * context for the state events, both dropped when the window closes.
  */
-export function setupDesktopPet(context: ReturnType<typeof createContext>['context']) {
+export function setupDesktopPet(context: ReturnType<typeof createContext>['context'], dataDir: string) {
   const log = useLogg('lunari:desktop-pet').useGlobalConfig()
   const motions = new Map<number, PetMotion>()
+  const companion = createCompanionWindow(join(dataDir, 'desktop-pet', 'window-before-companion.json'))
+
+  function windowOf(options?: Partial<ElectronMainEmitOptions>) {
+    return BrowserWindow.fromWebContents(requireMainFrameSender(options)) ?? undefined
+  }
 
   function motionOf(options?: Partial<ElectronMainEmitOptions>): PetMotion | undefined {
     const sender = requireMainFrameSender(options)
     const existing = motions.get(sender.id)
     if (existing)
       return existing
-    const window = BrowserWindow.fromWebContents(sender)
+    const window = windowOf(options)
     if (!window)
       return undefined
 
@@ -41,8 +49,18 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     return motion
   }
 
-  defineInvokeHandler(context, desktopPetSetFeet, (feet, options) => {
-    motionOf(options)?.setFeet(feet)
+  defineInvokeHandler(context, desktopPetSetBodyBounds, (bounds, options) => {
+    motionOf(options)?.setBodyBounds(bounds)
+  })
+  defineInvokeHandler(context, desktopPetEnterCompanion, async (size, options) => {
+    const window = windowOf(options)
+    if (window)
+      await companion.enter(window, size)
+  })
+  defineInvokeHandler(context, desktopPetExitCompanion, async (_, options) => {
+    const window = windowOf(options)
+    if (window)
+      await companion.exit(window)
   })
   defineInvokeHandler(context, desktopPetGrabStart, ({ zone }, options) => {
     const started = motionOf(options)?.grabStart() ?? false

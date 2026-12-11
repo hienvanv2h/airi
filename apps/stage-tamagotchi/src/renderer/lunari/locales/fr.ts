@@ -20,10 +20,14 @@ export default {
   'desktop-pet': {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',
-    'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches. Un glisser sur ses jambes ou ses cheveux fait toujours tourner la caméra.',
+    'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches. Cliquez sur elle pour afficher les commandes quelques secondes.',
     'gravity': {
       title: 'Tomber une fois lâchée',
       description: 'Elle tombe sur la barre des tâches. Désactivé : elle reste là où vous la lâchez.',
+    },
+    'scale': {
+      title: 'Échelle',
+      description: 'Sa taille selon la hauteur réelle du modèle. À 100 %, un personnage de 1,6 m mesure 300 px.',
     },
     'throw-strength': {
       title: 'Force du lancer',

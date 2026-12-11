@@ -17,10 +17,16 @@ export interface PetBody {
   bounced: boolean
 }
 
-/** Where her feet may go: the work area of one display, so the floor is the top of the taskbar. */
+/**
+ * Where her feet may go: the work area of one display, so the floor is the top of the taskbar.
+ *
+ * The sides and the ceiling already take her body into account: `ceiling` is the top of the screen plus her height, so
+ * her head stops there while her feet stop at `ceiling`.
+ */
 export interface PetArena {
   left: number
   right: number
+  ceiling: number
   floor: number
 }
 
@@ -75,8 +81,13 @@ export function isThrow(handVelocity: { x: number, y: number }, throwStrength: n
   return throwStrength > 0 && Math.hypot(handVelocity.x, handVelocity.y) * throwStrength >= PET_PHYSICS.throwReactionSpeed
 }
 
-/** Keeps her between the sides. A side sends her back at a part of her speed. */
+/** Keeps her between the sides and under the ceiling. Each sends her back at a part of her speed. */
 function clampToArena(body: PetBody, arena: PetArena) {
+  if (!body.grounded && body.y < arena.ceiling) {
+    body.y = arena.ceiling
+    if (body.vy < 0)
+      body.vy = -body.vy * PET_PHYSICS.wallRestitution
+  }
   if (body.x < arena.left) {
     body.x = arena.left
     if (body.vx < 0)

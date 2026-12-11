@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import { createVelocityTracker, isThrow, PET_PHYSICS, releaseBody, stepBody } from './physics'
 
-const arena: PetArena = { left: 0, right: 1920, floor: 1032 }
+const arena: PetArena = { left: 0, right: 1920, ceiling: 300, floor: 1032 }
 
 /** Runs the loop at 60 Hz until she settles, and keeps every step. */
-function simulate(start: PetBody, maxSeconds = 10) {
+function simulate(start: PetBody, maxSeconds = 10, within: PetArena = arena) {
   const steps: PetStepResult[] = []
   let body = start
   for (let t = 0; t < maxSeconds; t += 1 / 60) {
-    const result = stepBody(body, 1 / 60, arena)
+    const result = stepBody(body, 1 / 60, within)
     steps.push(result)
     body = result.body
     if (result.settled)
@@ -61,7 +61,7 @@ describe('stepBody', () => {
   })
 
   it('lands her hard from the top of the screen, bounces once, then stays', () => {
-    const { body, steps, landings } = simulate(releaseBody(800, 0, { x: 0, y: 0 }, 1))
+    const { body, steps, landings } = simulate(releaseBody(800, arena.ceiling, { x: 0, y: 0 }, 1))
     expect(landings).toEqual(['hard'])
     expect(steps.some(step => step.body.vy < 0)).toBe(true)
     expect(body.y).toBe(arena.floor)
@@ -69,7 +69,7 @@ describe('stepBody', () => {
   })
 
   it('takes under a second to fall the height of a 1080p screen', () => {
-    const { steps } = simulate(releaseBody(800, 0, { x: 0, y: 0 }, 1))
+    const { steps } = simulate(releaseBody(800, 0, { x: 0, y: 0 }, 1), 10, { ...arena, ceiling: 0 })
     const firstContact = steps.findIndex(step => step.landed)
     expect(firstContact / 60).toBeLessThan(1)
   })
@@ -81,6 +81,14 @@ describe('stepBody', () => {
     expect(result.body.vx).toBeCloseTo(-1000)
   })
 
+  it('bounces her down from the ceiling at half speed', () => {
+    const start = releaseBody(800, 310, { x: 0, y: -2000 }, 1)
+    const result = stepBody(start, 1 / 60, arena)
+    expect(result.body.y).toBe(arena.ceiling)
+    expect(result.body.vy).toBeGreaterThan(0)
+    expect(result.body.vy).toBeLessThan(1000)
+  })
+
   it('never leaves the arena, whatever the throw', () => {
     for (const velocity of [{ x: -3000, y: -3000 }, { x: 3000, y: 1000 }, { x: 0, y: 3000 }]) {
       const { steps } = simulate(releaseBody(960, 400, velocity, 1))
@@ -88,6 +96,7 @@ describe('stepBody', () => {
         expect(body.x).toBeGreaterThanOrEqual(arena.left)
         expect(body.x).toBeLessThanOrEqual(arena.right)
         expect(body.y).toBeLessThanOrEqual(arena.floor)
+        expect(body.y).toBeGreaterThanOrEqual(arena.ceiling)
       }
     }
   })

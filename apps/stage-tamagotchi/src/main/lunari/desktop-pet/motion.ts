@@ -1,14 +1,12 @@
 import type { BrowserWindow, Rectangle } from 'electron'
 
-import type { DesktopPetFeet, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetBodyBounds, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
 
 import { screen } from 'electron'
 
 import { createVelocityTracker, isThrow, releaseBody, stepBody } from './physics'
 
-/** How close her feet may come to a side of the screen, so most of her stays visible. */
-const SIDE_MARGIN = 40
 const TICK_MS = 16
 
 /**
@@ -18,7 +16,7 @@ const TICK_MS = 16
  * IPC per frame, and a hand that leaves the window fast still drags her. The loop runs only while she moves.
  */
 export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void) {
-  let feet: DesktopPetFeet | undefined
+  let bodyBounds: DesktopPetBodyBounds | undefined
   let state: DesktopPetStateChange['state'] = 'idle'
   let timer: ReturnType<typeof setInterval> | undefined
   let lastTick = 0
@@ -29,15 +27,36 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   /** The cursor relative to the window corner when the drag began. */
   let grabOffset = { x: 0, y: 0 }
   let body: PetBody | undefined
-  let arena: PetArena | undefined
+  /** The work area of the display she falls on, picked at the release. */
+  let workArea: Rectangle | undefined
   const hand = createVelocityTracker()
 
-  /** The point under her feet in the window. Before the renderer reports it, the bottom middle of the window. */
-  function feetInWindow(): DesktopPetFeet {
-    if (feet)
-      return feet
+  /** The box of her body in the window. Before the renderer reports it, the whole window. */
+  function bodyInWindow(): DesktopPetBodyBounds {
+    if (bodyBounds)
+      return bodyBounds
     const bounds = window.getBounds()
-    return { x: bounds.width / 2, y: bounds.height }
+    return { left: 0, top: 0, right: bounds.width, bottom: bounds.height }
+  }
+
+  /** The point under her feet, which the physics moves: the middle of her soles, in the window. */
+  function feetInWindow() {
+    const box = bodyInWindow()
+    return { x: (box.left + box.right) / 2, y: box.bottom }
+  }
+
+  /**
+   * The arena of her feet on the display of the release. Her body sets the margins, so her head stops at the top of the
+   * screen and her sides at its edges. It follows her pose, so a raised arm reaches the top first.
+   */
+  function arenaOf(area: Rectangle): PetArena {
+    const box = bodyInWindow()
+    const halfWidth = Math.max(0, (box.right - box.left) / 2)
+    const height = Math.max(0, box.bottom - box.top)
+    const left = area.x + halfWidth
+    const right = Math.max(left, area.x + area.width - halfWidth)
+    const floor = area.y + area.height
+    return { left, right, ceiling: Math.min(area.y + height, floor), floor }
   }
 
   // NOTICE:
@@ -98,8 +117,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       return
     }
 
-    if (state === 'falling' && body && arena) {
-      const result = stepBody(body, dt, arena)
+    if (state === 'falling' && body && workArea) {
+      const result = stepBody(body, dt, arenaOf(workArea))
       body = result.body
       const local = feetInWindow()
       moveTo(body.x - local.x, body.y - local.y)
@@ -113,14 +132,6 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     }
   }
 
-  /** The work area of the display under her feet: the floor is the top of the taskbar. */
-  function arenaAt(point: { x: number, y: number }): PetArena {
-    const workArea = screen.getDisplayNearestPoint({ x: Math.round(point.x), y: Math.round(point.y) }).workArea
-    const left = workArea.x + SIDE_MARGIN
-    const right = Math.max(left, workArea.x + workArea.width - SIDE_MARGIN)
-    return { left, right, floor: workArea.y + workArea.height }
-  }
-
   /** A window that fills its display is in AIRI's fullscreen mode. Dragging it would break that mode. */
   function fillsItsDisplay(bounds: Rectangle) {
     const display = screen.getDisplayMatching(bounds).bounds
@@ -132,8 +143,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       return state
     },
 
-    setFeet(next: DesktopPetFeet) {
-      feet = next
+    setBodyBounds(next: DesktopPetBodyBounds) {
+      bodyBounds = next
     },
 
     grabStart(): boolean {
@@ -168,7 +179,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       const local = feetInWindow()
       const start = { x: bounds.x + local.x, y: bounds.y + local.y }
       // One display for now: the one under her feet at the release. She does not fly over to another.
-      arena = arenaAt(start)
+      workArea = screen.getDisplayNearestPoint({ x: Math.round(start.x), y: Math.round(start.y) }).workArea
       body = releaseBody(start.x, start.y, velocity, release.throwStrength)
       setState({ state: 'falling', thrown: isThrow(velocity, release.throwStrength) })
       startLoop()

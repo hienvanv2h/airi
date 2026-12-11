@@ -20,10 +20,14 @@ export default {
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',
-    'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật. Kéo ở chân hoặc tóc vẫn xoay camera như cũ.',
+    'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật. Click vào nhân vật để hiện thanh điều khiển vài giây.',
     'gravity': {
       title: 'Rơi khi thả',
       description: 'Nhân vật rơi xuống taskbar. Tắt thì thả ở đâu đứng ở đó.',
+    },
+    'scale': {
+      title: 'Tỉ lệ',
+      description: 'Kích thước theo chiều cao thật của model. Ở 100 %, nhân vật cao 1,6 m sẽ cao 300 px.',
     },
     'throw-strength': {
       title: 'Lực quăng',
