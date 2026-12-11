@@ -3,7 +3,7 @@ import type en from './en'
 /** Vietnamese strings of lunari. `satisfies` keeps the keys in step with English. */
 export default {
   'settings': {
-    title: 'Lunari',
+    title: 'Cài đặt Lunari',
     description: 'Các tính năng tùy biến của bản AIRI này',
     modules: {
       title: 'Module',
