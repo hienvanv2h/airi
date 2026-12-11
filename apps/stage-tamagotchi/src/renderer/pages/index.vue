@@ -51,7 +51,7 @@ import { usePushToTalkShortcut } from '../composables/use-push-to-talk-shortcut'
 import { useScreenAmbientLight } from '../composables/use-screen-ambient-light'
 import { stageOpaqueAttribute } from '../composables/use-stage-painted-mask'
 import { lunariPointerHeld } from '../lunari/shared/pointer-hold'
-import { lunariStageClickThrough, lunariStageUiHidden } from '../lunari/shared/stage-ui'
+import { lunariStageClickThrough, lunariStageResizeLocked, lunariStageUiHidden } from '../lunari/shared/stage-ui'
 import { useControlsIslandStore } from '../stores/controls-island'
 import { useFullscreenStore } from '../stores/fullscreen'
 import { useStageWindowLifecycleStore } from '../stores/stage-window-lifecycle'
@@ -852,8 +852,9 @@ const cursorPosition = computed(() => ({
       </div>
     </div>
   </Transition>
+  <!-- lunari:desktop-pet — `!lunariStageResizeLocked`: the companion locks the size, so no edge resizes it -->
   <WindowResizeBorder
-    :shown="(isAroundWindowBorder || isAroundWindowBorderFor250Ms) && !isLoading && !fullscreenActive && !chatMagnet.busy.value"
+    :shown="(isAroundWindowBorder || isAroundWindowBorderFor250Ms) && !isLoading && !fullscreenActive && !chatMagnet.busy.value && !lunariStageResizeLocked"
     :class="['rounded-2xl']"
   />
   <!--

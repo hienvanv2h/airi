@@ -17,3 +17,9 @@ export const lunariStageUiHidden = ref(false)
  * band along the edges of the window, kept for resizing, lets the clicks through too.
  */
 export const lunariStageClickThrough = ref(false)
+
+/**
+ * Whether a lunari module has locked the size of the stage window, so the border that marks a resize edge stays hidden.
+ * The main process locks the size itself; this only tells the page.
+ */
+export const lunariStageResizeLocked = ref(false)

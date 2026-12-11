@@ -20,6 +20,9 @@ const SavedBoundsSchema = object({
  * The old bounds go to a file, not to memory: the app may quit in companion mode, and the window then opens at the
  * companion size, so only the file still knows the size to give back. While the file exists, the window is in
  * companion mode, and a new size keeps the old bounds.
+ *
+ * Companion mode also locks the size against the edges of the window: Scale in the settings sizes her. Upstream never
+ * locks the stage window, so leaving gives it back resizable.
  */
 export function createCompanionWindow(savedBoundsFile: string) {
   async function readSaved(): Promise<Rectangle | undefined> {
@@ -36,6 +39,7 @@ export function createCompanionWindow(savedBoundsFile: string) {
     async enter(window: BrowserWindow, size: DesktopPetCompanionSize) {
       if (window.isDestroyed())
         return
+      window.setResizable(false)
       const current = window.getBounds()
       if (!await readSaved()) {
         await mkdir(dirname(savedBoundsFile), { recursive: true })
@@ -55,6 +59,8 @@ export function createCompanionWindow(savedBoundsFile: string) {
     },
 
     async exit(window: BrowserWindow) {
+      if (!window.isDestroyed())
+        window.setResizable(true)
       const saved = await readSaved()
       if (!saved)
         return
