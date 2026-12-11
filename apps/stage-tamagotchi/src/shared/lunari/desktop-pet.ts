@@ -31,6 +31,11 @@ export interface DesktopPetBodyBounds {
   top: number
   right: number
   bottom: number
+  /**
+   * Where the floor meets her soles, the line she stands on. It comes from her soles at rest, placed by the model, not by
+   * her feet: the animations stand her on that floor, so a foot they lift or a heel they raise does not move it.
+   */
+  ground: number
 }
 
 /** The size of the window in companion mode, in DIP. */

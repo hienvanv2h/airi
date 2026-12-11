@@ -9,8 +9,8 @@ import { createVelocityTracker, isThrow, releaseBody, stepBody } from './physics
 
 const TICK_MS = 16
 /**
- * How far, in DIP, her soles may move off the floor she landed on and still stand on it. Her idle pose lifts them a
- * few pixels. Farther than this, something else moved the window, and she no longer stands there.
+ * How far, in DIP, her ground may move off the floor she landed on and still stand on it, as when the scale changes.
+ * Farther than this, something else moved the window, and she no longer stands there.
  */
 const STANDING_REACH = 24
 
@@ -43,13 +43,13 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     if (bodyBounds)
       return bodyBounds
     const bounds = window.getBounds()
-    return { left: 0, top: 0, right: bounds.width, bottom: bounds.height }
+    return { left: 0, top: 0, right: bounds.width, bottom: bounds.height, ground: bounds.height }
   }
 
-  /** The point under her feet, which the physics moves: the middle of her soles, in the window. */
+  /** The point under her feet, which the physics moves: the middle of her body, on her ground, in the window. */
   function feetInWindow() {
     const box = bodyInWindow()
-    return { x: (box.left + box.right) / 2, y: box.bottom }
+    return { x: (box.left + box.right) / 2, y: box.ground }
   }
 
   /**
@@ -59,7 +59,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   function arenaOf(area: Rectangle): PetArena {
     const box = bodyInWindow()
     const halfWidth = Math.max(0, (box.right - box.left) / 2)
-    const height = Math.max(0, box.bottom - box.top)
+    const height = Math.max(0, box.ground - box.top)
     const left = area.x + halfWidth
     const right = Math.max(left, area.x + area.width - halfWidth)
     const floor = area.y + area.height
@@ -140,15 +140,12 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     }
   }
 
-  /**
-   * Keeps her soles on the floor she landed on as her pose moves them: the lowest point of her body moves with the idle
-   * pose, and a new scale of the window moves it too.
-   */
+  /** Keeps her ground on the floor she landed on when it moves in the window, as a new scale does. */
   function keepStanding() {
     if (standingOn === undefined || state !== 'idle' || !bodyBounds || window.isDestroyed())
       return
     const bounds = window.getBounds()
-    const gap = standingOn - (bounds.y + bodyBounds.bottom)
+    const gap = standingOn - (bounds.y + bodyBounds.ground)
     if (Math.abs(gap) < 1)
       return
     if (Math.abs(gap) > STANDING_REACH) {

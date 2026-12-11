@@ -79,7 +79,7 @@ function reportBodyBounds() {
   const interval = motionState === 'idle' ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
   if (lastBounds && now - lastBounds.at < interval)
     return
-  const bounds = colliders.bounds(canvas, camera)
+  const bounds = colliders.bounds(canvas, camera, motionState === 'idle')
   if (!bounds)
     return
   const unchanged = lastBounds
@@ -87,6 +87,7 @@ function reportBodyBounds() {
     && Math.abs(lastBounds.top - bounds.top) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.right - bounds.right) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.bottom - bounds.bottom) < BOUNDS_MIN_CHANGE
+    && Math.abs(lastBounds.ground - bounds.ground) < BOUNDS_MIN_CHANGE
   if (unchanged) {
     lastBounds!.at = now
     return

@@ -3,7 +3,7 @@ import type { Camera, Intersection, Object3D } from 'three'
 import type { DesktopPetBodyBounds, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { StageVrm as VRM, StageVrmBoneName as VRMHumanBoneName } from './vrm-types'
 
-import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, BoxGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 
 import { forEachDrawnVertex } from './mesh-measure'
 
@@ -69,6 +69,13 @@ interface Sole {
 /** How high above the lowest point of a shoe its sole reaches, for a 1.6 m model. The toes curve up a little. */
 const SOLE_BAND = 0.03
 const MAX_SOLE_POINTS = 96
+/**
+ * How long the floor of the animations is remembered: the lowest her soles went while she stood, in that time. A foot
+ * that rests on the floor sets it, and a foot lifted for a while does not.
+ */
+const FLOOR_MEMORY_MS = 3000
+/** A point of a sole this close to the floor, for a 1.6 m model, rests on it. */
+const PLANTED_BAND = 0.01
 
 export interface PetColliderSet {
   readonly meshes: readonly Mesh[]
@@ -76,8 +83,11 @@ export interface PetColliderSet {
   setVisible: (visible: boolean) => void
   /** The zone under a point of the canvas. The box nearest to the camera decides, so a leg in front hides the hips. */
   pick: (clientX: number, clientY: number, canvas: HTMLElement, camera: Camera) => DesktopPetZone | undefined
-  /** The box around all boxes on the canvas, legs included, in the pixels of the canvas element's page. */
-  bounds: (canvas: HTMLElement, camera: Camera) => DesktopPetBodyBounds | undefined
+  /**
+   * The box around all boxes on the canvas, legs included, and her ground, in the pixels of the canvas element's page.
+   * While she `stands`, her soles also teach it where the floor of the animations is.
+   */
+  bounds: (canvas: HTMLElement, camera: Camera, stands: boolean) => DesktopPetBodyBounds | undefined
   dispose: () => void
 }
 
@@ -158,6 +168,28 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   const corner = new Vector3()
+  const toModel = new Matrix4()
+  const soleHeights: number[] = []
+  const soleYs: number[] = []
+  /** The last ground, for a pose with no sole on the floor: a jump, or a hand that holds her up. */
+  let lastGround: number | undefined
+  /** The lowest height of her soles at each report while she stood, in the space of the model. */
+  const floorSamples: { at: number, height: number }[] = []
+
+  /**
+   * The floor of the animations, in the space of the model. It can differ from the floor of the model: an animation
+   * made for another body may stand her a little above it.
+   */
+  function animationFloor(soleHeight: number, stands: boolean) {
+    const now = performance.now()
+    if (stands && Number.isFinite(soleHeight))
+      floorSamples.push({ at: now, height: soleHeight })
+    while (floorSamples.length > 1 && now - floorSamples[0].at > FLOOR_MEMORY_MS)
+      floorSamples.shift()
+    if (floorSamples.length === 0)
+      return soleHeight
+    return floorSamples.reduce((lowest, sample) => Math.min(lowest, sample.height), Infinity)
+  }
 
   return {
     meshes,
@@ -175,7 +207,7 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
       const kind = hits[0]?.object.userData.lunariZone as BoxKind | undefined
       return kind === 'leg' ? undefined : kind
     },
-    bounds(canvas, camera) {
+    bounds(canvas, camera, stands) {
       const rect = canvas.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0 || meshes.length === 0)
         return undefined
@@ -199,15 +231,34 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
             bottom = Math.max(bottom, y)
         }
       }
+      toModel.copy(vrm.scene.matrixWorld).invert()
+      soleHeights.length = 0
+      soleYs.length = 0
       for (const sole of soles) {
         for (const point of sole.points) {
-          corner.copy(point).applyMatrix4(sole.foot.matrixWorld).project(camera)
-          bottom = Math.max(bottom, rect.top + (1 - corner.y) / 2 * rect.height)
+          corner.copy(point).applyMatrix4(sole.foot.matrixWorld)
+          soleHeights.push(corner.clone().applyMatrix4(toModel).y)
+          corner.project(camera)
+          const y = rect.top + (1 - corner.y) / 2 * rect.height
+          soleYs.push(y)
+          bottom = Math.max(bottom, y)
         }
       }
       if (![left, top, right, bottom].every(Number.isFinite))
         return undefined
-      return { left, top, right, bottom }
+
+      // The ground is the lowest point on the canvas of the soles that rest on the floor of the animations. A lifted
+      // foot leaves it, and the toes of a raised heel keep it.
+      const floorHeight = animationFloor(Math.min(...soleHeights), stands)
+      const plantedBelow = floorHeight + PLANTED_BAND * scale
+      let ground = -Infinity
+      soleHeights.forEach((height, i) => {
+        if (height <= plantedBelow)
+          ground = Math.max(ground, soleYs[i])
+      })
+      if (Number.isFinite(ground))
+        lastGround = ground
+      return { left, top, right, bottom, ground: lastGround ?? bottom }
     },
     dispose() {
       for (const mesh of meshes) {
