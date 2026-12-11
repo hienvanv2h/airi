@@ -2,11 +2,11 @@
  * English strings of lunari, under the `lunari.` prefix.
  *
  * They live here and not in `@proj-airi/i18n`, so upstream changes to its locale files never conflict with them.
- * `installLunari` merges them into the app's i18n at startup. Locales without a lunari file fall back to English.
+ * `installLunari` merges them into the app's i18n at startup. A locale of the app without a lunari file falls back to English, as AIRI does for its own keys.
  */
 export default {
   'settings': {
-    title: 'Lunari',
+    title: 'Lunari Settings',
     description: 'Custom features of this AIRI build',
     modules: {
       title: 'Modules',
