@@ -142,11 +142,19 @@ export function pickLine(lines: readonly ReactionLine[], last: number | undefine
   return candidates.at(-1)?.index
 }
 
-/** A face of the model: an emotion, and one of its variants when the model has it. */
+/**
+ * A face of the model: an emotion, and one of the listed variants that the model has. Without a list, or when the model
+ * has none of them, the stage picks among all the variants of the emotion.
+ */
 export interface ReactionFace {
   emotion: string
-  variant?: string
+  variants?: readonly string[]
 }
+
+/** The cheerful faces only: a smug grin after a drag would read as mockery. */
+const HAPPY: ReactionFace = { emotion: 'happy', variants: ['happy', 'happy_b', 'laugh'] }
+const POUT: ReactionFace = { emotion: 'angry', variants: ['pout'] }
+const ANGRY: ReactionFace = { emotion: 'angry', variants: ['angry'] }
 
 /** How a trigger looks. Each part is skipped when the model lacks the emotion. */
 export interface ReactionLook {
@@ -159,12 +167,12 @@ export interface ReactionLook {
 }
 
 export const REACTION_LOOKS: Record<ReactionTrigger, ReactionLook> = {
-  'grab-hand': { startle: { emotion: 'surprised', ms: 1_000 }, held: { emotion: 'happy' }, after: { emotion: 'happy' } },
-  'grab-head': { held: { emotion: 'angry', variant: 'pout' }, after: { emotion: 'angry', variant: 'pout' } },
+  'grab-hand': { startle: { emotion: 'surprised', ms: 1_000 }, held: HAPPY, after: HAPPY },
+  'grab-head': { held: POUT, after: POUT },
   'grab-hips-shy': { held: { emotion: 'embarrassed' }, after: { emotion: 'embarrassed', motion: true } },
-  'grab-hips-angry': { held: { emotion: 'angry', variant: 'angry' }, after: { emotion: 'angry', variant: 'angry', motion: true } },
-  'grab-spam': { held: { emotion: 'angry', variant: 'angry' }, after: { emotion: 'angry', variant: 'angry', motion: true } },
-  'grab-spam-short': { held: { emotion: 'angry', variant: 'angry' }, after: { emotion: 'angry', variant: 'angry', motion: true } },
+  'grab-hips-angry': { held: ANGRY, after: { ...ANGRY, motion: true } },
+  'grab-spam': { held: ANGRY, after: { ...ANGRY, motion: true } },
+  'grab-spam-short': { held: ANGRY, after: { ...ANGRY, motion: true } },
   'throw': { held: { emotion: 'surprised' } },
   'land-soft': { after: { emotion: 'relaxed' } },
   'land-hard': { after: { emotion: 'sad', motion: true } },

@@ -30,8 +30,9 @@ export function usePetReactions(options: PetReactionsOptions) {
   let motionTimer: ReturnType<typeof setTimeout> | undefined
 
   function variantOf(stage: Stage, face: ReactionFace) {
-    const variants = stage.expressionVariants[face.emotion]
-    return face.variant && variants?.includes(face.variant) ? face.variant : undefined
+    const has = stage.expressionVariants[face.emotion] ?? []
+    const usable = face.variants?.filter(variant => has.includes(variant)) ?? []
+    return usable[Math.floor(Math.random() * usable.length)]
   }
 
   function hold(face: ReactionFace | undefined) {
