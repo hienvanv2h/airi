@@ -73,12 +73,24 @@ const MAX_SOLE_POINTS = 96
 /** The box of her body on the canvas. The ground she stands on comes from the frame, not from her pose. */
 export type PetBodyBox = Omit<DesktopPetBodyBounds, 'ground'>
 
+/** What a press grabs: a zone, and the point of its box under the pointer. */
+export interface PetGrabPoint {
+  zone: DesktopPetZone
+  /** The box that was hit. It hangs on a bone, so the point follows her pose. */
+  box: Object3D
+  /** The point that was hit, in the space of the box. */
+  local: Vector3
+}
+
 export interface PetColliderSet {
   readonly meshes: readonly Mesh[]
   /** Shows the boxes in the colors of their zones, to check them against the model. */
   setVisible: (visible: boolean) => void
-  /** The zone under a point of the canvas. The box nearest to the camera decides, so a leg in front hides the hips. */
-  pick: (clientX: number, clientY: number, canvas: HTMLElement, camera: Camera) => DesktopPetZone | undefined
+  /**
+   * The zone under a point of the canvas, and where on it. The box nearest to the camera decides, so a leg in front
+   * hides the hips.
+   */
+  pick: (clientX: number, clientY: number, canvas: HTMLElement, camera: Camera) => PetGrabPoint | undefined
   /** The box around all boxes on the canvas, legs included, in the pixels of the canvas element's page. */
   bounds: (canvas: HTMLElement, camera: Camera) => PetBodyBox | undefined
   /** The box around the boxes of one zone on the canvas, in the same pixels, such as the head for the speech bubble. */
@@ -184,8 +196,11 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
       pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
       raycaster.setFromCamera(pointer, camera)
       const hits: Intersection[] = raycaster.intersectObjects(meshes, false)
-      const kind = hits[0]?.object.userData.lunariZone as BoxKind | undefined
-      return kind === 'leg' ? undefined : kind
+      const hit = hits[0]
+      const kind = hit?.object.userData.lunariZone as BoxKind | undefined
+      if (!hit || !kind || kind === 'leg')
+        return undefined
+      return { zone: kind, box: hit.object, local: hit.object.worldToLocal(hit.point.clone()) }
     },
     bounds(canvas, camera) {
       const rect = canvas.getBoundingClientRect()

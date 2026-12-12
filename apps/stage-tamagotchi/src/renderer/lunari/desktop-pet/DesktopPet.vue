@@ -11,7 +11,7 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { PerspectiveCamera } from 'three'
 
 import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { PetBodyBox, PetColliderSet } from './colliders'
+import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
 import type { ReactionTrigger } from './reactions'
 import type { CompanionIsland } from './use-companion-mode'
 import type { StageVrm as VRM } from './vrm-types'
@@ -32,6 +32,7 @@ import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
 import { usePetReactions } from './use-pet-reactions'
+import { usePetSway } from './use-pet-sway'
 import { useSpeechBubble } from './use-speech-bubble'
 
 const props = defineProps<{
@@ -154,9 +155,15 @@ function trackHead() {
     headBox.value = box
 }
 
+const sway = usePetSway()
+
 function onFrame(vrm: VRM) {
   // The camera comes first: the boxes project through it.
   companion.onFrame(vrm)
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  if (camera)
+    sway.onFrame(vrm, camera, canvas && companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
   if (vrm !== currentVrm) {
     dropColliders()
     currentVrm = vrm
@@ -183,6 +190,8 @@ interface Hold {
   pointerId: number
   /** Undefined for a press beside the zones. It still turns no camera, and a click with it shows the islands. */
   zone?: DesktopPetZone
+  /** Where on the zone she is held, which she swings around. */
+  grab?: PetGrabPoint
   screenX: number
   screenY: number
   dragging: boolean
@@ -205,6 +214,7 @@ function release(dragged: boolean, clientX?: number, clientY?: number) {
   const zone = hold?.zone
   hold = undefined
   lunariPointerHeld.value = false
+  sway.release()
   if (!dragged) {
     // A click on the empty canvas, which the edges of the window can still take, leaves the islands hidden.
     if (zone || (clientX !== undefined && clientY !== undefined && drawsModelAt(clientX, clientY)))
@@ -228,8 +238,8 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
   if (!canvas || !camera)
     return
   // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
-  const zone = bubble.busy.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
-  hold = { pointerId: event.pointerId, zone, screenX: event.screenX, screenY: event.screenY, dragging: false }
+  const grab = bubble.busy.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
+  hold = { pointerId: event.pointerId, zone: grab?.zone, grab, screenX: event.screenX, screenY: event.screenY, dragging: false }
   lunariPointerHeld.value = true
   // The window moves under the pointer during the drag. Capture keeps the release here if the pointer outruns it.
   canvas.setPointerCapture(event.pointerId)
@@ -239,8 +249,10 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
   if (!hold || event.pointerId !== hold.pointerId)
     return
   event.stopPropagation()
-  if (hold.dragging)
+  if (hold.dragging) {
+    sway.moveTo(event.screenX, event.screenY)
     return
+  }
   if (Math.hypot(event.screenX - hold.screenX, event.screenY - hold.screenY) <= DRAG_DISTANCE)
     return
   hold.dragging = true
@@ -249,6 +261,8 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
   log.debug(`grabbed by the ${hold.zone}`)
   void grabStart({ zone: hold.zone }).catch(error => log.withError(error).warn('could not start the grab'))
   reactions.onGrab(hold.zone)
+  if (hold.grab)
+    sway.start(hold.grab, event.screenX, event.screenY)
 }, { capture: true })
 
 useEventListener(window, 'pointerup', (event: PointerEvent) => {
