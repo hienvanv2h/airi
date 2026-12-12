@@ -37,6 +37,14 @@ export default {
       title: '投げる強さ',
       description: '動かしている途中で離したときに飛ぶ距離です。0 にすると投げません。',
     },
+    'speech-bubble': {
+      title: '吹き出し',
+      description: 'キャラクターのセリフを頭の上の吹き出しに表示します。',
+    },
+    'bubble-ai-replies': {
+      title: '吹き出しにAIの返答',
+      description: 'AIの返答も一文ずつ吹き出しに表示します。',
+    },
     'show-zones': {
       title: 'つかめる範囲を表示',
       description: 'つかめるボックスをモデルの上に描いて、位置を確認できます。',

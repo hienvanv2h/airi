@@ -13,6 +13,10 @@ export function useDesktopPetSettings() {
     scale: useLocalStorage(lunariSettingKey('desktop-pet', 'scale'), 1),
     /** How far her soles sink below the floor, in centimeters of the model: the taskbar covers that much of them. */
     footSink: useLocalStorage(lunariSettingKey('desktop-pet', 'foot-sink'), 4.5),
+    /** Shows what she says in a speech bubble over her head. */
+    speechBubble: useLocalStorage(lunariSettingKey('desktop-pet', 'speech-bubble'), true),
+    /** The speech bubble also shows the replies of the AI. */
+    bubbleAiReplies: useLocalStorage(lunariSettingKey('desktop-pet', 'bubble-ai-replies'), true),
     /** Draws the grab zones over the model. */
     showZones: useLocalStorage(lunariSettingKey('desktop-pet', 'show-zones'), false),
   }

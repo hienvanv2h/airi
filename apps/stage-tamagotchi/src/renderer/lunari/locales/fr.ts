@@ -37,6 +37,14 @@ export default {
       title: 'Force du lancer',
       description: 'Jusqu’où elle s’envole si vous la lâchez en plein mouvement. 0 ne la lance jamais.',
     },
+    'speech-bubble': {
+      title: 'Bulle de dialogue',
+      description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',
+    },
+    'bubble-ai-replies': {
+      title: 'Réponses de l’IA dans la bulle',
+      description: 'La bulle affiche aussi les réponses de l’IA, phrase par phrase.',
+    },
     'show-zones': {
       title: 'Afficher les zones de prise',
       description: 'Dessine les boîtes par lesquelles vous pouvez l’attraper, pour les comparer au modèle.',

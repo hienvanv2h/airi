@@ -11,21 +11,28 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { PerspectiveCamera } from 'three'
 
 import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { PetColliderSet } from './colliders'
+import type { PetBodyBox, PetColliderSet } from './colliders'
+import type { ReactionTrigger } from './reactions'
 import type { CompanionIsland } from './use-companion-mode'
 import type { StageVrm as VRM } from './vrm-types'
 
 import { useLogg } from '@guiiai/logg'
 import { useElectronEventaContext, useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { useEventListener } from '@vueuse/core'
-import { computed, onUnmounted, watch } from 'vue'
+import { computed, onUnmounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import SpeechBubble from './SpeechBubble.vue'
 
 import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { createPetColliders } from './colliders'
+import { defaultLinesFor } from './default-lines'
+import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
 import { usePetReactions } from './use-pet-reactions'
+import { useSpeechBubble } from './use-speech-bubble'
 
 const props = defineProps<{
   stage?: InstanceType<typeof WidgetStage>
@@ -58,13 +65,31 @@ const companion = useCompanionMode({
 
 let motionState: DesktopPetMotionState = 'idle'
 
-// === Reactions: her face now, her lines with the speech bubble ===
+// === Reactions and the speech bubble ===
+
+const { locale } = useI18n()
+const bubble = useSpeechBubble({ enabled: settings.speechBubble, aiReplies: settings.bubbleAiReplies })
+const bubbleLine = bubble.line
+/** The box of her head in the page, kept while the bubble shows. */
+const headBox = shallowRef<PetBodyBox>()
+const lastLine = new Map<ReactionTrigger, number>()
+
+function sayLine(trigger: ReactionTrigger) {
+  const lines = defaultLinesFor(locale.value)[trigger]
+  const index = pickLine(lines, lastLine.get(trigger))
+  if (index === undefined)
+    return
+  lastLine.set(trigger, index)
+  // The line after a throw holds off grabs until it is said, so nothing cuts it off.
+  bubble.sayReaction(lines[index].text, trigger === 'land-soft' || trigger === 'land-hard')
+}
 
 const reactions = usePetReactions({
   stage: () => viewer.value,
-  // The speech bubble will say a line here.
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
+    if (reaction.speak)
+      sayLine(reaction.trigger)
   },
 })
 
@@ -112,6 +137,23 @@ function reportBodyBounds() {
   void setBodyBounds(bounds).catch(error => log.withError(error).warn('could not report the body box'))
 }
 
+/** Follows her head while the bubble shows. Changes under half a pixel are dropped. */
+function trackHead() {
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  if (!bubbleLine.value || !camera || !canvas || !colliders) {
+    headBox.value = undefined
+    return
+  }
+  const box = colliders.zoneBounds('head', canvas, camera)
+  const last = headBox.value
+  const moved = !box || !last
+    || Math.abs(box.left - last.left) > 0.5 || Math.abs(box.top - last.top) > 0.5
+    || Math.abs(box.right - last.right) > 0.5 || Math.abs(box.bottom - last.bottom) > 0.5
+  if (moved)
+    headBox.value = box
+}
+
 function onFrame(vrm: VRM) {
   // The camera comes first: the boxes project through it.
   companion.onFrame(vrm)
@@ -123,6 +165,7 @@ function onFrame(vrm: VRM) {
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
   }
   reportBodyBounds()
+  trackHead()
 }
 
 watch(viewer, (next, previous) => {
@@ -184,7 +227,8 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
   const camera = viewer.value?.camera()
   if (!canvas || !camera)
     return
-  const zone = colliders?.pick(event.clientX, event.clientY, canvas, camera)
+  // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
+  const zone = bubble.busy.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
   hold = { pointerId: event.pointerId, zone, screenX: event.screenX, screenY: event.screenY, dragging: false }
   lunariPointerHeld.value = true
   // The window moves under the pointer during the drag. Capture keeps the release here if the pointer outruns it.
@@ -259,4 +303,5 @@ onUnmounted(() => {
 
 <template>
   <div hidden data-lunari-module="desktop-pet" />
+  <SpeechBubble :line="bubbleLine" :head="headBox" />
 </template>

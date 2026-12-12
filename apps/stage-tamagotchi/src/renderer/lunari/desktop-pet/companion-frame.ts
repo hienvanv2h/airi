@@ -14,6 +14,8 @@ const COMPANION_FOV = 30
 const FRAME_MARGIN = 0.05
 /** Room below the soles, in meters. The toes stand nearer to the camera than the ankles, so they show a little lower. */
 const FLOOR_MARGIN = 0.06
+/** The narrowest window, in DIP, so the speech bubble has room beside a small character. Clicks pass the empty part. */
+const MIN_FRAME_WIDTH = 360
 
 /**
  * How far the model reaches, in meters of the model, measured once on its bones at rest.
@@ -95,7 +97,7 @@ export function framePixelsPerMeter(reach: CompanionReach, canvasHeight: number)
 export function frameFor(reach: CompanionReach, scale: number): CompanionFrame {
   const pixels = PIXELS_PER_METER * scale
   return {
-    width: Math.ceil(reach.halfSpan * 2 * (1 + FRAME_MARGIN) * pixels),
+    width: Math.max(MIN_FRAME_WIDTH, Math.ceil(reach.halfSpan * 2 * (1 + FRAME_MARGIN) * pixels)),
     height: Math.ceil(frameMeters(reach) * pixels),
   }
 }

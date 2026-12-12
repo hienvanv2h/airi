@@ -81,6 +81,8 @@ export interface PetColliderSet {
   pick: (clientX: number, clientY: number, canvas: HTMLElement, camera: Camera) => DesktopPetZone | undefined
   /** The box around all boxes on the canvas, legs included, in the pixels of the canvas element's page. */
   bounds: (canvas: HTMLElement, camera: Camera) => PetBodyBox | undefined
+  /** The box around the boxes of one zone on the canvas, in the same pixels, such as the head for the speech bubble. */
+  zoneBounds: (zone: DesktopPetZone, canvas: HTMLElement, camera: Camera) => PetBodyBox | undefined
   /**
    * Where her soles meet the floor when she stands at rest, in the same pixels. Her pose never moves it, so the window
    * keeps still while an idle pose shifts her weight. Undefined for a model with no measured shoe.
@@ -213,6 +215,33 @@ export function createPetColliders(vrm: VRM): PetColliderSet {
         for (const point of sole.points) {
           corner.copy(point).applyMatrix4(sole.foot.matrixWorld).project(camera)
           bottom = Math.max(bottom, rect.top + (1 - corner.y) / 2 * rect.height)
+        }
+      }
+      if (![left, top, right, bottom].every(Number.isFinite))
+        return undefined
+      return { left, top, right, bottom }
+    },
+    zoneBounds(zone, canvas, camera) {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0)
+        return undefined
+      let left = Infinity
+      let top = Infinity
+      let right = -Infinity
+      let bottom = -Infinity
+      for (const mesh of meshes) {
+        if (mesh.userData.lunariZone !== zone)
+          continue
+        const box = mesh.geometry.boundingBox ?? (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox!)
+        for (let i = 0; i < 8; i++) {
+          corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
+          corner.applyMatrix4(mesh.matrixWorld).project(camera)
+          const x = rect.left + (corner.x + 1) / 2 * rect.width
+          const y = rect.top + (1 - corner.y) / 2 * rect.height
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y)
         }
       }
       if (![left, top, right, bottom].every(Number.isFinite))

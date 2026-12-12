@@ -40,6 +40,14 @@ export default {
       title: 'Throw strength',
       description: 'How far she flies when you let go mid-swing. 0 never throws.',
     },
+    'speech-bubble': {
+      title: 'Speech bubble',
+      description: 'Shows what she says in a bubble over her head.',
+    },
+    'bubble-ai-replies': {
+      title: 'AI replies in the bubble',
+      description: 'The bubble also shows the replies of the AI, one sentence at a time.',
+    },
     'show-zones': {
       title: 'Show grab zones',
       description: 'Draws the boxes you can grab her by, to check them against the model.',

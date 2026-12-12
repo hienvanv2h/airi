@@ -7,7 +7,7 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, scale, footSink, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, scale, footSink, speechBubble, bubbleAiReplies, showZones } = useDesktopPetSettings()
 
 function formatPercent(value: number) {
   return `${Math.round(value * 100)} %`
@@ -72,6 +72,18 @@ function formatMultiplier(value: number) {
         :label="t('lunari.desktop-pet.throw-strength.title')"
         :description="t('lunari.desktop-pet.throw-strength.description')"
       />
+      <FieldCheckbox
+        v-model="speechBubble"
+        :label="t('lunari.desktop-pet.speech-bubble.title')"
+        :description="t('lunari.desktop-pet.speech-bubble.description')"
+      />
+      <div :class="[speechBubble ? '' : 'pointer-events-none opacity-50']">
+        <FieldCheckbox
+          v-model="bubbleAiReplies"
+          :label="t('lunari.desktop-pet.bubble-ai-replies.title')"
+          :description="t('lunari.desktop-pet.bubble-ai-replies.description')"
+        />
+      </div>
       <FieldCheckbox
         v-model="showZones"
         :label="t('lunari.desktop-pet.show-zones.title')"

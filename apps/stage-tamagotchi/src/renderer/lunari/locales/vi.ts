@@ -37,6 +37,14 @@ export default {
       title: 'Lực quăng',
       description: 'Độ xa nhân vật bay đi khi nhả chuột lúc tay còn đang vẩy. 0 là không quăng.',
     },
+    'speech-bubble': {
+      title: 'Bong bóng thoại',
+      description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',
+    },
+    'bubble-ai-replies': {
+      title: 'Câu trả lời AI trong bong bóng',
+      description: 'Bong bóng hiện cả câu trả lời của AI, từng câu một.',
+    },
     'show-zones': {
       title: 'Hiện vùng nắm',
       description: 'Vẽ các hộp nắm được lên model, để kiểm tra có khớp không.',

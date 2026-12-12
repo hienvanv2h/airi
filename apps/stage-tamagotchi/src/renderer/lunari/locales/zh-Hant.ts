@@ -37,6 +37,14 @@ export default {
       title: '投擲力道',
       description: '揮動途中放開時她飛出的距離。0 表示不投擲。',
     },
+    'speech-bubble': {
+      title: '對話氣泡',
+      description: '在頭頂的氣泡中顯示她說的話。',
+    },
+    'bubble-ai-replies': {
+      title: '氣泡顯示 AI 回覆',
+      description: '氣泡也會逐句顯示 AI 的回覆。',
+    },
     'show-zones': {
       title: '顯示可抓取區域',
       description: '在模型上畫出可以抓取的方框，方便檢查位置。',

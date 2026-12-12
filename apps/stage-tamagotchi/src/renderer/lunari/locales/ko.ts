@@ -37,6 +37,14 @@ export default {
       title: '던지는 힘',
       description: '움직이는 도중에 놓았을 때 날아가는 거리입니다. 0이면 던지지 않습니다.',
     },
+    'speech-bubble': {
+      title: '말풍선',
+      description: '캐릭터가 하는 말을 머리 위 말풍선에 표시합니다.',
+    },
+    'bubble-ai-replies': {
+      title: '말풍선에 AI 답변',
+      description: 'AI의 답변도 한 문장씩 말풍선에 표시합니다.',
+    },
     'show-zones': {
       title: '잡을 수 있는 영역 표시',
       description: '잡을 수 있는 상자를 모델 위에 그려 위치를 확인합니다.',

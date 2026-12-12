@@ -37,6 +37,14 @@ export default {
       title: 'Fuerza de lanzamiento',
       description: 'Qué tan lejos vuela si la sueltas en pleno movimiento. 0 nunca la lanza.',
     },
+    'speech-bubble': {
+      title: 'Bocadillo de diálogo',
+      description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',
+    },
+    'bubble-ai-replies': {
+      title: 'Respuestas de la IA en el bocadillo',
+      description: 'El bocadillo también muestra las respuestas de la IA, frase a frase.',
+    },
     'show-zones': {
       title: 'Mostrar zonas de agarre',
       description: 'Dibuja las cajas por las que puedes agarrarla, para compararlas con el modelo.',

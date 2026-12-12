@@ -37,6 +37,14 @@ export default {
       title: '投掷力度',
       description: '挥动途中松开时她飞出的距离。0 表示不投掷。',
     },
+    'speech-bubble': {
+      title: '对话气泡',
+      description: '在头顶的气泡中显示她说的话。',
+    },
+    'bubble-ai-replies': {
+      title: '气泡显示 AI 回复',
+      description: '气泡也会逐句显示 AI 的回复。',
+    },
     'show-zones': {
       title: '显示可抓取区域',
       description: '在模型上画出可以抓取的方框，方便检查位置。',
