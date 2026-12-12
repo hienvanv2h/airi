@@ -264,6 +264,17 @@ export function useVRMMotion(
     currentClip.value = undefined
   }
 
+  // #region lunari:desktop-pet — clips loaded at run time, such as a VRMA file of lunari, beside the model's own
+  /** Adds a clip by name, or replaces one, so play and hold can use it. */
+  function addClip(name: string, clip: AnimationClip, options: { loop?: boolean } = {}) {
+    named.set(name, clip)
+    if (options.loop)
+      loops.add(name)
+    else
+      loops.delete(name)
+  }
+  // #endregion lunari:desktop-pet
+
   toBase()
 
   return {
@@ -280,5 +291,8 @@ export function useVRMMotion(
     release,
     update,
     dispose,
+    // #region lunari:desktop-pet
+    addClip,
+    // #endregion lunari:desktop-pet
   }
 }

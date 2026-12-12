@@ -10,7 +10,7 @@
 import type { VRM } from '@pixiv/three-vrm'
 import type { PresenceBubblePalette, PresenceBubbleState } from '@proj-airi/stage-shared'
 import type { TresContext } from '@tresjs/core'
-import type { DirectionalLight, SphericalHarmonics3, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
+import type { AnimationClip, DirectionalLight, SphericalHarmonics3, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 
 import type { VrmInteractionTarget } from '../composables/vrm/interaction'
 import type { SceneBootstrap, ScenePhase, Vec3 } from '../stores/model-store'
@@ -1011,6 +1011,10 @@ defineExpose({
   releaseMotion: (tag?: string) => {
     modelRef.value?.releaseMotion(tag)
   },
+  // #region lunari:desktop-pet
+  addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean }) =>
+    modelRef.value?.addMotionClip(name, clip, options) ?? false,
+  // #endregion lunari:desktop-pet
   playEmotionMotion: (emotion: string) => modelRef.value?.playEmotionMotion(emotion) ?? null,
   // NOTICE: External runtime hooks are intentionally separate from internal VRM model hooks.
   // This public frame hook is reserved for live pose/tracking input and is forwarded to VRMModel

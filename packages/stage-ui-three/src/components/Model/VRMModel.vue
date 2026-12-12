@@ -8,6 +8,7 @@
 
 import type { VRM } from '@pixiv/three-vrm'
 import type {
+  AnimationClip,
   Group,
   Material,
   Object3D,
@@ -1193,6 +1194,15 @@ defineExpose({
   releaseMotion(tag?: string) {
     vrmMotion.value?.release(tag)
   },
+  // #region lunari:desktop-pet
+  /** Adds a body clip by name, such as one made from a VRMA file at run time. False without a loaded model. */
+  addMotionClip(name: string, clip: AnimationClip, options?: { loop?: boolean }) {
+    if (!vrmMotion.value)
+      return false
+    vrmMotion.value.addClip(name, clip, options)
+    return true
+  },
+  // #endregion lunari:desktop-pet
   /** Plays one of the emotion's body clips; a looping one is held under the 'emotion' tag. Null without clips. */
   playEmotionMotion(emotion: string) {
     return vrmMotion.value?.playEmotion(emotion) ?? null

@@ -178,4 +178,26 @@ describe('useVRMMotion', () => {
     expect(motion.hold(['nope'])).toBe(false)
     expect(motion.currentClip.value).toBe('breathing')
   })
+
+  // #region lunari:desktop-pet
+  it('holds and plays clips added after it was made', () => {
+    const { motion, step } = setup(metadata)
+    motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true })
+    expect(motion.hold(['lunari-hang'], 'lunari')).toBe(true)
+    step(3)
+    // A looping clip stays past its own length while held.
+    expect(motion.currentClip.value).toBe('lunari-hang')
+    motion.release('lunari')
+    step(1)
+    expect(motion.currentClip.value).toBe('breathing')
+
+    motion.addClip('lunari-land', clip('lunari-land', 2))
+    expect(motion.play('lunari-land')).toBe(true)
+    expect(motion.mode.value).toBe('fidget')
+    step(2.5)
+    // A one-shot clip fades back to the base by itself.
+    expect(motion.currentClip.value).toBe('breathing')
+    expect(motion.mode.value).toBe('base')
+  })
+  // #endregion lunari:desktop-pet
 })
