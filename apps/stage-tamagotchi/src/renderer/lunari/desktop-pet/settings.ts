@@ -12,7 +12,7 @@ export function useDesktopPetSettings() {
     /** The size of the companion against the real height of the model: at 1, a 1.6 m character stands 300 px tall. */
     scale: useLocalStorage(lunariSettingKey('desktop-pet', 'scale'), 1),
     /** How far her soles sink below the floor, in centimeters of the model: the taskbar covers that much of them. */
-    footSink: useLocalStorage(lunariSettingKey('desktop-pet', 'foot-sink'), 2),
+    footSink: useLocalStorage(lunariSettingKey('desktop-pet', 'foot-sink'), 4.5),
     /** Draws the grab zones over the model. */
     showZones: useLocalStorage(lunariSettingKey('desktop-pet', 'show-zones'), false),
   }

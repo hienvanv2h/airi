@@ -12,7 +12,7 @@ const TICK_MS = 16
  * How far, in DIP, her ground may move off the floor she landed on and still stand on it, as when the scale changes.
  * Farther than this, something else moved the window, and she no longer stands there.
  */
-const STANDING_REACH = 24
+const STANDING_REACH = 48
 
 /**
  * Moves one window while the user drags the character in it, and while she falls after the release.
