@@ -1,16 +1,38 @@
 <script setup lang="ts">
-import type { LineLanguageSetting } from '../../../lunari/desktop-pet/default-lines'
+import type { PackSummary } from '../../../../shared/lunari/desktop-pet-pack'
+import type { LineLanguageSetting } from '../../../lunari/desktop-pet/default-pack'
 
+import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
-import { computed } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../shared/lunari/desktop-pet-pack'
 import { useDesktopPetSettings } from '../../../lunari/desktop-pet/settings'
 import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+
+const listPacks = useElectronEventaInvoke(desktopPetPacksList)
+const packs = shallowRef<PackSummary[]>([])
+onMounted(async () => {
+  packs.value = await listPacks().catch(() => [])
+})
+
+const packOptions = computed(() => {
+  const options = [
+    { label: t('lunari.desktop-pet.pack.built-in'), value: DEFAULT_PACK_ID },
+    ...packs.value.map(pack => ({ label: `${pack.name} (${pack.language})`, value: pack.id })),
+  ]
+  // A pack that went away still shows, so the choice is never blank.
+  if (!options.some(option => option.value === activePack.value))
+    options.push({ label: t('lunari.desktop-pet.pack.missing', { id: activePack.value }), value: activePack.value })
+  return options
+})
+/** A pack of the user's speaks its own language, so the language of the lines only sets the built-in pack. */
+const usesBuiltInPack = computed(() => activePack.value === DEFAULT_PACK_ID)
 
 // Each language is named in itself, so it reads right whatever the language of the app.
 const lineLanguageOptions = computed<{ label: string, value: LineLanguageSetting }[]>(() => [
@@ -100,9 +122,16 @@ function formatMultiplier(value: number) {
       />
       <div :class="['flex flex-col gap-6', speechBubble ? '' : 'pointer-events-none opacity-50']">
         <FieldSelect
+          v-model="activePack"
+          :label="t('lunari.desktop-pet.pack.title')"
+          :description="t('lunari.desktop-pet.pack.description')"
+          :options="packOptions"
+        />
+        <FieldSelect
           v-model="lineLanguage"
+          :disabled="!usesBuiltInPack"
           :label="t('lunari.desktop-pet.line-language.title')"
-          :description="t('lunari.desktop-pet.line-language.description')"
+          :description="usesBuiltInPack ? t('lunari.desktop-pet.line-language.description') : t('lunari.desktop-pet.line-language.follows-pack')"
           :options="lineLanguageOptions"
         />
         <FieldCheckbox

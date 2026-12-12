@@ -17,10 +17,12 @@ const AFTER_MOTION_MS = 4_000
 export interface PetReactionsOptions {
   stage: () => Stage | undefined
   onReaction?: (reaction: Reaction) => void
+  /** How long each trigger keeps quiet after it spoke, from the scenario pack. */
+  cooldownOf?: (trigger: Reaction['trigger']) => number
 }
 
 export function usePetReactions(options: PetReactionsOptions) {
-  const chooser = createReactionChooser()
+  const chooser = createReactionChooser(Math.random, options.cooldownOf)
   // The emotion held now, released when she stands again.
   let held: string | undefined
   // The grab whose `after` look shows when she stands again, unless a landing showed its own.

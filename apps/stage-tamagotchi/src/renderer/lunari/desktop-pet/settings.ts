@@ -1,7 +1,8 @@
-import type { LineLanguageSetting } from './default-lines'
+import type { LineLanguageSetting } from './default-pack'
 
 import { useLocalStorage } from '@vueuse/core'
 
+import { DEFAULT_PACK_ID } from '../../../shared/lunari/desktop-pet-pack'
 import { lunariSettingKey } from '../shared/settings'
 
 /** The value of each option before the user changes it, and after "restore defaults". */
@@ -12,6 +13,7 @@ export const DESKTOP_PET_DEFAULTS = {
   footSink: 4.5,
   swayStrength: 1,
   speechBubble: true,
+  activePack: DEFAULT_PACK_ID as string,
   lineLanguage: 'app' as LineLanguageSetting,
   bubbleAiReplies: true,
   showZones: false,
@@ -35,7 +37,9 @@ export function useDesktopPetSettings() {
     swayStrength: useLocalStorage(key('sway-strength'), defaults.swayStrength),
     /** Shows what she says in a speech bubble over her head. */
     speechBubble: useLocalStorage(key('speech-bubble'), defaults.speechBubble),
-    /** The language of her own lines, apart from the language of the app. */
+    /** The scenario pack she plays, `default` for the built-in one. */
+    activePack: useLocalStorage(key('active-pack'), defaults.activePack),
+    /** The language of the built-in pack's lines, apart from the language of the app. A pack of the user's has its own. */
     lineLanguage: useLocalStorage<LineLanguageSetting>(key('line-language'), defaults.lineLanguage),
     /** The speech bubble also shows the replies of the AI. */
     bubbleAiReplies: useLocalStorage(key('bubble-ai-replies'), defaults.bubbleAiReplies),

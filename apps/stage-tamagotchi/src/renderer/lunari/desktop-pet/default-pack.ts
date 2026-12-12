@@ -1,12 +1,15 @@
 /**
- * The lines she says without a scenario. They are neutral: no names, no forms of address, so they suit any character.
- * A scenario pack replaces them (phase 1c-2), and this table becomes the default pack.
+ * The built-in scenario pack: text only, in Vietnamese and English. Its lines are neutral, with no names and no forms
+ * of address, so they suit any character. It lives in code, never on disk, and cannot be edited; the editor copies it
+ * into a pack of the user's own.
  */
-import type { ReactionLine, ReactionTrigger } from './reactions'
+import type { PackLine, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
-type Lines = Record<ReactionTrigger, readonly ReactionLine[]>
+import { DEFAULT_PACK_ID } from '../../../shared/lunari/desktop-pet-pack'
 
-const lines = (...texts: string[]) => texts.map(text => ({ text }))
+type Lines = Record<ReactionTrigger, PackLine[]>
+
+const lines = (...texts: string[]): PackLine[] => texts.map(text => ({ text, weight: 1 }))
 
 const vi: Lines = {
   'grab-hand': lines('Ơ, đi đâu vậy?', 'Từ từ thôi!', 'Ê ê, nhẹ tay!'),
@@ -38,11 +41,20 @@ export type LineLanguage = typeof LINE_LANGUAGES[number]
 /** The language setting of her lines: one of them, or `app` to follow the language of the app. */
 export type LineLanguageSetting = LineLanguage | 'app'
 
-/**
- * The default lines in a language. `app` follows the language of the app: Vietnamese for `vi`, English for every
- * other language, as the lines come in no others.
- */
-export function defaultLinesFor(setting: LineLanguageSetting, appLocale: string): Lines {
-  const language = setting === 'app' ? (appLocale.toLowerCase().startsWith('vi') ? 'vi' : 'en') : setting
-  return language === 'vi' ? vi : en
+/** The language of the default lines for a setting. `app` follows the app: Vietnamese for `vi`, else English. */
+export function defaultPackLanguage(setting: LineLanguageSetting, appLocale: string): LineLanguage {
+  return setting === 'app' ? (appLocale.toLowerCase().startsWith('vi') ? 'vi' : 'en') : setting
+}
+
+/** The built-in pack in a language. */
+export function defaultPack(language: LineLanguage): ScenarioPack {
+  const table = language === 'vi' ? vi : en
+  return {
+    version: 1,
+    id: DEFAULT_PACK_ID,
+    name: language === 'vi' ? 'Mặc định' : 'Default',
+    language,
+    states: {},
+    triggers: Object.fromEntries(Object.entries(table).map(([trigger, lines]) => [trigger, { cooldownMs: 1_500, lines }])),
+  }
 }

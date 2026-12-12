@@ -27,12 +27,12 @@ import SpeechBubble from './SpeechBubble.vue'
 import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { createPetColliders } from './colliders'
-import { defaultLinesFor } from './default-lines'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
 import { usePetReactions } from './use-pet-reactions'
 import { usePetSway } from './use-pet-sway'
+import { useScenarioPack } from './use-scenario-pack'
 import { useSpeechBubble } from './use-speech-bubble'
 
 const props = defineProps<{
@@ -73,10 +73,13 @@ const bubble = useSpeechBubble({ enabled: settings.speechBubble, aiReplies: sett
 const bubbleLine = bubble.line
 /** The box of her head in the page, kept while the bubble shows. */
 const headBox = shallowRef<PetBodyBox>()
+const scenario = useScenarioPack({ activePack: settings.activePack, lineLanguage: settings.lineLanguage, appLocale: locale })
 const lastLine = new Map<ReactionTrigger, number>()
+// The lines of another pack count from scratch.
+watch(scenario.pack, () => lastLine.clear())
 
 function sayLine(trigger: ReactionTrigger) {
-  const lines = defaultLinesFor(settings.lineLanguage.value, locale.value)[trigger]
+  const lines = scenario.linesOf(trigger)
   const index = pickLine(lines, lastLine.get(trigger))
   if (index === undefined)
     return
@@ -87,6 +90,7 @@ function sayLine(trigger: ReactionTrigger) {
 
 const reactions = usePetReactions({
   stage: () => viewer.value,
+  cooldownOf: trigger => scenario.cooldownOf(trigger),
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
     if (reaction.speak)

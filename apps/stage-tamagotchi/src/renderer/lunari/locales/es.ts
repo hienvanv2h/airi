@@ -45,10 +45,17 @@ export default {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',
     },
+    'pack': {
+      'title': 'Paquete de escenario',
+      'description': 'Lo que dice cuando la agarran, la lanzan o aterriza.',
+      'built-in': 'Integrado (solo texto)',
+      'missing': 'Paquete ausente: {id}',
+    },
     'line-language': {
-      title: 'Idioma de las frases',
-      description: 'El idioma de sus propias frases, aparte del idioma de la aplicación. Las respuestas de la IA mantienen su idioma.',
-      app: 'Igual que la aplicación',
+      'title': 'Idioma de las frases',
+      'description': 'El idioma de sus propias frases, aparte del idioma de la aplicación. Las respuestas de la IA mantienen su idioma.',
+      'app': 'Igual que la aplicación',
+      'follows-pack': 'Lo fija el paquete de escenario en uso.',
     },
     'bubble-ai-replies': {
       title: 'Respuestas de la IA en el bocadillo',

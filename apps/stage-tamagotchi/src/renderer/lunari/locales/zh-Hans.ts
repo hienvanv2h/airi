@@ -45,10 +45,17 @@ export default {
       title: '对话气泡',
       description: '在头顶的气泡中显示她说的话。',
     },
+    'pack': {
+      'title': '剧本包',
+      'description': '她被抓起、被扔出或落地时说的话。',
+      'built-in': '内置(仅文字)',
+      'missing': '缺失的剧本包: {id}',
+    },
     'line-language': {
-      title: '台词语言',
-      description: '她自己台词的语言，与应用语言分开设置。AI 回复保持原有语言。',
-      app: '跟随应用',
+      'title': '台词语言',
+      'description': '她自己台词的语言，与应用语言分开设置。AI 回复保持原有语言。',
+      'app': '跟随应用',
+      'follows-pack': '由当前使用的剧本包决定。',
     },
     'bubble-ai-replies': {
       title: '气泡显示 AI 回复',

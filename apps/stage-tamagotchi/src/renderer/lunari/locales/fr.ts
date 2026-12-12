@@ -45,10 +45,17 @@ export default {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',
     },
+    'pack': {
+      'title': 'Pack de scénario',
+      'description': 'Ce qu’elle dit quand on la saisit, la lance ou quand elle atterrit.',
+      'built-in': 'Intégré (texte seul)',
+      'missing': 'Pack introuvable : {id}',
+    },
     'line-language': {
-      title: 'Langue des répliques',
-      description: 'La langue de ses propres répliques, indépendante de celle de l’application. Les réponses de l’IA gardent leur langue.',
-      app: 'Comme l’application',
+      'title': 'Langue des répliques',
+      'description': 'La langue de ses propres répliques, indépendante de celle de l’application. Les réponses de l’IA gardent leur langue.',
+      'app': 'Comme l’application',
+      'follows-pack': 'Fixée par le pack de scénario utilisé.',
     },
     'bubble-ai-replies': {
       title: 'Réponses de l’IA dans la bulle',

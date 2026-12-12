@@ -45,10 +45,17 @@ export default {
       title: '對話氣泡',
       description: '在頭頂的氣泡中顯示她說的話。',
     },
+    'pack': {
+      'title': '劇本包',
+      'description': '她被抓起、被丟出或落地時說的話。',
+      'built-in': '內建(僅文字)',
+      'missing': '遺失的劇本包: {id}',
+    },
     'line-language': {
-      title: '台詞語言',
-      description: '她自己台詞的語言，與應用程式語言分開設定。AI 回覆保持原有語言。',
-      app: '跟隨應用程式',
+      'title': '台詞語言',
+      'description': '她自己台詞的語言，與應用程式語言分開設定。AI 回覆保持原有語言。',
+      'app': '跟隨應用程式',
+      'follows-pack': '由目前使用的劇本包決定。',
     },
     'bubble-ai-replies': {
       title: '氣泡顯示 AI 回覆',

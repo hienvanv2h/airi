@@ -45,10 +45,17 @@ export default {
       title: 'Bong bóng thoại',
       description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',
     },
+    'pack': {
+      'title': 'Gói kịch bản',
+      'description': 'Những gì nhân vật nói khi bị nắm, bị ném hay chạm đất.',
+      'built-in': 'Có sẵn (chỉ chữ)',
+      'missing': 'Gói không còn: {id}',
+    },
     'line-language': {
-      title: 'Ngôn ngữ câu thoại',
-      description: 'Ngôn ngữ của câu thoại nhân vật, tách riêng với ngôn ngữ ứng dụng. Câu trả lời AI vẫn giữ ngôn ngữ của nó.',
-      app: 'Theo ngôn ngữ ứng dụng',
+      'title': 'Ngôn ngữ câu thoại',
+      'description': 'Ngôn ngữ của câu thoại nhân vật, tách riêng với ngôn ngữ ứng dụng. Câu trả lời AI vẫn giữ ngôn ngữ của nó.',
+      'app': 'Theo ngôn ngữ ứng dụng',
+      'follows-pack': 'Theo gói kịch bản đang dùng.',
     },
     'bubble-ai-replies': {
       title: 'Câu trả lời AI trong bong bóng',

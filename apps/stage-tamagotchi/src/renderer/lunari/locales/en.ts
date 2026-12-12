@@ -48,10 +48,17 @@ export default {
       title: 'Speech bubble',
       description: 'Shows what she says in a bubble over her head.',
     },
+    'pack': {
+      'title': 'Scenario pack',
+      'description': 'What she says when she is grabbed, thrown or lands.',
+      'built-in': 'Built-in (text only)',
+      'missing': 'Missing pack: {id}',
+    },
     'line-language': {
-      title: 'Line language',
-      description: 'The language of her own lines, apart from the language of the app. AI replies keep their own language.',
-      app: 'Same as the app',
+      'title': 'Line language',
+      'description': 'The language of her own lines, apart from the language of the app. AI replies keep their own language.',
+      'app': 'Same as the app',
+      'follows-pack': 'Set by the scenario pack in use.',
     },
     'bubble-ai-replies': {
       title: 'AI replies in the bubble',

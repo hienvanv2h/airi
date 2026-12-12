@@ -1,0 +1,158 @@
+/**
+ * Scenario packs of the desktop companion: what she says and does in each situation she reacts to.
+ *
+ * A pack is a folder with a `scenario.json`, voices under `voices/` and motions under `motions/`. The situations are
+ * fixed by code; a pack only fills them. The main process keeps the packs and checks them with the schema below; the
+ * renderer plays them.
+ */
+import type { InferOutput } from 'valibot'
+
+import { defineInvokeEventa } from '@moeru/eventa'
+import { array, check, maxLength, minLength, minValue, number, object, optional, picklist, pipe, record, regex, safeParse, string, trim } from 'valibot'
+
+/** The situations she reacts to, in the order the editor shows them. */
+export const REACTION_TRIGGERS = [
+  'grab-hand',
+  'grab-head',
+  'grab-hips-shy',
+  'grab-hips-angry',
+  'grab-spam',
+  /** A grab while she is still angry from a spam: a short sound or nothing. */
+  'grab-spam-short',
+  'throw',
+  /** A landing after a throw. A plain drop lands without a word. */
+  'land-soft',
+  'land-hard',
+] as const
+
+export type ReactionTrigger = typeof REACTION_TRIGGERS[number]
+
+/** The states of her body that a pack can give a motion. */
+export const PACK_STATES = ['hang', 'fall', 'land'] as const
+
+/** The id of the built-in pack, which lives in code and never on disk. */
+export const DEFAULT_PACK_ID = 'default'
+
+/** Folder names and file name endings that a pack may hold. */
+export const PACK_VOICE_EXTENSIONS = ['.wav', '.ogg', '.mp3'] as const
+export const PACK_LIPSYNC_SUFFIX = '.lipsync.json'
+export const PACK_MOTION_EXTENSIONS = ['.vrma'] as const
+
+const FILE_NAME = /^[\w\- .]{1,80}$/
+const MAX_LINE_LENGTH = 300
+
+/**
+ * Whether a path names a file a pack may hold: a voice or its lip sync track under `voices/`, a motion under
+ * `motions/`. Only these two folders, one level deep, with no way out of the pack.
+ */
+export function isPackFilePath(path: string): boolean {
+  const parts = path.split('/')
+  if (parts.length !== 2)
+    return false
+  const [folder, name] = parts
+  if (!FILE_NAME.test(name) || name.startsWith('.') || name.includes('..'))
+    return false
+  const lower = name.toLowerCase()
+  if (folder === 'voices')
+    return PACK_VOICE_EXTENSIONS.some(extension => lower.endsWith(extension)) || lower.endsWith(PACK_LIPSYNC_SUFFIX)
+  if (folder === 'motions')
+    return PACK_MOTION_EXTENSIONS.some(extension => lower.endsWith(extension))
+  return false
+}
+
+/** The lip sync track that goes with a voice file: `voices/a.wav` has `voices/a.lipsync.json`. */
+export function lipsyncPathOf(voicePath: string): string {
+  return voicePath.replace(/\.[^./]+$/, '') + PACK_LIPSYNC_SUFFIX
+}
+
+function packFile(folder: 'voices' | 'motions') {
+  return pipe(
+    string(),
+    check(path => path.startsWith(`${folder}/`) && isPackFilePath(path) && !path.endsWith(PACK_LIPSYNC_SUFFIX), `a file under ${folder}/`),
+  )
+}
+
+/** A pack id: lowercase letters, digits and dashes. `default` belongs to the built-in pack. */
+export const packIdSchema = pipe(
+  string(),
+  regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'lowercase letters, digits and dashes'),
+  check(id => id !== DEFAULT_PACK_ID, 'the id of the built-in pack'),
+)
+
+export const packLineSchema = object({
+  text: pipe(string(), trim(), minLength(1), maxLength(MAX_LINE_LENGTH)),
+  /** A voice file of the pack. */
+  voice: optional(packFile('voices')),
+  /** The face while the line is said, in place of the face of the situation. */
+  expression: optional(object({
+    emotion: pipe(string(), minLength(1), maxLength(40)),
+    variant: optional(pipe(string(), minLength(1), maxLength(40))),
+  })),
+  /** A motion file of the pack, or the name of a clip in the model. Played only when she stands. */
+  motion: optional(pipe(string(), minLength(1), maxLength(120))),
+  weight: optional(pipe(number(), minValue(0)), 1),
+})
+
+export const packTriggerSchema = object({
+  cooldownMs: optional(pipe(number(), minValue(0)), 1_500),
+  lines: pipe(array(packLineSchema), maxLength(50)),
+})
+
+export const scenarioPackSchema = object({
+  version: picklist([1]),
+  id: packIdSchema,
+  name: pipe(string(), trim(), minLength(1), maxLength(60)),
+  /** The language of its lines, such as `vi` or `en`. A pack speaks one language. */
+  language: pipe(string(), regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/)),
+  states: optional(object({
+    hang: optional(packFile('motions')),
+    fall: optional(packFile('motions')),
+    land: optional(packFile('motions')),
+  }), {}),
+  triggers: optional(record(picklist(REACTION_TRIGGERS), packTriggerSchema), {}),
+})
+
+export type PackLine = InferOutput<typeof packLineSchema>
+export type PackTrigger = InferOutput<typeof packTriggerSchema>
+export type ScenarioPack = InferOutput<typeof scenarioPackSchema>
+
+/**
+ * Checks a scenario against the schema.
+ *
+ * @returns The scenario with its defaults filled in, or the reasons it is wrong.
+ */
+export function parseScenarioPack(input: unknown): { pack: ScenarioPack } | { issues: string[] } {
+  const result = safeParse(scenarioPackSchema, input)
+  if (result.success)
+    return { pack: result.output }
+  return {
+    issues: result.issues.map((issue) => {
+      const where = issue.path?.map(item => String(item.key)).join('.')
+      return where ? `${where}: ${issue.message}` : issue.message
+    }),
+  }
+}
+
+/** A pack as the list shows it. */
+export interface PackSummary {
+  id: string
+  name: string
+  language: string
+  lines: number
+  voices: number
+}
+
+export const desktopPetPacksList = defineInvokeEventa<PackSummary[]>('eventa:invoke:lunari:desktop-pet:packs:list')
+/** Reads a scenario. Rejects for a pack that is missing or broken. */
+export const desktopPetPacksRead = defineInvokeEventa<ScenarioPack, { id: string }>('eventa:invoke:lunari:desktop-pet:packs:read')
+/** Writes a scenario, over the pack of the same id or as a new pack. */
+export const desktopPetPacksSave = defineInvokeEventa<void, { scenario: ScenarioPack }>('eventa:invoke:lunari:desktop-pet:packs:save')
+/** Makes a new pack from a scenario under an id free of others, made from `idBase`. Returns that id. */
+export const desktopPetPacksCreate = defineInvokeEventa<string, { idBase: string, scenario: Omit<ScenarioPack, 'id'> }>('eventa:invoke:lunari:desktop-pet:packs:create')
+/** Copies a pack and its files under a new id. Returns that id. */
+export const desktopPetPacksDuplicate = defineInvokeEventa<string, { id: string, name: string }>('eventa:invoke:lunari:desktop-pet:packs:duplicate')
+export const desktopPetPacksRemove = defineInvokeEventa<void, { id: string }>('eventa:invoke:lunari:desktop-pet:packs:remove')
+/** Reads a file of a pack, such as a voice. */
+export const desktopPetPacksReadFile = defineInvokeEventa<Uint8Array, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:read-file')
+/** Writes a file into a pack, such as a voice or its lip sync track. */
+export const desktopPetPacksWriteFile = defineInvokeEventa<void, { id: string, path: string, data: Uint8Array }>('eventa:invoke:lunari:desktop-pet:packs:write-file')

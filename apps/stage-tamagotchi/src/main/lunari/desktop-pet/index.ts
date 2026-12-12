@@ -9,9 +9,11 @@ import { defineInvokeHandler } from '@moeru/eventa'
 import { BrowserWindow } from 'electron'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetPacksCreate, desktopPetPacksDuplicate, desktopPetPacksList, desktopPetPacksRead, desktopPetPacksReadFile, desktopPetPacksRemove, desktopPetPacksSave, desktopPetPacksWriteFile } from '../../../shared/lunari/desktop-pet-pack'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
 import { createCompanionWindow } from './companion-window'
 import { createPetMotion } from './motion'
+import { createPackStore } from './packs'
 import { createWorkAreaClip } from './work-area-clip'
 
 /**
@@ -90,6 +92,18 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   defineInvokeHandler(context, desktopPetGrabEnd, (release, options) => {
     motionOf(options)?.grabEnd(release)
   })
+
+  // === Scenario packs ===
+
+  const packs = createPackStore(join(dataDir, 'desktop-pet', 'packs'))
+  defineInvokeHandler(context, desktopPetPacksList, () => packs.list())
+  defineInvokeHandler(context, desktopPetPacksRead, ({ id }) => packs.read(id))
+  defineInvokeHandler(context, desktopPetPacksSave, ({ scenario }) => packs.save(scenario))
+  defineInvokeHandler(context, desktopPetPacksCreate, ({ idBase, scenario }) => packs.create(idBase, scenario))
+  defineInvokeHandler(context, desktopPetPacksDuplicate, ({ id, name }) => packs.duplicate(id, name))
+  defineInvokeHandler(context, desktopPetPacksRemove, ({ id }) => packs.remove(id))
+  defineInvokeHandler(context, desktopPetPacksReadFile, ({ id, path }) => packs.readFile(id, path))
+  defineInvokeHandler(context, desktopPetPacksWriteFile, ({ id, path, data }) => packs.writeFile(id, path, data))
 
   return {
     dispose() {

@@ -45,10 +45,17 @@ export default {
       title: '말풍선',
       description: '캐릭터가 하는 말을 머리 위 말풍선에 표시합니다.',
     },
+    'pack': {
+      'title': '시나리오 팩',
+      'description': '잡히거나 던져지거나 착지할 때 하는 말입니다.',
+      'built-in': '기본 제공(텍스트만)',
+      'missing': '없는 팩: {id}',
+    },
     'line-language': {
-      title: '대사 언어',
-      description: '캐릭터 자신의 대사 언어로, 앱 언어와 별도로 정할 수 있습니다. AI 답변은 원래 언어를 유지합니다.',
-      app: '앱과 같게',
+      'title': '대사 언어',
+      'description': '캐릭터 자신의 대사 언어로, 앱 언어와 별도로 정할 수 있습니다. AI 답변은 원래 언어를 유지합니다.',
+      'app': '앱과 같게',
+      'follows-pack': '사용 중인 시나리오 팩을 따릅니다.',
     },
     'bubble-ai-replies': {
       title: '말풍선에 AI 답변',

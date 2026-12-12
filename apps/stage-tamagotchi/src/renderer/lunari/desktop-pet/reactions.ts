@@ -3,20 +3,10 @@
  * time and the dice, so the rules are testable.
  */
 import type { DesktopPetZone } from '../../../shared/lunari/desktop-pet'
+import type { ReactionTrigger } from '../../../shared/lunari/desktop-pet-pack'
 
-/** A situation she reacts to. A scenario gives each its lines. */
-export type ReactionTrigger
-  = | 'grab-hand'
-    | 'grab-head'
-    | 'grab-hips-shy'
-    | 'grab-hips-angry'
-    | 'grab-spam'
-    /** A grab while she is still angry from a spam: a short sound or nothing. */
-    | 'grab-spam-short'
-    | 'throw'
-    /** A landing after a throw. A plain drop lands without a word. */
-    | 'land-soft'
-    | 'land-hard'
+/** A situation she reacts to. A scenario pack gives each its lines; the list lives with the packs. */
+export type { ReactionTrigger }
 
 export type ReactionEvent
   = | { kind: 'grab', zone: DesktopPetZone }
@@ -39,7 +29,7 @@ export const REACTION_RULES = {
   hipsResetMs: 60_000,
   /** Each grab by the hips after the first adds this much to the chance that she is angry instead of shy. */
   hipsAngerStep: 0.3,
-  /** A trigger says nothing new for this long after it spoke. */
+  /** A trigger says nothing new for this long after it spoke, unless the scenario pack says otherwise. */
   cooldownMs: 1_500,
 } as const
 
@@ -51,8 +41,12 @@ export interface ReactionChooser {
  * Remembers the recent grabs and picks the trigger for each event.
  *
  * @param random - Returns a number in [0, 1); the hips draw from it.
+ * @param cooldownOf - How long each trigger keeps quiet after it spoke, as the scenario pack sets it.
  */
-export function createReactionChooser(random: () => number = Math.random): ReactionChooser {
+export function createReactionChooser(
+  random: () => number = Math.random,
+  cooldownOf: (trigger: ReactionTrigger) => number = () => REACTION_RULES.cooldownMs,
+): ReactionChooser {
   let grabTimes: number[] = []
   let angryUntil = Number.NEGATIVE_INFINITY
   let hipsCount = 0
@@ -107,7 +101,7 @@ export function createReactionChooser(random: () => number = Math.random): React
       if (!trigger)
         return undefined
       const last = spokenAt.get(trigger)
-      const speak = last === undefined || now - last >= REACTION_RULES.cooldownMs
+      const speak = last === undefined || now - last >= cooldownOf(trigger)
       if (speak)
         spokenAt.set(trigger, now)
       return { trigger, speak }
