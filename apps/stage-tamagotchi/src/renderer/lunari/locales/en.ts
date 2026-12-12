@@ -40,6 +40,10 @@ export default {
       title: 'Throw strength',
       description: 'How far she flies when you let go mid-swing. 0 never throws.',
     },
+    'sway-strength': {
+      title: 'Sway strength',
+      description: 'How much she swings while you hold her. 0 keeps her still.',
+    },
     'speech-bubble': {
       title: 'Speech bubble',
       description: 'Shows what she says in a bubble over her head.',

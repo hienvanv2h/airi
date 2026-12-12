@@ -37,6 +37,10 @@ export default {
       title: 'Fuerza de lanzamiento',
       description: 'Qué tan lejos vuela si la sueltas en pleno movimiento. 0 nunca la lanza.',
     },
+    'sway-strength': {
+      title: 'Fuerza del balanceo',
+      description: 'Cuánto se balancea mientras la sostienes. 0 la mantiene quieta.',
+    },
     'speech-bubble': {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',

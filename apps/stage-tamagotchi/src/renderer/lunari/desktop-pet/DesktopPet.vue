@@ -155,7 +155,7 @@ function trackHead() {
     headBox.value = box
 }
 
-const sway = usePetSway()
+const sway = usePetSway({ strength: settings.swayStrength })
 
 function onFrame(vrm: VRM) {
   // The camera comes first: the boxes project through it.

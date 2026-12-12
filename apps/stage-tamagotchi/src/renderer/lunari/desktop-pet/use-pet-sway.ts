@@ -6,6 +6,7 @@
  * bones. `vrm.scene` is left alone, so the line of her soles at rest, which the window stands on, does not move.
  */
 import type { Camera, Quaternion } from 'three'
+import type { Ref } from 'vue'
 
 import type { DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { PetGrabPoint } from './colliders'
@@ -21,6 +22,8 @@ const ZONE_SWING: Record<DesktopPetZone, number> = { hand: 1, body: 1, hips: 0.7
 const RELEASE_FADE = 0.12
 /** A swing smaller than this, in radians, is over. */
 const STILL_ANGLE = 1e-3
+/** The widest swing at any strength, in radians: 50°, so a strong setting never turns her over. */
+const MAX_SWING = 50 * Math.PI / 180
 /** Pixels per meter of the model when the frame has not measured her yet. */
 const FALLBACK_PIXELS_PER_METER = 190
 
@@ -29,7 +32,12 @@ interface Written {
   quaternion: Quaternion
 }
 
-export function usePetSway() {
+export interface PetSwayOptions {
+  /** How much she swings: 1 as measured, 0 not at all. */
+  strength: Ref<number>
+}
+
+export function usePetSway(options: PetSwayOptions) {
   const pendulum = createPendulum()
   let grab: PetGrabPoint | undefined
   let held = false
@@ -127,10 +135,13 @@ export function usePetSway() {
       pendulum.start(x, y, pivot.distanceTo(hipsWorld) / stageScale)
       pendingStart = false
     }
-    if (held)
-      angle = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone]
-    else
+    if (held) {
+      const swing = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone] * Math.max(0, options.strength.value)
+      angle = Math.min(MAX_SWING, Math.max(-MAX_SWING, swing))
+    }
+    else {
       angle *= Math.exp(-dt / RELEASE_FADE)
+    }
 
     // Turn the hips about the pivot, around the line of sight: a positive angle swings her to the right of the screen.
     camera.getWorldDirection(axis).negate()

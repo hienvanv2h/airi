@@ -37,6 +37,10 @@ export default {
       title: 'Lực quăng',
       description: 'Độ xa nhân vật bay đi khi nhả chuột lúc tay còn đang vẩy. 0 là không quăng.',
     },
+    'sway-strength': {
+      title: 'Độ lắc',
+      description: 'Mức lắc lư khi bị xách. 0 là đứng yên không lắc.',
+    },
     'speech-bubble': {
       title: 'Bong bóng thoại',
       description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',

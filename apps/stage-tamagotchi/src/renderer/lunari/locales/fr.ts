@@ -37,6 +37,10 @@ export default {
       title: 'Force du lancer',
       description: 'Jusqu’où elle s’envole si vous la lâchez en plein mouvement. 0 ne la lance jamais.',
     },
+    'sway-strength': {
+      title: 'Force du balancement',
+      description: 'À quel point elle se balance quand vous la tenez. 0 la garde immobile.',
+    },
     'speech-bubble': {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',

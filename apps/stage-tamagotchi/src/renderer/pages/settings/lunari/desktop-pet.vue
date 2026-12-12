@@ -10,7 +10,7 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones } = useDesktopPetSettings()
 
 // Each language is named in itself, so it reads right whatever the language of the app.
 const lineLanguageOptions = computed<{ label: string, value: LineLanguageSetting }[]>(() => [
@@ -81,6 +81,17 @@ function formatMultiplier(value: number) {
         :format-value="formatMultiplier"
         :label="t('lunari.desktop-pet.throw-strength.title')"
         :description="t('lunari.desktop-pet.throw-strength.description')"
+      />
+      <FieldRange
+        v-model="swayStrength"
+        as="div"
+        :min="0"
+        :max="2"
+        :step="0.1"
+        :default-value="1"
+        :format-value="formatMultiplier"
+        :label="t('lunari.desktop-pet.sway-strength.title')"
+        :description="t('lunari.desktop-pet.sway-strength.description')"
       />
       <FieldCheckbox
         v-model="speechBubble"

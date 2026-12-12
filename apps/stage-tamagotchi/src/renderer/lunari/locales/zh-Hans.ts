@@ -37,6 +37,10 @@ export default {
       title: '投掷力度',
       description: '挥动途中松开时她飞出的距离。0 表示不投掷。',
     },
+    'sway-strength': {
+      title: '摇摆强度',
+      description: '被拎起时摇摆的幅度。0 表示不摇摆。',
+    },
     'speech-bubble': {
       title: '对话气泡',
       description: '在头顶的气泡中显示她说的话。',

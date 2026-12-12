@@ -37,6 +37,10 @@ export default {
       title: '던지는 힘',
       description: '움직이는 도중에 놓았을 때 날아가는 거리입니다. 0이면 던지지 않습니다.',
     },
+    'sway-strength': {
+      title: '흔들림 세기',
+      description: '잡고 있는 동안 얼마나 흔들리는지 정합니다. 0이면 흔들리지 않습니다.',
+    },
     'speech-bubble': {
       title: '말풍선',
       description: '캐릭터가 하는 말을 머리 위 말풍선에 표시합니다.',

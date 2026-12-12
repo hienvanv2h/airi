@@ -37,6 +37,10 @@ export default {
       title: '投げる強さ',
       description: '動かしている途中で離したときに飛ぶ距離です。0 にすると投げません。',
     },
+    'sway-strength': {
+      title: '揺れの強さ',
+      description: 'つかんでいる間にどれだけ揺れるか。0 で揺れません。',
+    },
     'speech-bubble': {
       title: '吹き出し',
       description: 'キャラクターのセリフを頭の上の吹き出しに表示します。',

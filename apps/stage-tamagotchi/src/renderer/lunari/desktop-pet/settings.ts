@@ -15,6 +15,8 @@ export function useDesktopPetSettings() {
     scale: useLocalStorage(lunariSettingKey('desktop-pet', 'scale'), 1),
     /** How far her soles sink below the floor, in centimeters of the model: the taskbar covers that much of them. */
     footSink: useLocalStorage(lunariSettingKey('desktop-pet', 'foot-sink'), 4.5),
+    /** How much she swings while held: 1 as measured, 0 not at all. */
+    swayStrength: useLocalStorage(lunariSettingKey('desktop-pet', 'sway-strength'), 1),
     /** Shows what she says in a speech bubble over her head. */
     speechBubble: useLocalStorage(lunariSettingKey('desktop-pet', 'speech-bubble'), true),
     /** The language of her own lines, apart from the language of the app. */
