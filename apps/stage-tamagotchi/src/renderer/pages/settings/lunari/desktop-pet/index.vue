@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { PackSummary } from '../../../../shared/lunari/desktop-pet-pack'
-import type { LineLanguageSetting } from '../../../lunari/desktop-pet/default-pack'
+import type { PackSummary } from '../../../../../shared/lunari/desktop-pet-pack'
+import type { LineLanguageSetting } from '../../../../lunari/desktop-pet/default-pack'
 
 import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../shared/lunari/desktop-pet-pack'
-import { useDesktopPetSettings } from '../../../lunari/desktop-pet/settings'
-import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
+import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../../shared/lunari/desktop-pet-pack'
+import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
+import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
@@ -138,6 +138,17 @@ function formatMultiplier(value: number) {
           :description="t('lunari.desktop-pet.pack.description')"
           :options="packOptions"
         />
+        <RouterLink
+          to="/settings/lunari/desktop-pet/scenarios"
+          :class="[
+            'flex items-center gap-1 self-start',
+            'text-sm text-primary-600 dark:text-primary-400',
+            'hover:underline',
+          ]"
+        >
+          {{ t('lunari.desktop-pet.scenarios.open') }}
+          <div :class="['i-solar:alt-arrow-right-linear']" />
+        </RouterLink>
         <FieldSelect
           v-model="lineLanguage"
           :disabled="!usesBuiltInPack"

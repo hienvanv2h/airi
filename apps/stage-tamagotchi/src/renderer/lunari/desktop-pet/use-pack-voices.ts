@@ -19,7 +19,9 @@ import { parseTrack } from './lipsync-track'
 export function usePackVoices(pack: Ref<ScenarioPack>) {
   const log = useLogg('lunari:desktop-pet').useGlobalConfig()
   const readFile = useElectronEventaInvoke(desktopPetPacksReadFile)
+  /** The voices of the pack she plays, by path. A path names one sound: the editor writes a new file for a new voice. */
   let ready = new Map<string, PreparedVoice>()
+  let readyPackId: string | undefined
   /** Each pack load counts, so voices of a pack left behind are dropped. */
   let loads = 0
 
@@ -33,12 +35,17 @@ export function usePackVoices(pack: Ref<ScenarioPack>) {
 
   watch(pack, async (next) => {
     const load = ++loads
-    ready = new Map()
+    const paths = new Set(Object.values(next.triggers).flatMap(trigger => trigger?.lines ?? []).flatMap(line => line.voice ? [line.voice] : []))
+    // The same pack read again after an edit keeps the voices it still has.
+    const kept = readyPackId === next.id ? ready : new Map<string, PreparedVoice>()
+    ready = new Map([...kept].filter(([path]) => paths.has(path)))
+    readyPackId = next.id
     if (next.id === DEFAULT_PACK_ID)
       return
-    const paths = new Set(Object.values(next.triggers).flatMap(trigger => trigger?.lines ?? []).flatMap(line => line.voice ? [line.voice] : []))
     // One at a time, so a large pack does not take the audio of the window at once.
     for (const path of paths) {
+      if (ready.has(path))
+        continue
       try {
         const voice = await prepare(next.id, path)
         if (load !== loads)
@@ -54,5 +61,9 @@ export function usePackVoices(pack: Ref<ScenarioPack>) {
   return {
     /** The voice of a file of the pack, once it is ready. */
     get: (path: string) => ready.get(path),
+    /** The voice of a file of any pack, readied now unless the pack she plays has it already. */
+    async prepare(packId: string, path: string) {
+      return (packId === readyPackId ? ready.get(path) : undefined) ?? prepare(packId, path)
+    },
   }
 }

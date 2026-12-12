@@ -39,7 +39,8 @@ export const PACK_LIPSYNC_SUFFIX = '.lipsync.json'
 export const PACK_MOTION_EXTENSIONS = ['.vrma'] as const
 
 const FILE_NAME = /^[\w\- .]{1,80}$/
-const MAX_LINE_LENGTH = 300
+/** The most characters of a line. */
+export const MAX_LINE_LENGTH = 300
 
 /**
  * Whether a path names a file a pack may hold: a voice or its lip sync track under `voices/`, a motion under

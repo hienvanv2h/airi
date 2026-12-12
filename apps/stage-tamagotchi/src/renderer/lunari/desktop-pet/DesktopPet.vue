@@ -11,14 +11,17 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { PerspectiveCamera } from 'three'
 
 import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
+import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
+import type { PetChannelMessage } from './pet-channel'
 import type { ReactionTrigger } from './reactions'
 import type { CompanionIsland } from './use-companion-mode'
+import type { PreparedVoice } from './use-pet-voice'
 import type { StageVrm as VRM } from './vrm-types'
 
 import { useLogg } from '@guiiai/logg'
 import { useElectronEventaContext, useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
-import { useEventListener } from '@vueuse/core'
+import { useBroadcastChannel, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -27,6 +30,7 @@ import SpeechBubble from './SpeechBubble.vue'
 import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { createPetColliders } from './colliders'
+import { PET_CHANNEL } from './pet-channel'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
@@ -86,18 +90,10 @@ watch(bubble.aiActive, active => active && voice.stop())
 /** Grabs wait while she talks: the AI replies, or the line after a throw shows or still speaks. */
 const talking = computed(() => bubble.busy.value || voice.blocking.value)
 
-function sayLine(trigger: ReactionTrigger) {
-  const lines = scenario.linesOf(trigger)
-  const index = pickLine(lines, lastLine.get(trigger))
-  if (index === undefined)
-    return
-  lastLine.set(trigger, index)
+/** Says a line: the bubble, and the voice when it is ready. Quiet while the AI replies. */
+function performLine(line: PackLine, prepared: PreparedVoice | undefined, blocking: boolean) {
   if (bubble.aiActive.value)
     return
-  const line = lines[index]
-  const prepared = line.voice ? packVoices.get(line.voice) : undefined
-  // The line after a throw holds off grabs until it is said, so nothing cuts it off.
-  const blocking = trigger === 'land-soft' || trigger === 'land-hard'
   // The bubble stays until the voice is done, and a little after.
   bubble.sayReaction(line.text, blocking, prepared ? prepared.buffer.duration * 1000 + 300 : 0)
   if (prepared)
@@ -105,6 +101,32 @@ function sayLine(trigger: ReactionTrigger) {
   else
     voice.stop()
 }
+
+function sayLine(trigger: ReactionTrigger) {
+  const lines = scenario.linesOf(trigger)
+  const index = pickLine(lines, lastLine.get(trigger))
+  if (index === undefined)
+    return
+  lastLine.set(trigger, index)
+  const line = lines[index]
+  // The line after a throw holds off grabs until it is said, so nothing cuts it off.
+  performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
+}
+
+// The editor plays a line on her: no cooldown, and nothing held off, since no grab waits on it.
+const { data: petMessage } = useBroadcastChannel<PetChannelMessage, PetChannelMessage>({ name: PET_CHANNEL })
+watch(petMessage, async (message) => {
+  if (message?.type !== 'preview-line')
+    return
+  const { packId, line } = message
+  const prepared = line.voice
+    ? await packVoices.prepare(packId, line.voice).catch((error) => {
+        log.withError(error).warn(`could not play the voice ${line.voice} of pack ${packId}`)
+        return undefined
+      })
+    : undefined
+  performLine(line, prepared, false)
+})
 
 const reactions = usePetReactions({
   stage: () => viewer.value,
