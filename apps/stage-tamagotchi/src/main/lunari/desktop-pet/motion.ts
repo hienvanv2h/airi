@@ -70,7 +70,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   // With display scaling, a size in DIP rounds to device pixels, so setting the size the window reports can grow it by
   // a pixel (seen at 125%: 558 → 559). Every move passes one remembered size, so drags never add up to a bigger window.
   function moveTo(x: number, y: number) {
-    if (window.isDestroyed())
+    // A bad box (a sole projected behind the camera) must never fling the window off every display.
+    if (window.isDestroyed() || !Number.isFinite(x) || !Number.isFinite(y) || size.width <= 0 || size.height <= 0)
       return
     window.setBounds({ x: Math.round(x), y: Math.round(y), width: size.width, height: size.height })
     if (!movedSize) {
@@ -191,8 +192,26 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     },
 
     setBodyBounds(next: DesktopPetBodyBounds) {
+      if (![next.left, next.top, next.right, next.bottom, next.ground].every(Number.isFinite))
+        return
       bodyBounds = next
       keepStanding()
+    },
+
+    /**
+     * Forgets her: the loop stops, and she no longer stands anywhere. Companion mode calls it when it ends, so the
+     * window, back to its own size and place, never moves by itself again.
+     */
+    stop() {
+      stopLoop()
+      body = undefined
+      standingOn = undefined
+      workArea = undefined
+      bodyBounds = undefined
+      movedSize = undefined
+      hand.clear()
+      if (state !== 'idle')
+        setState({ state: 'idle' })
     },
 
     grabStart(): boolean {

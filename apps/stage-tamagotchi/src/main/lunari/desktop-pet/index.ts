@@ -80,6 +80,7 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     if (!window)
       return
     clipOf(window).disable()
+    motions.get(requireMainFrameSender(options).id)?.stop()
     await companion.exit(window)
   })
   defineInvokeHandler(context, desktopPetGrabStart, ({ zone }, options) => {
