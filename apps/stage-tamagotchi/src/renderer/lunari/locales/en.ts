@@ -48,6 +48,10 @@ export default {
       title: 'Speech bubble',
       description: 'Shows what she says in a bubble over her head.',
     },
+    'reaction-volume': {
+      title: 'Reaction voice volume',
+      description: 'How loud the voices of her reaction lines play, apart from the voice of the AI.',
+    },
     'pack': {
       'title': 'Scenario pack',
       'description': 'What she says when she is grabbed, thrown or lands.',

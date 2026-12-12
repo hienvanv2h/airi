@@ -221,6 +221,38 @@ const vrmEmote = shallowRef<ReturnType<typeof useVRMEmote>>()
 const vrmMotion = shallowRef<ReturnType<typeof useVRMMotion>>()
 const vrmLipSync = useVRMLipSync(audioContext, connectSpeech, toRef(props, 'speechActive'))
 
+// #region lunari:desktop-pet — a mouth driven from outside, such as a voice that is not speech
+/** The weights of the mouth expressions, by name, while lunari plays a voice. They win over lip sync and the emote. */
+type VisemeOverride = Partial<Record<'aa' | 'ih' | 'ou' | 'ee' | 'oh', number>>
+const VISEME_NAMES = ['aa', 'ih', 'ou', 'ee', 'oh'] as const
+let visemeOverride: VisemeOverride | undefined
+let visemeOverrideWritten = false
+
+/**
+ * Writes the outside mouth weights, after lip sync and before the emote. Once they go, the mouth closes once:
+ * nothing else writes it back when the face is neutral.
+ *
+ * @returns Whether the mouth belongs to the override this frame, so the emote leaves it alone.
+ */
+function applyVisemeOverride(vrm: VRM | undefined) {
+  const expressions = vrm?.expressionManager
+  if (!expressions)
+    return false
+  if (visemeOverride) {
+    for (const name of VISEME_NAMES)
+      expressions.setValue(name, visemeOverride[name] ?? 0)
+    visemeOverrideWritten = true
+    return true
+  }
+  if (visemeOverrideWritten) {
+    for (const name of VISEME_NAMES)
+      expressions.setValue(name, 0)
+    visemeOverrideWritten = false
+  }
+  return false
+}
+// #endregion lunari:desktop-pet
+
 // For sky box update
 const nprProgramVersion = ref(0)
 // For MToon IBL
@@ -515,13 +547,17 @@ function bindManagedVrmInstanceRenderLoop() {
     // overwrite the mouth morph lip sync just wrote on the first frame of an
     // utterance.
     const isLipSyncActive = vrmLipSync.isLipSyncActive?.value ?? false
+    // #region lunari:desktop-pet
+    const hasVisemeOverride = applyVisemeOverride(activeVrm)
+    // #endregion lunari:desktop-pet
     const emoteMs = measureFrameStep(tracingEnabled, () => {
       // Runs after lip sync: while speech is active the emote yields viseme
       // mouth morphs (skipVisemes), and once lip sync falls silent the emote
       // re-asserts its mouth targets over lip sync's zeroed weights. The
       // state machine keeps advancing either way, so emotion transitions and
       // the reset timeout stay in sync during long utterances.
-      vrmEmote.value?.update(delta, { skipVisemes: isLipSyncActive })
+      // lunari:desktop-pet — an outside mouth also keeps the emote off the mouth.
+      vrmEmote.value?.update(delta, { skipVisemes: isLipSyncActive || hasVisemeOverride })
       applyEmoteGaze(activeVrm)
     })
     const expressionMs = measureFrameStep(tracingEnabled, () => {
@@ -1201,6 +1237,10 @@ defineExpose({
       return false
     vrmMotion.value.addClip(name, clip, options)
     return true
+  },
+  /** Drives the mouth from outside, by expression name, until called with undefined. */
+  setVisemeOverride(weights?: VisemeOverride) {
+    visemeOverride = weights
   },
   // #endregion lunari:desktop-pet
   /** Plays one of the emotion's body clips; a looping one is held under the 'emotion' tag. Null without clips. */

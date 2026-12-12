@@ -43,6 +43,8 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
 
   const line = shallowRef<BubbleLine>()
   let queue: string[] = []
+  /** Each piece of the reaction line on show stays at least this long, so the bubble lasts as long as its voice. */
+  let pieceMinMs = 0
   let kind: BubbleLine['kind'] = 'reaction'
   let shownAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -84,7 +86,8 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
       return
     if (queue.length === 0 && holdsLast())
       return
-    timer = setTimeout(showNext, Math.max(0, readingMs(current.text) - (Date.now() - shownAt)))
+    const showMs = Math.max(readingMs(current.text), current.kind === 'reaction' ? pieceMinMs : 0)
+    timer = setTimeout(showNext, Math.max(0, showMs - (Date.now() - shownAt)))
   }
 
   function showNext() {
@@ -105,13 +108,15 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
    *
    * @param text - The line.
    * @param blocking - Grabs wait until this line is gone, as after a throw.
+   * @param holdMs - The line stays at least this long, as long as its voice.
    * @returns Whether the line shows.
    */
-  function sayReaction(text: string, blocking = false) {
+  function sayReaction(text: string, blocking = false, holdMs = 0) {
     if (!options.enabled.value || aiActive.value)
       return false
     kind = 'reaction'
     queue = chunkText(text)
+    pieceMinMs = queue.length > 0 ? holdMs / queue.length : 0
     showNext()
     // The last piece of the line is the one whose end frees the grabs.
     blockingLine.value = blocking ? nextId + queue.length : undefined

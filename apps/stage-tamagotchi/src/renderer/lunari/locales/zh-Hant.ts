@@ -45,6 +45,10 @@ export default {
       title: '對話氣泡',
       description: '在頭頂的氣泡中顯示她說的話。',
     },
+    'reaction-volume': {
+      title: '反應語音音量',
+      description: '她反應台詞語音的音量，與 AI 語音分開。',
+    },
     'pack': {
       'title': '劇本包',
       'description': '她被抓起、被丟出或落地時說的話。',

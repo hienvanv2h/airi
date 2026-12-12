@@ -30,8 +30,10 @@ import { createPetColliders } from './colliders'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
+import { usePackVoices } from './use-pack-voices'
 import { usePetReactions } from './use-pet-reactions'
 import { usePetSway } from './use-pet-sway'
+import { usePetVoice } from './use-pet-voice'
 import { useScenarioPack } from './use-scenario-pack'
 import { useSpeechBubble } from './use-speech-bubble'
 
@@ -77,6 +79,12 @@ const scenario = useScenarioPack({ activePack: settings.activePack, lineLanguage
 const lastLine = new Map<ReactionTrigger, number>()
 // The lines of another pack count from scratch.
 watch(scenario.pack, () => lastLine.clear())
+const packVoices = usePackVoices(scenario.pack)
+const voice = usePetVoice({ stage: () => viewer.value, volume: settings.reactionVolume })
+// The AI takes over: a reaction voice stops, as its line leaves the bubble.
+watch(bubble.aiActive, active => active && voice.stop())
+/** Grabs wait while she talks: the AI replies, or the line after a throw shows or still speaks. */
+const talking = computed(() => bubble.busy.value || voice.blocking.value)
 
 function sayLine(trigger: ReactionTrigger) {
   const lines = scenario.linesOf(trigger)
@@ -84,8 +92,18 @@ function sayLine(trigger: ReactionTrigger) {
   if (index === undefined)
     return
   lastLine.set(trigger, index)
+  if (bubble.aiActive.value)
+    return
+  const line = lines[index]
+  const prepared = line.voice ? packVoices.get(line.voice) : undefined
   // The line after a throw holds off grabs until it is said, so nothing cuts it off.
-  bubble.sayReaction(lines[index].text, trigger === 'land-soft' || trigger === 'land-hard')
+  const blocking = trigger === 'land-soft' || trigger === 'land-hard'
+  // The bubble stays until the voice is done, and a little after.
+  bubble.sayReaction(line.text, blocking, prepared ? prepared.buffer.duration * 1000 + 300 : 0)
+  if (prepared)
+    voice.play(prepared, { blocking })
+  else
+    voice.stop()
 }
 
 const reactions = usePetReactions({
@@ -168,6 +186,7 @@ function onFrame(vrm: VRM) {
   const canvas = viewer.value?.canvasElement()
   if (camera)
     sway.onFrame(vrm, camera, canvas && companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
+  voice.onFrame()
   if (vrm !== currentVrm) {
     dropColliders()
     currentVrm = vrm
@@ -242,7 +261,7 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
   if (!canvas || !camera)
     return
   // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
-  const grab = bubble.busy.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
+  const grab = talking.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
   hold = { pointerId: event.pointerId, zone: grab?.zone, grab, screenX: event.screenX, screenY: event.screenY, dragging: false }
   lunariPointerHeld.value = true
   // The window moves under the pointer during the drag. Capture keeps the release here if the pointer outruns it.

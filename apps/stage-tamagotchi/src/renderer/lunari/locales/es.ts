@@ -45,6 +45,10 @@ export default {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',
     },
+    'reaction-volume': {
+      title: 'Volumen de la voz de reacción',
+      description: 'El volumen de las voces de sus frases de reacción, aparte de la voz de la IA.',
+    },
     'pack': {
       'title': 'Paquete de escenario',
       'description': 'Lo que dice cuando la agarran, la lanzan o aterriza.',

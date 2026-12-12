@@ -1014,6 +1014,9 @@ defineExpose({
   // #region lunari:desktop-pet
   addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean }) =>
     modelRef.value?.addMotionClip(name, clip, options) ?? false,
+  /** Drives the mouth from outside, by expression name (`aa`, `ih`, `ou`, `ee`, `oh`), until called with undefined. */
+  setVisemeOverride: (weights?: Partial<Record<'aa' | 'ih' | 'ou' | 'ee' | 'oh', number>>) =>
+    modelRef.value?.setVisemeOverride(weights),
   // #endregion lunari:desktop-pet
   playEmotionMotion: (emotion: string) => modelRef.value?.playEmotionMotion(emotion) ?? null,
   // NOTICE: External runtime hooks are intentionally separate from internal VRM model hooks.

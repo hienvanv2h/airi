@@ -45,6 +45,10 @@ export default {
       title: 'Bong bóng thoại',
       description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',
     },
+    'reaction-volume': {
+      title: 'Âm lượng giọng phản ứng',
+      description: 'Độ to của giọng câu thoại phản ứng, tách riêng với giọng của AI.',
+    },
     'pack': {
       'title': 'Gói kịch bản',
       'description': 'Những gì nhân vật nói khi bị nắm, bị ném hay chạm đất.',

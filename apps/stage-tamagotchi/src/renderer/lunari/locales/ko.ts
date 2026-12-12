@@ -45,6 +45,10 @@ export default {
       title: '말풍선',
       description: '캐릭터가 하는 말을 머리 위 말풍선에 표시합니다.',
     },
+    'reaction-volume': {
+      title: '반응 음성 볼륨',
+      description: '반응 대사 음성의 크기로, AI 음성과 별도입니다.',
+    },
     'pack': {
       'title': '시나리오 팩',
       'description': '잡히거나 던져지거나 착지할 때 하는 말입니다.',

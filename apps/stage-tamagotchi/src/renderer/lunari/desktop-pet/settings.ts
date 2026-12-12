@@ -13,6 +13,7 @@ export const DESKTOP_PET_DEFAULTS = {
   footSink: 4.5,
   swayStrength: 1,
   speechBubble: true,
+  reactionVolume: 0.8,
   activePack: DEFAULT_PACK_ID as string,
   lineLanguage: 'app' as LineLanguageSetting,
   bubbleAiReplies: true,
@@ -37,6 +38,8 @@ export function useDesktopPetSettings() {
     swayStrength: useLocalStorage(key('sway-strength'), defaults.swayStrength),
     /** Shows what she says in a speech bubble over her head. */
     speechBubble: useLocalStorage(key('speech-bubble'), defaults.speechBubble),
+    /** The volume of the voices of her reaction lines, 0 to 1, apart from the voice of the AI. */
+    reactionVolume: useLocalStorage(key('reaction-volume'), defaults.reactionVolume),
     /** The scenario pack she plays, `default` for the built-in one. */
     activePack: useLocalStorage(key('active-pack'), defaults.activePack),
     /** The language of the built-in pack's lines, apart from the language of the app. A pack of the user's has its own. */

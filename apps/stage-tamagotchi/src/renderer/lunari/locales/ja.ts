@@ -45,6 +45,10 @@ export default {
       title: '吹き出し',
       description: 'キャラクターのセリフを頭の上の吹き出しに表示します。',
     },
+    'reaction-volume': {
+      title: 'リアクション音声の音量',
+      description: 'リアクションのセリフ音声の音量です。AIの音声とは別です。',
+    },
     'pack': {
       'title': 'シナリオパック',
       'description': 'つかまれた時、投げられた時、着地した時のセリフ。',

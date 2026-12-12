@@ -45,6 +45,10 @@ export default {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',
     },
+    'reaction-volume': {
+      title: 'Volume de la voix de réaction',
+      description: 'Le volume des voix de ses répliques de réaction, à part de la voix de l’IA.',
+    },
     'pack': {
       'title': 'Pack de scénario',
       'description': 'Ce qu’elle dit quand on la saisit, la lance ou quand elle atterrit.',

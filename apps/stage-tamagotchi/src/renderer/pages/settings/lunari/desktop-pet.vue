@@ -13,7 +13,7 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 const listPacks = useElectronEventaInvoke(desktopPetPacksList)
 const packs = shallowRef<PackSummary[]>([])
@@ -121,6 +121,17 @@ function formatMultiplier(value: number) {
         :description="t('lunari.desktop-pet.speech-bubble.description')"
       />
       <div :class="['flex flex-col gap-6', speechBubble ? '' : 'pointer-events-none opacity-50']">
+        <FieldRange
+          v-model="reactionVolume"
+          as="div"
+          :min="0"
+          :max="1"
+          :step="0.05"
+          :default-value="0.8"
+          :format-value="formatPercent"
+          :label="t('lunari.desktop-pet.reaction-volume.title')"
+          :description="t('lunari.desktop-pet.reaction-volume.description')"
+        />
         <FieldSelect
           v-model="activePack"
           :label="t('lunari.desktop-pet.pack.title')"
