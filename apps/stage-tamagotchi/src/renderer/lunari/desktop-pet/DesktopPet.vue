@@ -25,6 +25,7 @@ import { lunariPointerHeld } from '../shared/pointer-hold'
 import { createPetColliders } from './colliders'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
+import { usePetReactions } from './use-pet-reactions'
 
 const props = defineProps<{
   stage?: InstanceType<typeof WidgetStage>
@@ -56,6 +57,16 @@ const companion = useCompanionMode({
 })
 
 let motionState: DesktopPetMotionState = 'idle'
+
+// === Reactions: her face now, her lines with the speech bubble ===
+
+const reactions = usePetReactions({
+  stage: () => viewer.value,
+  // The speech bubble will say a line here.
+  onReaction: (reaction) => {
+    log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
+  },
+})
 
 // === Hitboxes and body box, from the frame hook ===
 
@@ -193,6 +204,7 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
     return
   log.debug(`grabbed by the ${hold.zone}`)
   void grabStart({ zone: hold.zone }).catch(error => log.withError(error).warn('could not start the grab'))
+  reactions.onGrab(hold.zone)
 }, { capture: true })
 
 useEventListener(window, 'pointerup', (event: PointerEvent) => {
@@ -229,12 +241,15 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
   const change = event?.body
   if (!change)
     return
+  const previous = motionState
   motionState = change.state
+  reactions.onStateChanged(change, previous)
   log.debug(`state ${change.state}${change.thrown ? ' (thrown)' : ''}${change.landing ? ` (landing ${change.landing})` : ''}`)
 })
 
 onUnmounted(() => {
   stopStateEvents?.()
+  reactions.dispose()
   viewer.value?.setVrmFrameHook(undefined)
   dropColliders()
   if (hold)
