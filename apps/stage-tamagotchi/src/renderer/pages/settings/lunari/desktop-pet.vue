@@ -51,7 +51,7 @@ function formatMultiplier(value: number) {
         :min="0"
         :max="5"
         :step="0.5"
-        :default-value="1"
+        :default-value="2"
         :format-value="formatCentimeters"
         :label="t('lunari.desktop-pet.foot-sink.title')"
         :description="t('lunari.desktop-pet.foot-sink.description')"

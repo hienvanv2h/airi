@@ -81,12 +81,22 @@ export function measureReach(vrm: VRM): CompanionReach | undefined {
   return { height: meshTop, top, halfSpan }
 }
 
+/** How many meters of the model the frame holds from its bottom edge to its top edge. */
+function frameMeters(reach: CompanionReach) {
+  return reach.top * (1 + FRAME_MARGIN) + FLOOR_MARGIN
+}
+
+/** How many pixels of a canvas of `canvasHeight` one meter of the model takes in the frame. */
+export function framePixelsPerMeter(reach: CompanionReach, canvasHeight: number) {
+  return canvasHeight / frameMeters(reach)
+}
+
 /** The window for a reach at a scale, in DIP. */
 export function frameFor(reach: CompanionReach, scale: number): CompanionFrame {
   const pixels = PIXELS_PER_METER * scale
   return {
     width: Math.ceil(reach.halfSpan * 2 * (1 + FRAME_MARGIN) * pixels),
-    height: Math.ceil((reach.top * (1 + FRAME_MARGIN) + FLOOR_MARGIN) * pixels),
+    height: Math.ceil(frameMeters(reach) * pixels),
   }
 }
 
@@ -112,7 +122,7 @@ export function aimCompanionCamera(camera: PerspectiveCamera, vrm: VRM, reach: C
   // The left of the model crossed with up points out of her chest.
   const forward = left.normalize().cross(new Vector3(0, 1, 0))
 
-  const frameHeight = (reach.top * (1 + FRAME_MARGIN) + FLOOR_MARGIN) * stageScale
+  const frameHeight = frameMeters(reach) * stageScale
   const center = new Vector3(origin.x, origin.y - FLOOR_MARGIN * stageScale + frameHeight / 2, origin.z)
   const distance = frameHeight / 2 / Math.tan(COMPANION_FOV * Math.PI / 360)
 

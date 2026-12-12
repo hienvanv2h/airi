@@ -32,8 +32,9 @@ export interface DesktopPetBodyBounds {
   right: number
   bottom: number
   /**
-   * Where the floor meets her soles, the line she stands on. It comes from her soles at rest, placed by the model, not by
-   * her feet: the animations stand her on that floor, so a foot they lift or a heel they raise does not move it.
+   * The line she stands on: her soles at rest in the frame of the window, raised by the foot sink. The camera of the
+   * frame is fixed, so her pose never moves it; only Scale and the sink do. An idle pose that shifts her weight from
+   * foot to foot would otherwise move the window each time.
    */
   ground: number
 }

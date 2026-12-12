@@ -11,7 +11,7 @@ import { onScopeDispose, watch } from 'vue'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion } from '../../../shared/lunari/desktop-pet'
 import { lunariStageClickThrough, lunariStageResizeLocked, lunariStageUiHidden } from '../shared/stage-ui'
-import { aimCompanionCamera, frameFor, measureReach, snapshotCamera } from './companion-frame'
+import { aimCompanionCamera, frameFor, framePixelsPerMeter, measureReach, snapshotCamera } from './companion-frame'
 
 /** How long the islands stay after a click on her, while the user does nothing with them. */
 const UI_SHOWN_MS = 5000
@@ -124,6 +124,10 @@ export function useCompanionMode(options: {
   return {
     onFrame,
     showUi,
+    /** How many pixels of the canvas one meter of the model takes, or undefined before the model is measured. */
+    pixelsPerMeter(canvasHeight: number) {
+      return reach ? framePixelsPerMeter(reach, canvasHeight) : undefined
+    },
     /** Drops the measures of the model, so the next frame takes them again, as for a new model. */
     forgetModel() {
       restoreCamera?.()
