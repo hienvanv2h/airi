@@ -54,6 +54,13 @@ export default {
       title: 'Câu trả lời AI trong bong bóng',
       description: 'Bong bóng hiện cả câu trả lời của AI, từng câu một.',
     },
+    'reset': {
+      title: 'Khôi phục mặc định',
+      description: 'Đưa mọi tùy chọn trên trang này về như ban đầu. Công tắc bật/tắt module giữ nguyên.',
+      button: 'Khôi phục mặc định',
+      confirm: 'Khôi phục',
+      cancel: 'Hủy',
+    },
     'show-zones': {
       title: 'Hiện vùng nắm',
       description: 'Vẽ các hộp nắm được lên model, để kiểm tra có khớp không.',

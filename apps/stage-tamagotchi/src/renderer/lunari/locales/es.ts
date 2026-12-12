@@ -54,6 +54,13 @@ export default {
       title: 'Respuestas de la IA en el bocadillo',
       description: 'El bocadillo también muestra las respuestas de la IA, frase a frase.',
     },
+    'reset': {
+      title: 'Restablecer valores',
+      description: 'Devuelve todas las opciones de esta página a sus valores iniciales. El interruptor del módulo no cambia.',
+      button: 'Restablecer',
+      confirm: 'Restablecer',
+      cancel: 'Cancelar',
+    },
     'show-zones': {
       title: 'Mostrar zonas de agarre',
       description: 'Dibuja las cajas por las que puedes agarrarla, para compararlas con el modelo.',

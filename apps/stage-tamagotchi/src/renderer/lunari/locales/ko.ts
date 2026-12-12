@@ -54,6 +54,13 @@ export default {
       title: '말풍선에 AI 답변',
       description: 'AI의 답변도 한 문장씩 말풍선에 표시합니다.',
     },
+    'reset': {
+      title: '기본값으로 복원',
+      description: '이 페이지의 모든 옵션을 처음 값으로 되돌립니다. 모듈 스위치는 그대로입니다.',
+      button: '기본값으로 복원',
+      confirm: '복원',
+      cancel: '취소',
+    },
     'show-zones': {
       title: '잡을 수 있는 영역 표시',
       description: '잡을 수 있는 상자를 모델 위에 그려 위치를 확인합니다.',

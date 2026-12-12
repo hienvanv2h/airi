@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LineLanguageSetting } from '../../../lunari/desktop-pet/default-lines'
 
-import { FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
+import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -10,7 +10,7 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 // Each language is named in itself, so it reads right whatever the language of the app.
 const lineLanguageOptions = computed<{ label: string, value: LineLanguageSetting }[]>(() => [
@@ -116,6 +116,22 @@ function formatMultiplier(value: number) {
         :label="t('lunari.desktop-pet.show-zones.title')"
         :description="t('lunari.desktop-pet.show-zones.description')"
       />
+    </div>
+
+    <div :class="['flex items-center justify-between gap-4', 'border-t border-neutral-200 pt-6 dark:border-neutral-800']">
+      <div :class="['flex flex-col gap-1']">
+        <span :class="['text-sm font-medium']">{{ t('lunari.desktop-pet.reset.title') }}</span>
+        <span :class="['text-xs text-neutral-500 dark:text-neutral-400']">{{ t('lunari.desktop-pet.reset.description') }}</span>
+      </div>
+      <DoubleCheckButton color="orange" @confirm="reset()">
+        {{ t('lunari.desktop-pet.reset.button') }}
+        <template #confirm>
+          {{ t('lunari.desktop-pet.reset.confirm') }}
+        </template>
+        <template #cancel>
+          {{ t('lunari.desktop-pet.reset.cancel') }}
+        </template>
+      </DoubleCheckButton>
     </div>
   </div>
 </template>

@@ -54,6 +54,13 @@ export default {
       title: 'Réponses de l’IA dans la bulle',
       description: 'La bulle affiche aussi les réponses de l’IA, phrase par phrase.',
     },
+    'reset': {
+      title: 'Rétablir les valeurs par défaut',
+      description: 'Remet toutes les options de cette page à leur valeur initiale. L’interrupteur du module ne change pas.',
+      button: 'Rétablir',
+      confirm: 'Rétablir',
+      cancel: 'Annuler',
+    },
     'show-zones': {
       title: 'Afficher les zones de prise',
       description: 'Dessine les boîtes par lesquelles vous pouvez l’attraper, pour les comparer au modèle.',

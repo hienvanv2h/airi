@@ -57,6 +57,13 @@ export default {
       title: 'AI replies in the bubble',
       description: 'The bubble also shows the replies of the AI, one sentence at a time.',
     },
+    'reset': {
+      title: 'Restore defaults',
+      description: 'Puts every option on this page back as it first was. The switch of the module stays as it is.',
+      button: 'Restore defaults',
+      confirm: 'Restore',
+      cancel: 'Cancel',
+    },
     'show-zones': {
       title: 'Show grab zones',
       description: 'Draws the boxes you can grab her by, to check them against the model.',

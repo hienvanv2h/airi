@@ -54,6 +54,13 @@ export default {
       title: '吹き出しにAIの返答',
       description: 'AIの返答も一文ずつ吹き出しに表示します。',
     },
+    'reset': {
+      title: '既定値に戻す',
+      description: 'このページの設定をすべて初期値に戻します。モジュールのオン/オフはそのままです。',
+      button: '既定値に戻す',
+      confirm: '戻す',
+      cancel: 'キャンセル',
+    },
     'show-zones': {
       title: 'つかめる範囲を表示',
       description: 'つかめるボックスをモデルの上に描いて、位置を確認できます。',

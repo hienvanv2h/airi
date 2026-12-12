@@ -54,6 +54,13 @@ export default {
       title: '气泡显示 AI 回复',
       description: '气泡也会逐句显示 AI 的回复。',
     },
+    'reset': {
+      title: '恢复默认设置',
+      description: '将本页所有选项恢复为初始值。模块开关保持不变。',
+      button: '恢复默认',
+      confirm: '恢复',
+      cancel: '取消',
+    },
     'show-zones': {
       title: '显示可抓取区域',
       description: '在模型上画出可以抓取的方框，方便检查位置。',
