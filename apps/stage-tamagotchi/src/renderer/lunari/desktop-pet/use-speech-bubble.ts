@@ -19,8 +19,6 @@ import { chunkText, cleanReplyText, readingMs, splitSentences } from './bubble-t
 
 /** The caption channel of the stage; `Stage.vue` posts each spoken sentence on it. */
 const CAPTION_CHANNEL = 'airi-caption-overlay'
-/** A reply that speaks but sends no caption by the end of its text has lost its voice: its text shows instead. */
-const CAPTION_WAIT_MS = 4_000
 /** A reply that shows no sign of life for this long no longer blocks grabs, in case its end got lost. */
 const STALE_REPLY_MS = 20_000
 
@@ -163,44 +161,64 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
 
   let streamText = ''
   let shownSentences = 0
-  let captionWait: ReturnType<typeof setTimeout> | undefined
+  /** What a reply that should speak said, shown if its voice ends without one caption. */
+  let unspoken: string[] = []
 
   /** Whether the replies of this window speak, so their captions will come. */
   function speaks() {
     return speech.enabled && speech.activeSpeechProvider !== 'speech-noop'
   }
 
+  /**
+   * The text of the reply being written: the newest turn, whatever chat it is in. The chat window can show
+   * another chat than the one this window has open, so the stream of the open chat can stay empty.
+   */
+  const turnText = computed(() => {
+    const turns = chatStream.activeTurns
+    return turns.length > 0 ? cleanReplyText(textOf(turns[turns.length - 1].message.content)) : undefined
+  })
+
+  function showUnspoken() {
+    if (!captioned && unspoken.length > 0)
+      showReply(unspoken, true)
+    unspoken = []
+  }
+
   watch(() => chatStream.activeTurns.length > 0, (streaming, wasStreaming) => {
     touchReply()
     if (streaming && !wasStreaming) {
-      clearTimeout(captionWait)
       captioned = false
       streamText = ''
       shownSentences = 0
+      unspoken = []
       return
     }
     if (streaming || !wasStreaming || captioned)
       return
     const { complete, rest } = splitSentences(streamText)
-    const left = [...complete.slice(shownSentences), ...(rest ? [rest] : [])]
-    shownSentences = complete.length
+    const all = [...complete, ...(rest ? [rest] : [])]
     if (!speaks()) {
-      showReply(left, false)
+      showReply(all.slice(shownSentences), false)
+      shownSentences = complete.length
       return
     }
-    // A reply that should speak but sends no caption has lost its voice: show what it said.
-    const all = [...complete, ...(rest ? [rest] : [])]
-    captionWait = setTimeout(() => {
-      if (!captioned)
-        showReply(all, true)
-    }, CAPTION_WAIT_MS)
+    unspoken = all
+    // No voice runs for it: it will never speak.
+    if (voice.activeTurns.length === 0)
+      showUnspoken()
   })
 
-  watch(() => chatStream.streamingMessage.content, (content) => {
-    if (chatStream.activeTurns.length === 0)
+  // A reply whose voice ends without one caption has lost its voice, as when the speech server is down.
+  watch(() => voice.activeTurns.length > 0, (talking) => {
+    if (!talking && chatStream.activeTurns.length === 0)
+      showUnspoken()
+  })
+
+  watch(turnText, (text) => {
+    if (text === undefined)
       return
     touchReply()
-    streamText = cleanReplyText(textOf(content))
+    streamText = text
     if (captioned || speaks())
       return
     const { complete } = splitSentences(streamText)
@@ -225,7 +243,6 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
 
   onScopeDispose(() => {
     clearTimer()
-    clearTimeout(captionWait)
   })
 
   return {
