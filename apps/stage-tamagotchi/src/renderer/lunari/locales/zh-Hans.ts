@@ -41,6 +41,11 @@ export default {
       title: '对话气泡',
       description: '在头顶的气泡中显示她说的话。',
     },
+    'line-language': {
+      title: '台词语言',
+      description: '她自己台词的语言，与应用语言分开设置。AI 回复保持原有语言。',
+      app: '跟随应用',
+    },
     'bubble-ai-replies': {
       title: '气泡显示 AI 回复',
       description: '气泡也会逐句显示 AI 的回复。',

@@ -32,7 +32,17 @@ const en: Lines = {
   'land-hard': lines('Ouch!', 'That hurt…', 'Too rough!'),
 }
 
-/** The default lines in the language of the app: Vietnamese for `vi`, English for every other language. */
-export function defaultLinesFor(locale: string): Lines {
-  return locale.toLowerCase().startsWith('vi') ? vi : en
+/** The languages the default lines come in. */
+export const LINE_LANGUAGES = ['vi', 'en'] as const
+export type LineLanguage = typeof LINE_LANGUAGES[number]
+/** The language setting of her lines: one of them, or `app` to follow the language of the app. */
+export type LineLanguageSetting = LineLanguage | 'app'
+
+/**
+ * The default lines in a language. `app` follows the language of the app: Vietnamese for `vi`, English for every
+ * other language, as the lines come in no others.
+ */
+export function defaultLinesFor(setting: LineLanguageSetting, appLocale: string): Lines {
+  const language = setting === 'app' ? (appLocale.toLowerCase().startsWith('vi') ? 'vi' : 'en') : setting
+  return language === 'vi' ? vi : en
 }

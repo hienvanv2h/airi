@@ -1,3 +1,5 @@
+import type { LineLanguageSetting } from './default-lines'
+
 import { useLocalStorage } from '@vueuse/core'
 
 import { lunariSettingKey } from '../shared/settings'
@@ -15,6 +17,8 @@ export function useDesktopPetSettings() {
     footSink: useLocalStorage(lunariSettingKey('desktop-pet', 'foot-sink'), 4.5),
     /** Shows what she says in a speech bubble over her head. */
     speechBubble: useLocalStorage(lunariSettingKey('desktop-pet', 'speech-bubble'), true),
+    /** The language of her own lines, apart from the language of the app. */
+    lineLanguage: useLocalStorage<LineLanguageSetting>(lunariSettingKey('desktop-pet', 'line-language'), 'app'),
     /** The speech bubble also shows the replies of the AI. */
     bubbleAiReplies: useLocalStorage(lunariSettingKey('desktop-pet', 'bubble-ai-replies'), true),
     /** Draws the grab zones over the model. */

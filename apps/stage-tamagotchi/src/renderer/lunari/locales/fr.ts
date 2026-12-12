@@ -41,6 +41,11 @@ export default {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',
     },
+    'line-language': {
+      title: 'Langue des répliques',
+      description: 'La langue de ses propres répliques, indépendante de celle de l’application. Les réponses de l’IA gardent leur langue.',
+      app: 'Comme l’application',
+    },
     'bubble-ai-replies': {
       title: 'Réponses de l’IA dans la bulle',
       description: 'La bulle affiche aussi les réponses de l’IA, phrase par phrase.',

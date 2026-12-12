@@ -41,6 +41,11 @@ export default {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',
     },
+    'line-language': {
+      title: 'Idioma de las frases',
+      description: 'El idioma de sus propias frases, aparte del idioma de la aplicación. Las respuestas de la IA mantienen su idioma.',
+      app: 'Igual que la aplicación',
+    },
     'bubble-ai-replies': {
       title: 'Respuestas de la IA en el bocadillo',
       description: 'El bocadillo también muestra las respuestas de la IA, frase a frase.',

@@ -41,6 +41,11 @@ export default {
       title: 'Bong bóng thoại',
       description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',
     },
+    'line-language': {
+      title: 'Ngôn ngữ câu thoại',
+      description: 'Ngôn ngữ của câu thoại nhân vật, tách riêng với ngôn ngữ ứng dụng. Câu trả lời AI vẫn giữ ngôn ngữ của nó.',
+      app: 'Theo ngôn ngữ ứng dụng',
+    },
     'bubble-ai-replies': {
       title: 'Câu trả lời AI trong bong bóng',
       description: 'Bong bóng hiện cả câu trả lời của AI, từng câu một.',

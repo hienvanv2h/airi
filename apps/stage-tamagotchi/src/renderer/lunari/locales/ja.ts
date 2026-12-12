@@ -41,6 +41,11 @@ export default {
       title: '吹き出し',
       description: 'キャラクターのセリフを頭の上の吹き出しに表示します。',
     },
+    'line-language': {
+      title: 'セリフの言語',
+      description: 'キャラクター自身のセリフの言語です。アプリの言語とは別に設定できます。AIの返答は元の言語のままです。',
+      app: 'アプリと同じ',
+    },
     'bubble-ai-replies': {
       title: '吹き出しにAIの返答',
       description: 'AIの返答も一文ずつ吹き出しに表示します。',

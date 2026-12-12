@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { FieldCheckbox, FieldRange } from '@proj-airi/ui'
+import type { LineLanguageSetting } from '../../../lunari/desktop-pet/default-lines'
+
+import { FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useDesktopPetSettings } from '../../../lunari/desktop-pet/settings'
@@ -7,7 +10,14 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, scale, footSink, speechBubble, bubbleAiReplies, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, scale, footSink, speechBubble, lineLanguage, bubbleAiReplies, showZones } = useDesktopPetSettings()
+
+// Each language is named in itself, so it reads right whatever the language of the app.
+const lineLanguageOptions = computed<{ label: string, value: LineLanguageSetting }[]>(() => [
+  { label: t('lunari.desktop-pet.line-language.app'), value: 'app' },
+  { label: 'Tiếng Việt', value: 'vi' },
+  { label: 'English', value: 'en' },
+])
 
 function formatPercent(value: number) {
   return `${Math.round(value * 100)} %`
@@ -77,7 +87,13 @@ function formatMultiplier(value: number) {
         :label="t('lunari.desktop-pet.speech-bubble.title')"
         :description="t('lunari.desktop-pet.speech-bubble.description')"
       />
-      <div :class="[speechBubble ? '' : 'pointer-events-none opacity-50']">
+      <div :class="['flex flex-col gap-6', speechBubble ? '' : 'pointer-events-none opacity-50']">
+        <FieldSelect
+          v-model="lineLanguage"
+          :label="t('lunari.desktop-pet.line-language.title')"
+          :description="t('lunari.desktop-pet.line-language.description')"
+          :options="lineLanguageOptions"
+        />
         <FieldCheckbox
           v-model="bubbleAiReplies"
           :label="t('lunari.desktop-pet.bubble-ai-replies.title')"

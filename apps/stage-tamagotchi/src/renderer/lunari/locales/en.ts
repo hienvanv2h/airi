@@ -44,6 +44,11 @@ export default {
       title: 'Speech bubble',
       description: 'Shows what she says in a bubble over her head.',
     },
+    'line-language': {
+      title: 'Line language',
+      description: 'The language of her own lines, apart from the language of the app. AI replies keep their own language.',
+      app: 'Same as the app',
+    },
     'bubble-ai-replies': {
       title: 'AI replies in the bubble',
       description: 'The bubble also shows the replies of the AI, one sentence at a time.',

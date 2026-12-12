@@ -75,7 +75,7 @@ const headBox = shallowRef<PetBodyBox>()
 const lastLine = new Map<ReactionTrigger, number>()
 
 function sayLine(trigger: ReactionTrigger) {
-  const lines = defaultLinesFor(locale.value)[trigger]
+  const lines = defaultLinesFor(settings.lineLanguage.value, locale.value)[trigger]
   const index = pickLine(lines, lastLine.get(trigger))
   if (index === undefined)
     return
