@@ -29,6 +29,10 @@ export default {
       title: 'Tỉ lệ',
       description: 'Kích thước theo chiều cao thật của model. Ở 100 %, nhân vật cao 1,6 m sẽ cao 300 px.',
     },
+    'foot-sink': {
+      title: 'Độ lún chân',
+      description: 'Đế giày lún xuống dưới mặt sàn bao nhiêu, để taskbar che một phần đế. Tăng theo tỉ lệ.',
+    },
     'throw-strength': {
       title: 'Lực quăng',
       description: 'Độ xa nhân vật bay đi khi nhả chuột lúc tay còn đang vẩy. 0 là không quăng.',

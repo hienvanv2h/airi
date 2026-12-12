@@ -29,6 +29,10 @@ export default {
       title: '배율',
       description: '모델의 실제 키에 대한 크기입니다. 100 %에서 키 1.6 m인 캐릭터는 300 px가 됩니다.',
     },
+    'foot-sink': {
+      title: '발 가라앉음',
+      description: '서 있는 바닥 아래로 신발 밑창이 얼마나 가라앉는지입니다. 작업 표시줄이 밑창을 조금 가립니다. 배율에 따라 커집니다.',
+    },
     'throw-strength': {
       title: '던지는 힘',
       description: '움직이는 도중에 놓았을 때 날아가는 거리입니다. 0이면 던지지 않습니다.',

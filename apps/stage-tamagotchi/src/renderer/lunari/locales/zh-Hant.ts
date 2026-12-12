@@ -29,6 +29,10 @@ export default {
       title: '縮放',
       description: '相對於模型真實身高的大小。100 % 時，身高 1.6 公尺的角色高 300 px。',
     },
+    'foot-sink': {
+      title: '腳部下沉',
+      description: '鞋底沉到所站地面以下多少，讓工作列遮住一點鞋底。隨縮放變化。',
+    },
     'throw-strength': {
       title: '投擲力道',
       description: '揮動途中放開時她飛出的距離。0 表示不投擲。',

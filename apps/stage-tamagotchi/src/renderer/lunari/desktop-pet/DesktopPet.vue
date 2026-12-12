@@ -23,6 +23,7 @@ import { computed, onUnmounted, watch } from 'vue'
 import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { createPetColliders } from './colliders'
+import { PIXELS_PER_METER } from './companion-frame'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
 
@@ -82,6 +83,8 @@ function reportBodyBounds() {
   const bounds = colliders.bounds(canvas, camera, motionState === 'idle')
   if (!bounds)
     return
+  // The main process puts the ground on the floor. Reported that much above her soles, it sinks them that deep.
+  bounds.ground -= settings.footSink.value / 100 * PIXELS_PER_METER * settings.scale.value
   const unchanged = lastBounds
     && Math.abs(lastBounds.left - bounds.left) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.top - bounds.top) < BOUNDS_MIN_CHANGE

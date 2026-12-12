@@ -1,4 +1,4 @@
-import type { BrowserWindow, Rectangle } from 'electron'
+import type { BrowserWindow, Display, Rectangle } from 'electron'
 
 import type { DesktopPetBodyBounds, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
@@ -140,6 +140,29 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     }
   }
 
+  /**
+   * Stands her again on the floor of a display whose work area changed while she stood on it: the taskbar hid itself,
+   * came back, moved to another edge, or the resolution changed. She also stays between its new sides.
+   */
+  function onDisplayChanged(_event: unknown, display: Display, changed: string[]) {
+    if (standingOn === undefined || state !== 'idle' || window.isDestroyed())
+      return
+    if (!changed.includes('workArea') && !changed.includes('bounds'))
+      return
+    const bounds = window.getBounds()
+    if (screen.getDisplayMatching(bounds).id !== display.id)
+      return
+    const area = display.workArea
+    const arena = arenaOf(area)
+    const feet = feetInWindow()
+    const x = Math.min(arena.right, Math.max(arena.left, bounds.x + feet.x))
+    standingOn = area.y + area.height
+    rememberSize(bounds)
+    moveTo(x - feet.x, standingOn - feet.y)
+  }
+
+  screen.on('display-metrics-changed', onDisplayChanged)
+
   /** Keeps her ground on the floor she landed on when it moves in the window, as a new scale does. */
   function keepStanding() {
     if (standingOn === undefined || state !== 'idle' || !bodyBounds || window.isDestroyed())
@@ -213,6 +236,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
 
     dispose() {
       stopLoop()
+      screen.off('display-metrics-changed', onDisplayChanged)
     },
   }
 }

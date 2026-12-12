@@ -12,6 +12,7 @@ import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, d
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
 import { createCompanionWindow } from './companion-window'
 import { createPetMotion } from './motion'
+import { createWorkAreaClip } from './work-area-clip'
 
 /**
  * Serves the desktop companion: the main process moves the window of the stage that the user drags.
@@ -23,6 +24,21 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   const log = useLogg('lunari:desktop-pet').useGlobalConfig()
   const motions = new Map<number, PetMotion>()
   const companion = createCompanionWindow(join(dataDir, 'desktop-pet', 'window-before-companion.json'))
+  const clips = new Map<number, ReturnType<typeof createWorkAreaClip>>()
+
+  function clipOf(window: BrowserWindow) {
+    const existing = clips.get(window.id)
+    if (existing)
+      return existing
+    const id = window.id
+    const clip = createWorkAreaClip(window)
+    clips.set(id, clip)
+    window.once('closed', () => {
+      clip.dispose()
+      clips.delete(id)
+    })
+    return clip
+  }
 
   function windowOf(options?: Partial<ElectronMainEmitOptions>) {
     return BrowserWindow.fromWebContents(requireMainFrameSender(options)) ?? undefined
@@ -54,13 +70,17 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   })
   defineInvokeHandler(context, desktopPetEnterCompanion, async (size, options) => {
     const window = windowOf(options)
-    if (window)
-      await companion.enter(window, size)
+    if (!window)
+      return
+    await companion.enter(window, size)
+    clipOf(window).enable()
   })
   defineInvokeHandler(context, desktopPetExitCompanion, async (_, options) => {
     const window = windowOf(options)
-    if (window)
-      await companion.exit(window)
+    if (!window)
+      return
+    clipOf(window).disable()
+    await companion.exit(window)
   })
   defineInvokeHandler(context, desktopPetGrabStart, ({ zone }, options) => {
     const started = motionOf(options)?.grabStart() ?? false
@@ -75,6 +95,9 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
       for (const motion of motions.values())
         motion.dispose()
       motions.clear()
+      for (const clip of clips.values())
+        clip.dispose()
+      clips.clear()
     },
   }
 }

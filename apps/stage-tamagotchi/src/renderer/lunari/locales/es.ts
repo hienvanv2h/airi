@@ -29,6 +29,10 @@ export default {
       title: 'Escala',
       description: 'Su tamaño según la altura real del modelo. Al 100 %, un personaje de 1,6 m mide 300 px.',
     },
+    'foot-sink': {
+      title: 'Hundimiento de los pies',
+      description: 'Cuánto se hunden sus suelas bajo el suelo donde está, para que la barra de tareas las tape un poco. Crece con la escala.',
+    },
     'throw-strength': {
       title: 'Fuerza de lanzamiento',
       description: 'Qué tan lejos vuela si la sueltas en pleno movimiento. 0 nunca la lanza.',

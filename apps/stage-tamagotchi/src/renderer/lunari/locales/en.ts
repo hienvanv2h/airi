@@ -32,6 +32,10 @@ export default {
       title: 'Scale',
       description: 'Her size against the real height of the model. At 100 %, a 1.6 m character stands 300 px tall.',
     },
+    'foot-sink': {
+      title: 'Foot sink',
+      description: 'How far her soles sink below the floor she stands on, so the taskbar covers a little of them. It grows with the scale.',
+    },
     'throw-strength': {
       title: 'Throw strength',
       description: 'How far she flies when you let go mid-swing. 0 never throws.',

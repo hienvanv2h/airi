@@ -29,6 +29,10 @@ export default {
       title: 'Échelle',
       description: 'Sa taille selon la hauteur réelle du modèle. À 100 %, un personnage de 1,6 m mesure 300 px.',
     },
+    'foot-sink': {
+      title: 'Enfoncement des pieds',
+      description: 'De combien ses semelles s’enfoncent sous le sol où elle se tient, pour que la barre des tâches en cache un peu. Suit l’échelle.',
+    },
     'throw-strength': {
       title: 'Force du lancer',
       description: 'Jusqu’où elle s’envole si vous la lâchez en plein mouvement. 0 ne la lance jamais.',

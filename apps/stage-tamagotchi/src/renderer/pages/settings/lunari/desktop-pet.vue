@@ -7,10 +7,14 @@ import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, scale, showZones } = useDesktopPetSettings()
+const { gravity, throwStrength, scale, footSink, showZones } = useDesktopPetSettings()
 
 function formatPercent(value: number) {
   return `${Math.round(value * 100)} %`
+}
+
+function formatCentimeters(value: number) {
+  return `${value.toFixed(1)} cm`
 }
 
 function formatMultiplier(value: number) {
@@ -40,6 +44,17 @@ function formatMultiplier(value: number) {
         :format-value="formatPercent"
         :label="t('lunari.desktop-pet.scale.title')"
         :description="t('lunari.desktop-pet.scale.description')"
+      />
+      <FieldRange
+        v-model="footSink"
+        as="div"
+        :min="0"
+        :max="5"
+        :step="0.5"
+        :default-value="1"
+        :format-value="formatCentimeters"
+        :label="t('lunari.desktop-pet.foot-sink.title')"
+        :description="t('lunari.desktop-pet.foot-sink.description')"
       />
       <FieldCheckbox
         v-model="gravity"
