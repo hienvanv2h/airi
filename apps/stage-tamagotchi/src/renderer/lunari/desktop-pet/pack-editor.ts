@@ -7,6 +7,8 @@ import type { PackFace, PackLine, PackLook, ReactionTrigger, ScenarioPack } from
 import { MAX_LINE_LENGTH, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_LOOKS } from './default-pack'
 
+export { LOOK_MOMENTS, type LookMoment, withLineFace } from './reactions'
+
 /** The languages a pack can speak: those of the app, each named in itself. */
 export const PACK_LANGUAGES = [
   { value: 'vi', label: 'Tiếng Việt' },
@@ -48,7 +50,12 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
       ...(entry.look ? { look: cleanLook(entry.look) } : {}),
       lines: entry.lines
         .filter(line => !lineWarning(line))
-        .map(line => ({ ...line, text: line.text.trim(), weight: Number.isFinite(line.weight) ? Math.max(0, line.weight) : 1 })),
+        .map(line => ({
+          ...line,
+          text: line.text.trim(),
+          weight: Number.isFinite(line.weight) ? Math.max(0, line.weight) : 1,
+          ...(line.expression ? { expression: cleanFace(line.expression) } : {}),
+        })),
     }
   }
   return { ...draft, name: draft.name.trim() || draft.id, triggers }
@@ -58,24 +65,6 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
 export function triggerOf(draft: ScenarioPack, trigger: ReactionTrigger) {
   draft.triggers[trigger] ??= { cooldownMs: 1_500, lines: [] }
   return draft.triggers[trigger]
-}
-
-export type LookMoment = keyof PackLook
-
-/**
- * The moments of a look that can happen in each situation: a grab has all three, a throw is seen only in the air, and
- * a landing only once she stands.
- */
-export const LOOK_MOMENTS: Record<ReactionTrigger, readonly LookMoment[]> = {
-  'grab-hand': ['startle', 'held', 'after'],
-  'grab-head': ['startle', 'held', 'after'],
-  'grab-hips-shy': ['startle', 'held', 'after'],
-  'grab-hips-angry': ['startle', 'held', 'after'],
-  'grab-spam': ['startle', 'held', 'after'],
-  'grab-spam-short': ['startle', 'held', 'after'],
-  'throw': ['held'],
-  'land-soft': ['after'],
-  'land-hard': ['after'],
 }
 
 /** How long a startle shows when the editor first gives one, in milliseconds. */

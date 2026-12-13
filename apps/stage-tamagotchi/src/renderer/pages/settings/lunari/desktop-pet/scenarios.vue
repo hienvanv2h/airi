@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import type { PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
+import type { PackFace, PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
 
 import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import FaceEditor from '../../../../lunari/desktop-pet/FaceEditor.vue'
 import LookEditor from '../../../../lunari/desktop-pet/LookEditor.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
-import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf } from '../../../../lunari/desktop-pet/pack-editor'
+import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { useModelFaces } from '../../../../lunari/desktop-pet/use-model-faces'
 import { usePackEditor } from '../../../../lunari/desktop-pet/use-pack-editor'
@@ -96,6 +97,34 @@ function lookSummary(trigger: ReactionTrigger) {
       return '—'
     return face.variants?.length ? `${face.emotion} (${face.variants.join(', ')})` : face.emotion
   }).join(' → ')
+}
+
+/** The lines whose face row is open though they have no face yet, by trigger and index. */
+const openLineFaces = reactive(new Set<string>())
+
+function lineFaceShown(trigger: ReactionTrigger, index: number, line: PackLine) {
+  return !!line.expression || openLineFaces.has(`${trigger}:${index}`)
+}
+
+function toggleLineFace(trigger: ReactionTrigger, index: number) {
+  const key = `${trigger}:${index}`
+  if (openLineFaces.has(key))
+    openLineFaces.delete(key)
+  else
+    openLineFaces.add(key)
+}
+
+function setLineFace(line: PackLine, face: PackFace | undefined) {
+  if (readOnly.value)
+    return
+  if (face)
+    line.expression = face
+  else
+    delete line.expression
+}
+
+function previewLine(trigger: ReactionTrigger, line: PackLine) {
+  editor.preview(line, withLineFace(lookOfTrigger(trigger), trigger, line.expression))
 }
 
 function linesOf(trigger: ReactionTrigger): PackLine[] {
@@ -278,7 +307,14 @@ const saveText = computed(() => {
               icon="i-solar:play-bold"
               :title="t('lunari.desktop-pet.scenarios.preview')"
               :disabled="!!lineWarning(line)"
-              @click="editor.preview(line, lookOfTrigger(trigger))"
+              @click="previewLine(trigger, line)"
+            />
+            <IconButton
+              v-if="!readOnly"
+              icon="i-solar:smile-circle-linear"
+              :title="t('lunari.desktop-pet.scenarios.line-face.toggle')"
+              :class="[line.expression ? 'text-primary-500' : '']"
+              @click="toggleLineFace(trigger, index)"
             />
             <IconButton
               v-if="!readOnly"
@@ -287,6 +323,21 @@ const saveText = computed(() => {
               @click="removeLine(trigger, index)"
             />
           </div>
+          <FaceEditor
+            v-if="lineFaceShown(trigger, index, line)"
+            :class="['pl-2']"
+            :model-value="line.expression"
+            :faces="faces"
+            :none-label="t('lunari.desktop-pet.scenarios.line-face.none')"
+            :read-only="readOnly"
+            @update:model-value="face => setLineFace(line, face)"
+          >
+            <template #label>
+              <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                {{ t('lunari.desktop-pet.scenarios.line-face.title') }}
+              </span>
+            </template>
+          </FaceEditor>
           <span v-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
             <div :class="['i-solar:soundwave-linear']" />
             {{ line.voice }}

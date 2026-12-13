@@ -4,7 +4,7 @@
  * time and the dice, so the rules are testable.
  */
 import type { DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { ReactionTrigger } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackFace, PackLook, ReactionTrigger } from '../../../shared/lunari/desktop-pet-pack'
 
 /** A situation she reacts to. A scenario pack gives each its lines; the list lives with the packs. */
 export type { ReactionTrigger }
@@ -135,4 +135,34 @@ export function pickLine(lines: readonly ReactionLine[], last: number | undefine
       return candidate.index
   }
   return candidates.at(-1)?.index
+}
+
+export type LookMoment = keyof PackLook
+
+/**
+ * The moments of a look that can happen in each situation: a grab has all three, a throw is seen only in the air, and
+ * a landing only once she stands.
+ */
+export const LOOK_MOMENTS: Record<ReactionTrigger, readonly LookMoment[]> = {
+  'grab-hand': ['startle', 'held', 'after'],
+  'grab-head': ['startle', 'held', 'after'],
+  'grab-hips-shy': ['startle', 'held', 'after'],
+  'grab-hips-angry': ['startle', 'held', 'after'],
+  'grab-spam': ['startle', 'held', 'after'],
+  'grab-spam-short': ['startle', 'held', 'after'],
+  'throw': ['held'],
+  'land-soft': ['after'],
+  'land-hard': ['after'],
+}
+
+/**
+ * The look of a situation as she says a line with a face of its own: the face replaces the main moment, the one while
+ * she is held or flies, or for a landing the one once she stands. A startle still comes first, and the rest stays.
+ */
+export function withLineFace(look: PackLook, trigger: ReactionTrigger, face: PackFace | undefined): PackLook {
+  if (!face)
+    return look
+  if (LOOK_MOMENTS[trigger].includes('held'))
+    return { ...look, held: face }
+  return { ...look, after: { ...face, ...(look.after?.motion ? { motion: true } : {}) } }
 }

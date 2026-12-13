@@ -74,6 +74,11 @@ export default {
       'read-only': { title: 'Le pack intégré est en lecture seule', description: 'Dupliquez-le pour avoir votre propre pack, puis modifiez celui-ci.' },
       'save': { saved: 'Tout est enregistré.', pending: 'Enregistrement imminent…', saving: 'Enregistrement…', error: 'Échec de l’enregistrement : {error}' },
       'warning': { 'empty': 'Une réplique vide n’est pas enregistrée.', 'too-long': 'Plus de 300 caractères : non enregistrée.' },
+      'line-face': {
+        title: 'Visage en la disant',
+        none: 'Comme la situation',
+        toggle: 'Un visage pour cette réplique',
+      },
       'look': {
         'title': 'Visage',
         'inherited': 'du pack intégré',

@@ -74,6 +74,11 @@ export default {
       'read-only': { title: 'El paquete integrado es de solo lectura', description: 'Duplícalo para tener un paquete propio y edita ese.' },
       'save': { saved: 'Todo guardado.', pending: 'Se guardará en breve…', saving: 'Guardando…', error: 'No se pudo guardar: {error}' },
       'warning': { 'empty': 'Una frase vacía no se guarda.', 'too-long': 'Más de 300 caracteres: no se guarda.' },
+      'line-face': {
+        title: 'Cara al decirla',
+        none: 'Como la situación',
+        toggle: 'Una cara para esta frase',
+      },
       'look': {
         'title': 'Cara',
         'inherited': 'del paquete integrado',

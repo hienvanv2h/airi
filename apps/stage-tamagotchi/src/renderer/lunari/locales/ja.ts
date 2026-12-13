@@ -74,6 +74,11 @@ export default {
       'read-only': { title: '組み込みパックは読み取り専用です', description: '複製して自分のパックを作り、そちらを編集してください。' },
       'save': { saved: 'すべて保存済み。', pending: 'まもなく保存…', saving: '保存中…', error: '保存できませんでした：{error}' },
       'warning': { 'empty': '空のセリフは保存されません。', 'too-long': '300文字を超えています：保存されません。' },
+      'line-face': {
+        title: 'このセリフの表情',
+        none: '状況に合わせる',
+        toggle: 'このセリフ専用の表情',
+      },
       'look': {
         'title': '表情',
         'inherited': '組み込みパックのまま',

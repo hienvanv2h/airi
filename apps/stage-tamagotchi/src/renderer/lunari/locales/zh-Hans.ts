@@ -74,6 +74,11 @@ export default {
       'read-only': { title: '内置剧本包为只读', description: '先复制成自己的剧本包，再编辑副本。' },
       'save': { saved: '已全部保存。', pending: '即将保存…', saving: '正在保存…', error: '无法保存：{error}' },
       'warning': { 'empty': '空台词不会保存。', 'too-long': '超过 300 个字符：不会保存。' },
+      'line-face': {
+        title: '说这句时的表情',
+        none: '跟随情况',
+        toggle: '为这句台词设定表情',
+      },
       'look': {
         'title': '表情',
         'inherited': '沿用内置剧本包',

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MAX_LINE_LENGTH, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_LOOKS, defaultPack } from './default-pack'
-import { cleanLook, emptyScenario, faceWarning, lineWarning, lookOf, savableScenario, setLook, triggerOf } from './pack-editor'
+import { cleanLook, emptyScenario, faceWarning, lineWarning, lookOf, savableScenario, setLook, triggerOf, withLineFace } from './pack-editor'
 
 function draft(): ScenarioPack {
   return {
@@ -89,5 +89,31 @@ describe('looks', () => {
     expect(faceWarning({ emotion: 'happy', variants: ['wink'] }, faces)).toBe('no-variant')
     expect(faceWarning({ emotion: 'sad' }, faces)).toBe('no-emotion')
     expect(faceWarning({ emotion: 'sad' }, undefined)).toBeUndefined()
+  })
+})
+
+describe('faces of lines', () => {
+  it('replaces the face while held, after a startle, for a grab', () => {
+    const look = withLineFace(BUILT_IN_LOOKS['grab-hand'], 'grab-hand', { emotion: 'angry', variants: ['pout'] })
+    expect(look.startle).toEqual(BUILT_IN_LOOKS['grab-hand'].startle)
+    expect(look.held).toEqual({ emotion: 'angry', variants: ['pout'] })
+    expect(look.after).toEqual(BUILT_IN_LOOKS['grab-hand'].after)
+  })
+
+  it('replaces the face once standing for a landing, keeping its motion', () => {
+    const look = withLineFace(BUILT_IN_LOOKS['land-hard'], 'land-hard', { emotion: 'angry' })
+    expect(look.after).toEqual({ emotion: 'angry', motion: true })
+  })
+
+  it('leaves the look alone for a line without a face', () => {
+    expect(withLineFace(BUILT_IN_LOOKS.throw, 'throw', undefined)).toBe(BUILT_IN_LOOKS.throw)
+  })
+
+  it('saves the face of a line without an empty list of variants', () => {
+    const pack = draft()
+    pack.triggers['grab-hand']!.lines[0].expression = { emotion: 'happy', variants: [] }
+    const saved = savableScenario(pack)
+    expect(saved.triggers['grab-hand']?.lines[0].expression).toEqual({ emotion: 'happy' })
+    expect('pack' in parseScenarioPack(saved)).toBe(true)
   })
 })

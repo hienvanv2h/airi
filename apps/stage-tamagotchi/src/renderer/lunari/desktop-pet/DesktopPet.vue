@@ -11,7 +11,7 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { PerspectiveCamera } from 'three'
 
 import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackFace, PackLine } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
 import type { PetChannelMessage } from './pet-channel'
 import type { ReactionTrigger } from './reactions'
@@ -90,27 +90,34 @@ watch(bubble.aiActive, active => active && voice.stop())
 /** Grabs wait while she talks: the AI replies, or the line after a throw shows or still speaks. */
 const talking = computed(() => bubble.busy.value || voice.blocking.value)
 
-/** Says a line: the bubble, and the voice when it is ready. Quiet while the AI replies. */
+/**
+ * Says a line: the bubble, and the voice when it is ready. Quiet while the AI replies.
+ *
+ * @returns Whether she said it.
+ */
 function performLine(line: PackLine, prepared: PreparedVoice | undefined, blocking: boolean) {
   if (bubble.aiActive.value)
-    return
+    return false
   // The bubble stays until the voice is done, and a little after.
   bubble.sayReaction(line.text, blocking, prepared ? prepared.buffer.duration * 1000 + 300 : 0)
   if (prepared)
     voice.play(prepared, { blocking })
   else
     voice.stop()
+  return true
 }
 
-function sayLine(trigger: ReactionTrigger) {
+/** Says a line of a trigger. @returns The face of the line, when she said one that has a face of its own. */
+function sayLine(trigger: ReactionTrigger): PackFace | undefined {
   const lines = scenario.linesOf(trigger)
   const index = pickLine(lines, lastLine.get(trigger))
   if (index === undefined)
-    return
+    return undefined
   lastLine.set(trigger, index)
   const line = lines[index]
   // The line after a throw holds off grabs until it is said, so nothing cuts it off.
-  performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
+  const said = performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
+  return said ? line.expression : undefined
 }
 
 const reactions = usePetReactions({
@@ -120,7 +127,7 @@ const reactions = usePetReactions({
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
     if (reaction.speak)
-      sayLine(reaction.trigger)
+      return sayLine(reaction.trigger)
   },
 })
 

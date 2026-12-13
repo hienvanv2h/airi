@@ -74,6 +74,11 @@ export default {
       'read-only': { title: '기본 팩은 읽기 전용입니다', description: '복제해서 나만의 팩을 만든 뒤 그 팩을 편집하세요.' },
       'save': { saved: '모두 저장됨.', pending: '곧 저장…', saving: '저장 중…', error: '저장하지 못했습니다: {error}' },
       'warning': { 'empty': '빈 대사는 저장되지 않습니다.', 'too-long': '300자를 넘습니다: 저장되지 않습니다.' },
+      'line-face': {
+        title: '이 대사를 할 때 표정',
+        none: '상황 따름',
+        toggle: '이 대사 전용 표정',
+      },
       'look': {
         'title': '표정',
         'inherited': '기본 팩 따름',

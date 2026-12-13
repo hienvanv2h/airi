@@ -77,6 +77,11 @@ export default {
       'read-only': { title: 'The built-in pack is read-only', description: 'Duplicate it to make a pack of your own, then edit that.' },
       'save': { saved: 'All edits saved.', pending: 'Saving soon…', saving: 'Saving…', error: 'Could not save: {error}' },
       'warning': { 'empty': 'An empty line is not saved.', 'too-long': 'Longer than 300 characters: not saved.' },
+      'line-face': {
+        title: 'Face while saying it',
+        none: 'As the situation',
+        toggle: 'A face for this line',
+      },
       'look': {
         'title': 'Face',
         'inherited': 'from the built-in pack',

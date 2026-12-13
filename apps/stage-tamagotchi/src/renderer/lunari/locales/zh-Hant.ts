@@ -74,6 +74,11 @@ export default {
       'read-only': { title: '內建劇本包為唯讀', description: '先複製成自己的劇本包，再編輯副本。' },
       'save': { saved: '已全部儲存。', pending: '即將儲存…', saving: '正在儲存…', error: '無法儲存：{error}' },
       'warning': { 'empty': '空台詞不會儲存。', 'too-long': '超過 300 個字元：不會儲存。' },
+      'line-face': {
+        title: '說這句時的表情',
+        none: '跟隨情況',
+        toggle: '為這句台詞設定表情',
+      },
       'look': {
         'title': '表情',
         'inherited': '沿用內建劇本包',

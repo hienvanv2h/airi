@@ -74,6 +74,11 @@ export default {
       'read-only': { title: 'Gói có sẵn chỉ đọc', description: 'Nhân bản thành gói của mình rồi sửa bản đó.' },
       'save': { saved: 'Đã lưu hết.', pending: 'Sắp lưu…', saving: 'Đang lưu…', error: 'Không lưu được: {error}' },
       'warning': { 'empty': 'Câu trống không được lưu.', 'too-long': 'Dài quá 300 ký tự: chưa được lưu.' },
+      'line-face': {
+        title: 'Nét mặt khi nói',
+        none: 'Theo tình huống',
+        toggle: 'Nét mặt riêng cho câu này',
+      },
       'look': {
         'title': 'Nét mặt',
         'inherited': 'theo gói có sẵn',

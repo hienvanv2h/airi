@@ -8,7 +8,7 @@ import type { DesktopPetMotionState, DesktopPetStateChange, DesktopPetZone } fro
 import type { PackFace, PackLook } from '../../../shared/lunari/desktop-pet-pack'
 import type { Reaction, ReactionTrigger } from './reactions'
 
-import { createReactionChooser } from './reactions'
+import { createReactionChooser, withLineFace } from './reactions'
 
 type Stage = InstanceType<typeof ThreeScene>
 
@@ -19,7 +19,8 @@ const PREVIEW_HELD_MS = 1_500
 
 export interface PetReactionsOptions {
   stage: () => Stage | undefined
-  onReaction?: (reaction: Reaction) => void
+  /** Says the line of a reaction; returns the face of that line, if it has one. */
+  onReaction?: (reaction: Reaction) => PackFace | void
   /** How long each trigger keeps quiet after it spoke, from the scenario pack. */
   cooldownOf?: (trigger: Reaction['trigger']) => number
   /** How she looks in each trigger, from the scenario pack. */
@@ -79,21 +80,23 @@ export function usePetReactions(options: PetReactionsOptions) {
       motionTimer = setTimeout(() => options.stage()?.releaseMotion('emotion'), AFTER_MOTION_MS)
   }
 
-  function emit(reaction: Reaction | undefined) {
-    if (reaction)
-      options.onReaction?.(reaction)
-    return reaction
+  /** Tells the caller of a reaction; the line it says may bring a face of its own into the look. */
+  function emit(reaction: Reaction | undefined): { reaction: Reaction, look: PackLook } | undefined {
+    if (!reaction)
+      return undefined
+    const face = options.onReaction?.(reaction) ?? undefined
+    return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, face) }
   }
 
   /** She was grabbed by a zone: a drag has started. */
   function onGrab(zone: DesktopPetZone) {
     letGo()
     landed = false
-    const reaction = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
-    if (!reaction)
+    const emitted = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
+    if (!emitted)
       return
-    grab = reaction.trigger
-    const look = options.lookOf(reaction.trigger)
+    grab = emitted.reaction.trigger
+    const { look } = emitted
     if (look.startle) {
       hold(look.startle)
       startleTimer = setTimeout(() => {
@@ -110,18 +113,18 @@ export function usePetReactions(options: PetReactionsOptions) {
   function onStateChanged(change: DesktopPetStateChange, previous: DesktopPetMotionState) {
     const now = performance.now()
     if (change.state === 'falling' && change.landing) {
-      const reaction = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
-      if (reaction) {
+      const emitted = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
+      if (emitted) {
         landed = true
-        showAfter(options.lookOf(reaction.trigger))
+        showAfter(emitted.look)
       }
       return
     }
     if (change.state === 'falling' && previous === 'grabbed') {
-      const reaction = emit(chooser.react({ kind: 'release', thrown: change.thrown === true }, now))
-      if (reaction) {
+      const emitted = emit(chooser.react({ kind: 'release', thrown: change.thrown === true }, now))
+      if (emitted) {
         letGo()
-        hold(options.lookOf(reaction.trigger).held)
+        hold(emitted.look.held)
       }
       return
     }

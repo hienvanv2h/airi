@@ -80,20 +80,6 @@ export const packIdSchema = pipe(
   check(id => id !== DEFAULT_PACK_ID, 'the id of the built-in pack'),
 )
 
-export const packLineSchema = object({
-  text: pipe(string(), trim(), minLength(1), maxLength(MAX_LINE_LENGTH)),
-  /** A voice file of the pack. */
-  voice: optional(packFile('voices')),
-  /** The face while the line is said, in place of the face of the situation. */
-  expression: optional(object({
-    emotion: pipe(string(), minLength(1), maxLength(40)),
-    variant: optional(pipe(string(), minLength(1), maxLength(40))),
-  })),
-  /** A motion file of the pack, or the name of a clip in the model. Played only when she stands. */
-  motion: optional(pipe(string(), minLength(1), maxLength(120))),
-  weight: optional(pipe(number(), minValue(0)), 1),
-})
-
 const faceEntries = {
   emotion: pipe(string(), minLength(1), maxLength(40)),
   /** The variants she picks from at random. None, or none the model has: any variant of the emotion. */
@@ -102,6 +88,20 @@ const faceEntries = {
 
 /** A face of the model: an emotion, and some of its variants. */
 export const packFaceSchema = object(faceEntries)
+
+export const packLineSchema = object({
+  text: pipe(string(), trim(), minLength(1), maxLength(MAX_LINE_LENGTH)),
+  /** A voice file of the pack. */
+  voice: optional(packFile('voices')),
+  /**
+   * The face while the line is said, in place of the main face of the situation: the one while she is held or flies,
+   * or for a landing the one once she stands.
+   */
+  expression: optional(packFaceSchema),
+  /** A motion file of the pack, or the name of a clip in the model. Played only when she stands. */
+  motion: optional(pipe(string(), minLength(1), maxLength(120))),
+  weight: optional(pipe(number(), minValue(0)), 1),
+})
 
 /**
  * How she looks in a situation, in up to three moments. A moment left out shows no face of its own. A situation with
