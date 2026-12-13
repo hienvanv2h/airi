@@ -26,6 +26,7 @@ import {
   desktopPetPacksList,
   desktopPetPacksRead,
   desktopPetPacksRemove,
+  desktopPetPacksRename,
   desktopPetPacksSave,
 } from '../../../shared/lunari/desktop-pet-pack'
 import { defaultPack } from './default-pack'
@@ -53,6 +54,7 @@ export function usePackEditor(options: PackEditorOptions) {
   const createPack = useElectronEventaInvoke(desktopPetPacksCreate)
   const duplicatePack = useElectronEventaInvoke(desktopPetPacksDuplicate)
   const removePack = useElectronEventaInvoke(desktopPetPacksRemove)
+  const renamePack = useElectronEventaInvoke(desktopPetPacksRename)
   const exportArchive = useElectronEventaInvoke(desktopPetPacksExport)
   const pickArchive = useElectronEventaInvoke(desktopPetPacksImportPick)
   const commitArchive = useElectronEventaInvoke(desktopPetPacksImportCommit)
@@ -149,6 +151,22 @@ export function usePackEditor(options: PackEditorOptions) {
     await open(id)
   }
 
+  /** Gives the pack open another id; the pack in use follows it. */
+  async function renameId(newId: string) {
+    const id = editingId.value
+    if (readOnly.value || newId === id)
+      return
+    await save()
+    await renamePack({ id, newId })
+    // The draft names the old id: it must not be saved again.
+    draft.value = undefined
+    lastSaved = ''
+    if (options.activePack.value === id)
+      options.activePack.value = newId
+    await refresh()
+    await open(newId)
+  }
+
   async function remove() {
     if (readOnly.value)
       return
@@ -208,5 +226,5 @@ export function usePackEditor(options: PackEditorOptions) {
     })
   }
 
-  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, preview, exportPack, pickImport, importPack, dropImport }
+  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, renameId, preview, exportPack, pickImport, importPack, dropImport }
 }

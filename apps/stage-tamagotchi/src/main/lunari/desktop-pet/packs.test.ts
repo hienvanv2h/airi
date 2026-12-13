@@ -31,6 +31,20 @@ afterEach(async () => {
 })
 
 describe('createPackStore', () => {
+  it('renames a pack with its files, and refuses an id that is taken or malformed', async () => {
+    await store.save(scenario('luna'))
+    await store.save(scenario('other'))
+    await store.writeFile('luna', 'voices/a.wav', new Uint8Array([5]))
+    await store.rename('luna', 'my_scenario_2')
+    expect((await store.read('my_scenario_2')).id).toBe('my_scenario_2')
+    expect([...await store.readFile('my_scenario_2', 'voices/a.wav')]).toEqual([5])
+    await expect(store.read('luna')).rejects.toThrow()
+    await expect(store.rename('my_scenario_2', 'other')).rejects.toThrow(/taken/)
+    for (const bad of ['My-Pack', '-pack', 'a b', 'default', '../x', 'x'.repeat(41)])
+      await expect(store.rename('my_scenario_2', bad)).rejects.toThrow()
+    expect((await store.list()).map(pack => pack.id).sort()).toEqual(['my_scenario_2', 'other'])
+  })
+
   it('saves, reads and lists a pack, with the defaults filled in', async () => {
     await store.save(scenario('luna'))
     const pack = await store.read('luna')

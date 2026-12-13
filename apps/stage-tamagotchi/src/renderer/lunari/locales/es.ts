@@ -61,6 +61,14 @@ export default {
       'copy-name': '{name} (copia)',
       'new-name': 'Paquete nuevo',
       'name': 'Nombre',
+      'id': {
+        edit: 'Cambiar el ID',
+        save: 'Guardar',
+        cancel: 'Cancelar',
+        hint: 'Minúsculas, dígitos, - y _, hasta 40: my-scenario-1, my_scenario_2',
+        taken: 'Otro paquete tiene este ID.',
+        failed: 'No se pudo cambiar el ID: {error}',
+      },
       'language': 'Idioma de las frases',
       'cooldown': 'Pausa (ms)',
       'cooldown-help': 'Después de hablar en esta situación, el personaje calla aquí durante este tiempo, para que agarrarlo una y otra vez no repita una frase cada vez. La cara sigue cambiando. 0 habla siempre.',
@@ -89,7 +97,7 @@ export default {
         'invalid': 'No es un archivo de paquete legible',
         'conflict': {
           title: '{name} ya existe',
-          description: 'Ya hay un paquete con el id "{id}". ¿Reemplazarlo o importar el archivo como paquete nuevo?',
+          description: 'El paquete "{existing}" ya tiene el id "{id}". ¿Reemplazarlo o importar el archivo como paquete nuevo?',
           replace: 'Reemplazar',
           copy: 'Importar como nuevo',
           cancel: 'Cancelar',

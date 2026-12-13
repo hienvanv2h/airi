@@ -64,6 +64,14 @@ export default {
       'copy-name': '{name} (copy)',
       'new-name': 'New pack',
       'name': 'Name',
+      'id': {
+        edit: 'Change the ID',
+        save: 'Save',
+        cancel: 'Cancel',
+        hint: 'Lowercase letters, digits, - and _, up to 40: my-scenario-1, my_scenario_2',
+        taken: 'Another pack has this ID.',
+        failed: 'Could not change the ID: {error}',
+      },
       'language': 'Language of the lines',
       'cooldown': 'Quiet for (ms)',
       'cooldown-help': 'After the character speaks in this situation, it keeps quiet here for this long, so grabbing again and again does not repeat a line every time. The face still changes. 0 speaks every time.',
@@ -92,7 +100,7 @@ export default {
         'invalid': 'Not a pack file this app can read',
         'conflict': {
           title: '{name} is here already',
-          description: 'A pack with the id "{id}" is here already. Replace it, or import the file as a new pack?',
+          description: 'The pack "{existing}" has the id "{id}" already. Replace it, or import the file as a new pack?',
           replace: 'Replace',
           copy: 'Import as a new pack',
           cancel: 'Cancel',

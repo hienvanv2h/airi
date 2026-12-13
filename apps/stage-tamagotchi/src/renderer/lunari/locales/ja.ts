@@ -61,6 +61,14 @@ export default {
       'copy-name': '{name}（コピー）',
       'new-name': '新しいパック',
       'name': '名前',
+      'id': {
+        edit: 'IDを変更',
+        save: '保存',
+        cancel: 'キャンセル',
+        hint: '小文字・数字・- と _、40文字まで：my-scenario-1、my_scenario_2',
+        taken: '別のパックがこのIDを使っています。',
+        failed: 'IDを変更できません：{error}',
+      },
       'language': 'セリフの言語',
       'cooldown': '休止 (ms)',
       'cooldown-help': 'この状況で話したあと、この時間はここで黙ります。何度もつかんでも毎回セリフが繰り返されません。表情は変わります。0 なら毎回話します。',
@@ -89,7 +97,7 @@ export default {
         'invalid': '読み込めるパックファイルではありません',
         'conflict': {
           title: '{name} はすでにあります',
-          description: 'ID「{id}」のパックがすでにあります。置き換えますか、それとも新しいパックとして読み込みますか？',
+          description: 'パック「{existing}」がすでに ID「{id}」を使っています。置き換えますか、それとも新しいパックとして読み込みますか？',
           replace: '置き換える',
           copy: '新しいパックとして読み込む',
           cancel: 'キャンセル',

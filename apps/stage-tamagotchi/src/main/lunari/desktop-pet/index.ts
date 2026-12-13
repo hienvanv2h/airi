@@ -23,6 +23,7 @@ import {
   desktopPetPacksReadFile,
   desktopPetPacksRemove,
   desktopPetPacksRemoveFile,
+  desktopPetPacksRename,
   desktopPetPacksSave,
   desktopPetPacksWriteFile,
   PACK_ARCHIVE_EXTENSION,
@@ -124,6 +125,7 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   defineInvokeHandler(context, desktopPetPacksReadFile, ({ id, path }) => packs.readFile(id, path))
   defineInvokeHandler(context, desktopPetPacksWriteFile, ({ id, path, data }) => packs.writeFile(id, path, data))
   defineInvokeHandler(context, desktopPetPacksRemoveFile, ({ id, path }) => packs.removeFile(id, path))
+  defineInvokeHandler(context, desktopPetPacksRename, ({ id, newId }) => packs.rename(id, newId))
 
   // === Pack files ===
 

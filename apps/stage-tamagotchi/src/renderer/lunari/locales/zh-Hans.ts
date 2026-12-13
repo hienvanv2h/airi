@@ -61,6 +61,14 @@ export default {
       'copy-name': '{name}（副本）',
       'new-name': '新剧本包',
       'name': '名称',
+      'id': {
+        edit: '更改 ID',
+        save: '保存',
+        cancel: '取消',
+        hint: '小写字母、数字、- 和 _，最多 40 个：my-scenario-1、my_scenario_2',
+        taken: '其他剧本包已使用此 ID。',
+        failed: '无法更改 ID：{error}',
+      },
       'language': '台词语言',
       'cooldown': '间隔 (ms)',
       'cooldown-help': '角色在这个情况下说话后，会在这段时间内保持安静，这样反复抓取时不会每次都重复台词。表情仍会变化。0 表示每次都说。',
@@ -89,7 +97,7 @@ export default {
         'invalid': '不是可读取的剧本包文件',
         'conflict': {
           title: '{name} 已存在',
-          description: '已有 id 为“{id}”的剧本包。要替换它，还是作为新剧本包导入？',
+          description: '剧本包“{existing}”已使用 id“{id}”。要替换它，还是作为新剧本包导入？',
           replace: '替换',
           copy: '作为新剧本包导入',
           cancel: '取消',

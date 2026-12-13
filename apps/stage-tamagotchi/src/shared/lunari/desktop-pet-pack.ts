@@ -85,9 +85,12 @@ function packFile(folder: 'voices' | 'motions') {
 }
 
 /** A pack id: lowercase letters, digits and dashes. `default` belongs to the built-in pack. */
+/** An id as a pack's folder and its pack files name it: `my-scenario-1`, `my_scenario_2`. */
+export const PACK_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/
+
 export const packIdSchema = pipe(
   string(),
-  regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'lowercase letters, digits and dashes'),
+  regex(PACK_ID_PATTERN, 'lowercase letters, digits, dashes and underscores'),
   check(id => id !== DEFAULT_PACK_ID, 'the id of the built-in pack'),
 )
 
@@ -238,5 +241,7 @@ export const desktopPetPacksImportPick = defineInvokeEventa<PackImportPick>('eve
  * `drop` forgets it.
  */
 export const desktopPetPacksImportCommit = defineInvokeEventa<string | undefined, { token: string, mode: 'replace' | 'copy' | 'drop' }>('eventa:invoke:lunari:desktop-pet:packs:import-commit')
+/** Gives a pack another id: its folder and its scenario follow. Refused when the id is taken. */
+export const desktopPetPacksRename = defineInvokeEventa<void, { id: string, newId: string }>('eventa:invoke:lunari:desktop-pet:packs:rename')
 /** Deletes a file of a pack; a file that is not there is fine. */
 export const desktopPetPacksRemoveFile = defineInvokeEventa<void, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:remove-file')

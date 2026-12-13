@@ -133,6 +133,23 @@ export function createPackStore(root: string) {
       return copy
     },
 
+    /** Moves a pack to another id. Its scenario is rewritten under the new id; a failure puts the folder back. */
+    async rename(id: string, newId: string) {
+      const pack = await read(id)
+      if (newId === id)
+        return
+      if (await exists(dirOf(newId)))
+        throw new PackError(`the id ${newId} is taken`)
+      await rename(dirOf(id), dirOf(newId))
+      try {
+        await save({ ...pack, id: newId })
+      }
+      catch (error) {
+        await rename(dirOf(newId), dirOf(id))
+        throw error
+      }
+    },
+
     async remove(id: string) {
       await rm(dirOf(id), { recursive: true, force: true })
     },

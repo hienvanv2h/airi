@@ -61,6 +61,14 @@ export default {
       'copy-name': '{name} (copie)',
       'new-name': 'Nouveau pack',
       'name': 'Nom',
+      'id': {
+        edit: 'Changer l’ID',
+        save: 'Enregistrer',
+        cancel: 'Annuler',
+        hint: 'Minuscules, chiffres, - et _, 40 au plus : my-scenario-1, my_scenario_2',
+        taken: 'Un autre pack a cet ID.',
+        failed: 'Impossible de changer l’ID : {error}',
+      },
       'language': 'Langue des répliques',
       'cooldown': 'Pause (ms)',
       'cooldown-help': 'Après avoir parlé dans cette situation, le personnage se tait ici pendant ce temps, pour que des prises répétées ne répètent pas une réplique à chaque fois. Le visage change toujours. 0 parle à chaque fois.',
@@ -89,7 +97,7 @@ export default {
         'invalid': 'Fichier de pack illisible',
         'conflict': {
           title: '{name} existe déjà',
-          description: 'Un pack avec l’id « {id} » existe déjà. Le remplacer, ou importer le fichier comme nouveau pack ?',
+          description: 'Le pack « {existing} » a déjà l’id « {id} ». Le remplacer, ou importer le fichier comme nouveau pack ?',
           replace: 'Remplacer',
           copy: 'Importer comme nouveau',
           cancel: 'Annuler',

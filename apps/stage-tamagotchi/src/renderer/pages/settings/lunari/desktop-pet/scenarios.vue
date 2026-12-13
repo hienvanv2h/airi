@@ -12,7 +12,7 @@ import LookEditor from '../../../../lunari/desktop-pet/LookEditor.vue'
 import VowelStrip from '../../../../lunari/desktop-pet/VowelStrip.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
-import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
+import { DEFAULT_PACK_ID, PACK_ID_PATTERN, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
 import { lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
@@ -44,10 +44,17 @@ watch(editingId, (id) => {
   selectedId.value = id
 })
 
-const packOptions = computed(() => [
-  { label: t('lunari.desktop-pet.pack.built-in'), value: DEFAULT_PACK_ID },
-  ...packs.value.map(pack => ({ label: `${pack.name} (${pack.language})`, value: pack.id })),
-])
+const packOptions = computed(() => {
+  // Two packs of one name are told apart by their ids.
+  const named = (name: string) => packs.value.filter(pack => pack.name === name).length
+  return [
+    { label: t('lunari.desktop-pet.pack.built-in'), value: DEFAULT_PACK_ID },
+    ...packs.value.map(pack => ({
+      label: named(pack.name) > 1 ? `${pack.name} (${pack.language}) · ${pack.id}` : `${pack.name} (${pack.language})`,
+      value: pack.id,
+    })),
+  ]
+})
 const languageOptions = PACK_LANGUAGES.map(language => ({ label: language.label, value: language.value as string }))
 const inUse = computed(() => activePack.value === editingId.value)
 
@@ -78,10 +85,41 @@ function remove() {
   void act(() => editor.remove())
 }
 
+// === Id ===
+
+/** The id being typed, while the id is edited. */
+const idDraft = ref<string>()
+const idProblem = computed(() => {
+  const id = idDraft.value?.trim() ?? ''
+  if (!PACK_ID_PATTERN.test(id) || id === DEFAULT_PACK_ID)
+    return 'format'
+  if (id !== editingId.value && packs.value.some(pack => pack.id === id))
+    return 'taken'
+  return undefined
+})
+watch(editingId, () => {
+  idDraft.value = undefined
+})
+
+function saveId() {
+  const id = idDraft.value?.trim()
+  if (!id || idProblem.value)
+    return
+  void act(async () => {
+    try {
+      await editor.renameId(id)
+      idDraft.value = undefined
+    }
+    catch (error) {
+      toast.error(t('lunari.desktop-pet.scenarios.id.failed', { error: errorMessageFrom(error) ?? String(error) }))
+    }
+  })
+}
+
 // === Pack files ===
 
 /** A picked pack file whose id a pack here has already: the user picks how it comes in. */
-const conflict = ref<{ token: string, id: string, name: string }>()
+const conflict = ref<{ token: string, id: string, name: string, existing: string }>()
 
 function exportPack() {
   void act(async () => {
@@ -126,7 +164,7 @@ function importPack() {
         return
       }
       if (picked.exists)
-        conflict.value = { token: picked.token, id: picked.id, name: picked.name }
+        conflict.value = { token: picked.token, id: picked.id, name: picked.name, existing: packs.value.find(pack => pack.id === picked.id)?.name ?? picked.id }
       else
         await finishImport(picked.token, 'copy')
     }
@@ -349,7 +387,7 @@ const saveText = computed(() => {
 
       <Callout v-if="conflict" theme="orange" :label="t('lunari.desktop-pet.scenarios.archive.conflict.title', { name: conflict.name })">
         <div :class="['flex flex-col gap-2']">
-          <span>{{ t('lunari.desktop-pet.scenarios.archive.conflict.description', { id: conflict.id }) }}</span>
+          <span>{{ t('lunari.desktop-pet.scenarios.archive.conflict.description', { id: conflict.id, existing: conflict.existing }) }}</span>
           <div :class="['flex flex-wrap gap-2']">
             <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.replace')" :disabled="busy" @click="resolveConflict('replace')" />
             <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.copy')" :disabled="busy" @click="resolveConflict('copy')" />
@@ -357,6 +395,38 @@ const saveText = computed(() => {
           </div>
         </div>
       </Callout>
+
+      <div :class="['flex flex-col gap-1']">
+        <div v-if="idDraft === undefined" :class="['flex items-center gap-2', 'min-h-8']">
+          <span :class="['text-sm font-semibold']">ID:</span>
+          <span :class="['font-mono text-sm font-semibold', 'text-primary-600 dark:text-primary-300']">{{ editingId }}</span>
+          <IconButton
+            v-if="!readOnly"
+            icon="i-solar:pen-linear"
+            :title="t('lunari.desktop-pet.scenarios.id.edit')"
+            :disabled="busy || !draft"
+            @click="idDraft = editingId"
+          />
+        </div>
+        <template v-else>
+          <div :class="['flex flex-wrap items-center gap-2']">
+            <span :class="['text-sm font-semibold']">ID:</span>
+            <div :class="['w-60']">
+              <Input v-model="idDraft" :class="['font-mono']" @keydown.enter="saveId" @keydown.esc="idDraft = undefined" />
+            </div>
+            <Button size="sm" :label="t('lunari.desktop-pet.scenarios.id.save')" :disabled="busy || !!idProblem" @click="saveId" />
+            <Button size="sm" variant="secondary" :label="t('lunari.desktop-pet.scenarios.id.cancel')" :disabled="busy" @click="idDraft = undefined" />
+          </div>
+          <span
+            :class="[
+              'text-xs',
+              idProblem === 'taken' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-500 dark:text-neutral-400',
+            ]"
+          >
+            {{ t(`lunari.desktop-pet.scenarios.id.${idProblem === 'taken' ? 'taken' : 'hint'}`) }}
+          </span>
+        </template>
+      </div>
 
       <Callout v-if="readOnly" theme="orange" :label="t('lunari.desktop-pet.scenarios.read-only.title')">
         {{ t('lunari.desktop-pet.scenarios.read-only.description') }}
