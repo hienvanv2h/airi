@@ -78,6 +78,23 @@ export default {
         title: '说这句时的表情',
         none: '跟随情况',
       },
+      'archive': {
+        'import': '导入',
+        'export': '导出',
+        'exported': '已保存到 {path}',
+        'voice-rights': '此剧本包含语音。发送给他人前，请确认你有权分享这些语音。',
+        'export-failed': '无法导出：{error}',
+        'imported': '已导入 {name}',
+        'import-failed': '无法导入：{error}',
+        'invalid': '不是可读取的剧本包文件',
+        'conflict': {
+          title: '{name} 已存在',
+          description: '已有 id 为“{id}”的剧本包。要替换它，还是作为新剧本包导入？',
+          replace: '替换',
+          copy: '作为新剧本包导入',
+          cancel: '取消',
+        },
+      },
       'voice': {
         'title': '语音',
         'none': '无',

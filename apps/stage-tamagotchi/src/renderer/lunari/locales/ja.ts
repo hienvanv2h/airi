@@ -78,6 +78,23 @@ export default {
         title: 'このセリフの表情',
         none: '状況に合わせる',
       },
+      'archive': {
+        'import': 'インポート',
+        'export': 'エクスポート',
+        'exported': '{path} に保存しました',
+        'voice-rights': 'このパックには音声があります。他の人に送る前に、共有してよい音声か確認してください。',
+        'export-failed': 'エクスポートできません：{error}',
+        'imported': '{name} をインポートしました',
+        'import-failed': 'インポートできません：{error}',
+        'invalid': '読み込めるパックファイルではありません',
+        'conflict': {
+          title: '{name} はすでにあります',
+          description: 'ID「{id}」のパックがすでにあります。置き換えますか、それとも新しいパックとして読み込みますか？',
+          replace: '置き換える',
+          copy: '新しいパックとして読み込む',
+          cancel: 'キャンセル',
+        },
+      },
       'voice': {
         'title': '音声',
         'none': 'なし',

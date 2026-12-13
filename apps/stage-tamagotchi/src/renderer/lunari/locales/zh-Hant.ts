@@ -78,6 +78,23 @@ export default {
         title: '說這句時的表情',
         none: '跟隨情況',
       },
+      'archive': {
+        'import': '匯入',
+        'export': '匯出',
+        'exported': '已儲存到 {path}',
+        'voice-rights': '此劇本包含語音。傳給他人前，請確認你有權分享這些語音。',
+        'export-failed': '無法匯出：{error}',
+        'imported': '已匯入 {name}',
+        'import-failed': '無法匯入：{error}',
+        'invalid': '不是可讀取的劇本包檔案',
+        'conflict': {
+          title: '{name} 已存在',
+          description: '已有 id 為「{id}」的劇本包。要取代它，還是作為新劇本包匯入？',
+          replace: '取代',
+          copy: '作為新劇本包匯入',
+          cancel: '取消',
+        },
+      },
       'voice': {
         'title': '語音',
         'none': '無',

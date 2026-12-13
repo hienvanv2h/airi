@@ -78,6 +78,23 @@ export default {
         title: '이 대사를 할 때 표정',
         none: '상황 따름',
       },
+      'archive': {
+        'import': '가져오기',
+        'export': '내보내기',
+        'exported': '{path}에 저장했습니다',
+        'voice-rights': '이 팩에는 음성이 있습니다. 다른 사람에게 보내기 전에 공유해도 되는지 확인하세요.',
+        'export-failed': '내보낼 수 없습니다: {error}',
+        'imported': '{name}을(를) 가져왔습니다',
+        'import-failed': '가져올 수 없습니다: {error}',
+        'invalid': '읽을 수 있는 팩 파일이 아닙니다',
+        'conflict': {
+          title: '{name}이(가) 이미 있습니다',
+          description: 'ID "{id}"인 팩이 이미 있습니다. 덮어쓸까요, 새 팩으로 가져올까요?',
+          replace: '덮어쓰기',
+          copy: '새 팩으로 가져오기',
+          cancel: '취소',
+        },
+      },
       'voice': {
         'title': '음성',
         'none': '없음',

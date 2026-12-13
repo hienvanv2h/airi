@@ -78,6 +78,23 @@ export default {
         title: 'Visage en la disant',
         none: 'Comme la situation',
       },
+      'archive': {
+        'import': 'Importer',
+        'export': 'Exporter',
+        'exported': 'Enregistré dans {path}',
+        'voice-rights': 'Le pack contient des voix. Assurez-vous de pouvoir les partager avant de l’envoyer.',
+        'export-failed': 'Export impossible : {error}',
+        'imported': '{name} importé',
+        'import-failed': 'Import impossible : {error}',
+        'invalid': 'Fichier de pack illisible',
+        'conflict': {
+          title: '{name} existe déjà',
+          description: 'Un pack avec l’id « {id} » existe déjà. Le remplacer, ou importer le fichier comme nouveau pack ?',
+          replace: 'Remplacer',
+          copy: 'Importer comme nouveau',
+          cancel: 'Annuler',
+        },
+      },
       'voice': {
         'title': 'Voix',
         'none': 'Aucune',

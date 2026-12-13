@@ -81,6 +81,23 @@ export default {
         title: 'Face while saying it',
         none: 'As the situation',
       },
+      'archive': {
+        'import': 'Import',
+        'export': 'Export',
+        'exported': 'Saved to {path}',
+        'voice-rights': 'The pack has voices. Make sure you may share them before you send it to others.',
+        'export-failed': 'Could not export: {error}',
+        'imported': 'Imported {name}',
+        'import-failed': 'Could not import: {error}',
+        'invalid': 'Not a pack file this app can read',
+        'conflict': {
+          title: '{name} is here already',
+          description: 'A pack with the id "{id}" is here already. Replace it, or import the file as a new pack?',
+          replace: 'Replace',
+          copy: 'Import as a new pack',
+          cancel: 'Cancel',
+        },
+      },
       'voice': {
         'title': 'Voice',
         'none': 'None',

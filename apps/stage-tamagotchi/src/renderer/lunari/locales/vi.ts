@@ -78,6 +78,23 @@ export default {
         title: 'Nét mặt khi nói',
         none: 'Theo tình huống',
       },
+      'archive': {
+        'import': 'Nhập',
+        'export': 'Xuất',
+        'exported': 'Đã lưu vào {path}',
+        'voice-rights': 'Gói có giọng nói. Hãy chắc bạn có quyền chia sẻ giọng này trước khi gửi cho người khác.',
+        'export-failed': 'Không xuất được: {error}',
+        'imported': 'Đã nhập {name}',
+        'import-failed': 'Không nhập được: {error}',
+        'invalid': 'Không phải file gói đọc được',
+        'conflict': {
+          title: 'Đã có {name}',
+          description: 'Đã có gói mang id "{id}". Ghi đè gói đó, hay nhập file thành gói mới?',
+          replace: 'Ghi đè',
+          copy: 'Nhập thành gói mới',
+          cancel: 'Hủy',
+        },
+      },
       'voice': {
         'title': 'Giọng',
         'none': 'Chưa có',

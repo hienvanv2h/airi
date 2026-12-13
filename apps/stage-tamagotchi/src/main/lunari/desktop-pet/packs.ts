@@ -4,12 +4,14 @@
  */
 import type { PackSummary, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
+import { randomUUID } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 
 import { is, safeParse } from 'valibot'
 
-import { isPackFilePath, PACK_MAX_MOTION_BYTES, PACK_MAX_VOICE_BYTES, packIdSchema, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import { isPackFilePath, PACK_MAX_MOTION_BYTES, PACK_MAX_VOICE_BYTES, packFilesOf, packIdSchema, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import { writeArchive } from './pack-archive'
 
 const SCENARIO_FILE = 'scenario.json'
 
@@ -152,6 +154,62 @@ export function createPackStore(root: string) {
 
     async removeFile(id: string, path: string) {
       await rm(fileOf(id, path), { force: true })
+    },
+
+    /**
+     * A pack as a pack file. A voice or motion gone from the disk is left out, and so is what names it, so the file
+     * always imports; a missing lip sync track is made again after the import.
+     */
+    async exportArchive(id: string) {
+      const pack = structuredClone(await read(id))
+      const files = new Map<string, Uint8Array>()
+      for (const path of packFilesOf(pack)) {
+        const data = await readFile(fileOf(id, path)).catch(() => undefined)
+        if (data)
+          files.set(path, new Uint8Array(data))
+      }
+      const present = (path: string | undefined) => !path || !isPackFilePath(path) || files.has(path)
+      for (const trigger of Object.values(pack.triggers)) {
+        for (const line of trigger?.lines ?? []) {
+          if (!present(line.voice))
+            delete line.voice
+          if (!present(line.motion))
+            delete line.motion
+        }
+      }
+      for (const state of ['hang', 'fall', 'land'] as const) {
+        if (!present(pack.states[state]))
+          delete pack.states[state]
+      }
+      return writeArchive(pack, files)
+    },
+
+    /**
+     * Writes a pack read from a pack file: over the pack of the same id, or as a copy under a free id. It is put
+     * together in a folder of its own first, so a failure leaves the packs there untouched.
+     *
+     * @returns The id it got.
+     */
+    async importArchive(pack: ScenarioPack, files: Map<string, Uint8Array>, mode: 'replace' | 'copy') {
+      const id = mode === 'replace' ? requireId(pack.id) : await freeId(pack.id)
+      const staging = join(root, `.import-${randomUUID()}`)
+      try {
+        for (const [path, data] of files) {
+          if (!isPackFilePath(path))
+            throw new PackError(`not a file a pack holds: ${path}`)
+          const file = join(staging, path)
+          await mkdir(dirname(file), { recursive: true })
+          await writeFile(file, data)
+        }
+        await mkdir(staging, { recursive: true })
+        await writeFile(join(staging, SCENARIO_FILE), `${JSON.stringify({ ...pack, id }, null, 2)}\n`, 'utf8')
+        await rm(dirOf(id), { recursive: true, force: true })
+        await rename(staging, dirOf(id))
+      }
+      finally {
+        await rm(staging, { recursive: true, force: true })
+      }
+      return id
     },
   }
 }

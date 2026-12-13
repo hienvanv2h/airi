@@ -43,6 +43,11 @@ export const PACK_MAX_VOICE_BYTES = 5 * 1024 * 1024
 export const PACK_MAX_VOICE_SECONDS = 15
 /** The largest motion file a pack takes. */
 export const PACK_MAX_MOTION_BYTES = 10 * 1024 * 1024
+/** The extension of a pack file to share: a zip of `scenario.json`, `voices/` and `motions/`. */
+export const PACK_ARCHIVE_EXTENSION = 'lunari-pack'
+/** The most a pack file may unpack to, and the most files it may hold. */
+export const PACK_MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
+export const PACK_MAX_ARCHIVE_FILES = 300
 
 const FILE_NAME = /^[\w\- .]{1,80}$/
 /** The most characters of a line. */
@@ -188,5 +193,50 @@ export const desktopPetPacksRemove = defineInvokeEventa<void, { id: string }>('e
 export const desktopPetPacksReadFile = defineInvokeEventa<Uint8Array, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:read-file')
 /** Writes a file into a pack, such as a voice or its lip sync track. */
 export const desktopPetPacksWriteFile = defineInvokeEventa<void, { id: string, path: string, data: Uint8Array }>('eventa:invoke:lunari:desktop-pet:packs:write-file')
+/** Every file a pack uses: its voices with their lip sync tracks, and its motions. Each path once. */
+export function packFilesOf(pack: ScenarioPack): string[] {
+  const files = new Set<string>()
+  for (const trigger of Object.values(pack.triggers)) {
+    for (const line of trigger?.lines ?? []) {
+      if (line.voice)
+        files.add(line.voice).add(lipsyncPathOf(line.voice))
+      if (line.motion && isPackFilePath(line.motion))
+        files.add(line.motion)
+    }
+  }
+  for (const motion of Object.values(pack.states)) {
+    if (motion)
+      files.add(motion)
+  }
+  return [...files]
+}
+
+/** What a pack file holds, shown before it is imported. */
+export interface PackImportPreview {
+  /** Names this import until it is done or dropped. */
+  token: string
+  id: string
+  name: string
+  language: string
+  lines: number
+  voices: number
+  /** A pack of this id is there already: replace it, or import a copy under a new id. */
+  exists: boolean
+}
+
+export type PackImportPick
+  = | { status: 'cancelled' }
+    | { status: 'invalid', issues: string[] }
+    | ({ status: 'ready' } & PackImportPreview)
+
+/** Saves a pack as a pack file, where the user picks in a save dialog. */
+export const desktopPetPacksExport = defineInvokeEventa<{ status: 'cancelled' } | { status: 'saved', path: string }, { id: string }>('eventa:invoke:lunari:desktop-pet:packs:export')
+/** Opens a pack file the user picks and checks it; nothing is written yet. */
+export const desktopPetPacksImportPick = defineInvokeEventa<PackImportPick>('eventa:invoke:lunari:desktop-pet:packs:import-pick')
+/**
+ * Writes the pack file picked last: over the pack of the same id, or as a copy under a new id. Returns the id it got.
+ * `drop` forgets it.
+ */
+export const desktopPetPacksImportCommit = defineInvokeEventa<string | undefined, { token: string, mode: 'replace' | 'copy' | 'drop' }>('eventa:invoke:lunari:desktop-pet:packs:import-commit')
 /** Deletes a file of a pack; a file that is not there is fine. */
 export const desktopPetPacksRemoveFile = defineInvokeEventa<void, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:remove-file')

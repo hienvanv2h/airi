@@ -20,6 +20,9 @@ import {
   DEFAULT_PACK_ID,
   desktopPetPacksCreate,
   desktopPetPacksDuplicate,
+  desktopPetPacksExport,
+  desktopPetPacksImportCommit,
+  desktopPetPacksImportPick,
   desktopPetPacksList,
   desktopPetPacksRead,
   desktopPetPacksRemove,
@@ -50,6 +53,9 @@ export function usePackEditor(options: PackEditorOptions) {
   const createPack = useElectronEventaInvoke(desktopPetPacksCreate)
   const duplicatePack = useElectronEventaInvoke(desktopPetPacksDuplicate)
   const removePack = useElectronEventaInvoke(desktopPetPacksRemove)
+  const exportArchive = useElectronEventaInvoke(desktopPetPacksExport)
+  const pickArchive = useElectronEventaInvoke(desktopPetPacksImportPick)
+  const commitArchive = useElectronEventaInvoke(desktopPetPacksImportCommit)
   const { post } = useBroadcastChannel<PetChannelMessage, PetChannelMessage>({ name: PET_CHANNEL })
 
   const packs = shallowRef<PackSummary[]>([])
@@ -157,6 +163,41 @@ export function usePackEditor(options: PackEditorOptions) {
     await open(options.activePack.value)
   }
 
+  /** Saves the pack open as a pack file, where the user picks. */
+  async function exportPack() {
+    await save()
+    return exportArchive({ id: editingId.value })
+  }
+
+  /** Lets the user pick a pack file and checks it; nothing is written until `importPack`. */
+  async function pickImport() {
+    await save()
+    return pickArchive()
+  }
+
+  /**
+   * Writes the pack file picked last, over the pack of the same id or as a copy, and opens it. A window that plays the
+   * pack it replaces reloads it.
+   */
+  async function importPack(token: string, mode: 'replace' | 'copy') {
+    await save()
+    const id = await commitArchive({ token, mode })
+    if (!id)
+      return
+    if (id === editingId.value) {
+      // The draft open is the pack just replaced: it must not be saved over the import.
+      draft.value = undefined
+      lastSaved = ''
+    }
+    post({ type: 'pack-saved', id })
+    await refresh()
+    await open(id)
+  }
+
+  async function dropImport(token: string) {
+    await commitArchive({ token, mode: 'drop' }).catch(() => undefined)
+  }
+
   /** Plays a line of the pack open on her, as it stands in the editor. */
   function preview(line: PackLine | undefined, look?: PackLook) {
     post({
@@ -167,5 +208,5 @@ export function usePackEditor(options: PackEditorOptions) {
     })
   }
 
-  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, preview }
+  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, preview, exportPack, pickImport, importPack, dropImport }
 }

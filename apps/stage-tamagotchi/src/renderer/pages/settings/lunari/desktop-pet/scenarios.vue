@@ -78,6 +78,76 @@ function remove() {
   void act(() => editor.remove())
 }
 
+// === Pack files ===
+
+/** A picked pack file whose id a pack here has already: the user picks how it comes in. */
+const conflict = ref<{ token: string, id: string, name: string }>()
+
+function exportPack() {
+  void act(async () => {
+    try {
+      const result = await editor.exportPack()
+      if (result.status !== 'saved')
+        return
+      const hasVoices = packs.value.find(pack => pack.id === editingId.value)?.voices
+      toast.success(t('lunari.desktop-pet.scenarios.archive.exported', { path: result.path }), {
+        description: hasVoices ? t('lunari.desktop-pet.scenarios.archive.voice-rights') : undefined,
+        duration: hasVoices ? 10_000 : undefined,
+      })
+    }
+    catch (error) {
+      toast.error(t('lunari.desktop-pet.scenarios.archive.export-failed', { error: errorMessageFrom(error) ?? String(error) }))
+    }
+  })
+}
+
+async function finishImport(token: string, mode: 'replace' | 'copy') {
+  conflict.value = undefined
+  try {
+    await editor.importPack(token, mode)
+    toast.success(t('lunari.desktop-pet.scenarios.archive.imported', { name: draft.value?.name ?? '' }))
+  }
+  catch (error) {
+    toast.error(t('lunari.desktop-pet.scenarios.archive.import-failed', { error: errorMessageFrom(error) ?? String(error) }))
+  }
+}
+
+function importPack() {
+  void act(async () => {
+    if (conflict.value)
+      await editor.dropImport(conflict.value.token)
+    conflict.value = undefined
+    try {
+      const picked = await editor.pickImport()
+      if (picked.status === 'cancelled')
+        return
+      if (picked.status === 'invalid') {
+        toast.error(t('lunari.desktop-pet.scenarios.archive.invalid'), { description: picked.issues.slice(0, 4).join('\n'), duration: 10_000 })
+        return
+      }
+      if (picked.exists)
+        conflict.value = { token: picked.token, id: picked.id, name: picked.name }
+      else
+        await finishImport(picked.token, 'copy')
+    }
+    catch (error) {
+      toast.error(t('lunari.desktop-pet.scenarios.archive.import-failed', { error: errorMessageFrom(error) ?? String(error) }))
+    }
+  })
+}
+
+function resolveConflict(mode: 'replace' | 'copy' | 'drop') {
+  const pending = conflict.value
+  if (!pending)
+    return
+  if (mode === 'drop') {
+    conflict.value = undefined
+    void editor.dropImport(pending.token)
+    return
+  }
+  void act(() => finishImport(pending.token, mode))
+}
+
 const { faces } = useModelFaces()
 
 function lookOfTrigger(trigger: ReactionTrigger): PackLook {
@@ -143,7 +213,7 @@ function addLine(trigger: ReactionTrigger) {
 
 // === Voices ===
 
-const lineVoices = useLineVoices({ packId: editingId, draft })
+const lineVoices = useLineVoices({ packId: editingId, draft, readOnly })
 const cardVoice = useCardVoice()
 
 function removeLine(trigger: ReactionTrigger, index: number) {
@@ -251,6 +321,21 @@ const saveText = computed(() => {
           :disabled="busy"
           @click="create"
         />
+        <Button
+          size="sm"
+          icon="i-solar:import-linear"
+          :label="t('lunari.desktop-pet.scenarios.archive.import')"
+          :disabled="busy"
+          @click="importPack"
+        />
+        <Button
+          v-if="!readOnly"
+          size="sm"
+          icon="i-solar:export-linear"
+          :label="t('lunari.desktop-pet.scenarios.archive.export')"
+          :disabled="busy || !draft"
+          @click="exportPack"
+        />
         <DoubleCheckButton v-if="!readOnly" size="sm" :disabled="busy" @confirm="remove">
           {{ t('lunari.desktop-pet.scenarios.remove.button') }}
           <template #confirm>
@@ -261,6 +346,17 @@ const saveText = computed(() => {
           </template>
         </DoubleCheckButton>
       </div>
+
+      <Callout v-if="conflict" theme="orange" :label="t('lunari.desktop-pet.scenarios.archive.conflict.title', { name: conflict.name })">
+        <div :class="['flex flex-col gap-2']">
+          <span>{{ t('lunari.desktop-pet.scenarios.archive.conflict.description', { id: conflict.id }) }}</span>
+          <div :class="['flex flex-wrap gap-2']">
+            <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.replace')" :disabled="busy" @click="resolveConflict('replace')" />
+            <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.copy')" :disabled="busy" @click="resolveConflict('copy')" />
+            <Button size="sm" variant="secondary" :label="t('lunari.desktop-pet.scenarios.archive.conflict.cancel')" :disabled="busy" @click="resolveConflict('drop')" />
+          </div>
+        </div>
+      </Callout>
 
       <Callout v-if="readOnly" theme="orange" :label="t('lunari.desktop-pet.scenarios.read-only.title')">
         {{ t('lunari.desktop-pet.scenarios.read-only.description') }}

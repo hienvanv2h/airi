@@ -43,6 +43,8 @@ export interface VoiceInfo {
 export interface LineVoicesOptions {
   packId: Ref<string>
   draft: Ref<ScenarioPack | undefined>
+  /** The built-in pack, which nothing is written into. */
+  readOnly: Ref<boolean>
 }
 
 export function useLineVoices(options: LineVoicesOptions) {
@@ -64,6 +66,11 @@ export function useLineVoices(options: LineVoicesOptions) {
         .then(bytes => parseTrack(JSON.parse(new TextDecoder().decode(bytes))))
         .catch(() => undefined)
       const info = { duration: buffer.duration, track: stored ?? await analyzeVoice(buffer) }
+      // A voice without its track, as from an imported pack: the track made here is kept, so no window makes it again.
+      if (!stored && !options.readOnly.value && packId === options.packId.value) {
+        await writeFile({ id: packId, path: lipsyncPathOf(path), data: new TextEncoder().encode(JSON.stringify(info.track)) })
+          .catch(error => log.withError(error).warn(`could not keep the lip sync track of ${path}`))
+      }
       if (packId === options.packId.value)
         voices.set(path, info)
     }

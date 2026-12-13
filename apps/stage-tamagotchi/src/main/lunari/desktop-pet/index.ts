@@ -1,18 +1,37 @@
 import type { createContext, ElectronMainEmitOptions } from '@moeru/eventa/adapters/electron/main'
 
+import type { ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetMotion } from './motion'
 
+import { randomUUID } from 'node:crypto'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
-import { desktopPetPacksCreate, desktopPetPacksDuplicate, desktopPetPacksList, desktopPetPacksRead, desktopPetPacksReadFile, desktopPetPacksRemove, desktopPetPacksRemoveFile, desktopPetPacksSave, desktopPetPacksWriteFile } from '../../../shared/lunari/desktop-pet-pack'
+import {
+  desktopPetPacksCreate,
+  desktopPetPacksDuplicate,
+  desktopPetPacksExport,
+  desktopPetPacksImportCommit,
+  desktopPetPacksImportPick,
+  desktopPetPacksList,
+  desktopPetPacksRead,
+  desktopPetPacksReadFile,
+  desktopPetPacksRemove,
+  desktopPetPacksRemoveFile,
+  desktopPetPacksSave,
+  desktopPetPacksWriteFile,
+  PACK_ARCHIVE_EXTENSION,
+  PACK_MAX_ARCHIVE_BYTES,
+} from '../../../shared/lunari/desktop-pet-pack'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
 import { createCompanionWindow } from './companion-window'
 import { createPetMotion } from './motion'
+import { readArchive } from './pack-archive'
 import { createPackStore } from './packs'
 import { createWorkAreaClip } from './work-area-clip'
 
@@ -105,6 +124,75 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   defineInvokeHandler(context, desktopPetPacksReadFile, ({ id, path }) => packs.readFile(id, path))
   defineInvokeHandler(context, desktopPetPacksWriteFile, ({ id, path, data }) => packs.writeFile(id, path, data))
   defineInvokeHandler(context, desktopPetPacksRemoveFile, ({ id, path }) => packs.removeFile(id, path))
+
+  // === Pack files ===
+
+  const archiveFilters = [{ name: 'Lunari pack', extensions: [PACK_ARCHIVE_EXTENSION] }]
+  /** The pack file picked last and checked, until it is written or dropped. One at a time. */
+  let pendingImport: { token: string, pack: ScenarioPack, files: Map<string, Uint8Array> } | undefined
+
+  function ownerOf(options?: Parameters<typeof requireMainFrameSender>[0]) {
+    const owner = BrowserWindow.fromWebContents(requireMainFrameSender(options))
+    if (!owner)
+      throw new Error('the window that asked is gone')
+    return owner
+  }
+
+  defineInvokeHandler(context, desktopPetPacksExport, async ({ id }, options) => {
+    const owner = ownerOf(options)
+    const pack = await packs.read(id)
+    const selection = await dialog.showSaveDialog(owner, {
+      defaultPath: join(app.getPath('downloads'), `${pack.id}.${PACK_ARCHIVE_EXTENSION}`),
+      filters: archiveFilters,
+    })
+    if (selection.canceled || !selection.filePath)
+      return { status: 'cancelled' as const }
+    await writeFile(selection.filePath, await packs.exportArchive(id))
+    log.log(`exported pack ${id} to ${selection.filePath}`)
+    return { status: 'saved' as const, path: selection.filePath }
+  })
+
+  defineInvokeHandler(context, desktopPetPacksImportPick, async (_, options) => {
+    const owner = ownerOf(options)
+    const selection = await dialog.showOpenDialog(owner, { properties: ['openFile'], filters: archiveFilters })
+    const path = selection.filePaths[0]
+    if (selection.canceled || !path)
+      return { status: 'cancelled' as const }
+    // A zip is never larger than what it unpacks to, give or take its headers.
+    if ((await stat(path)).size > PACK_MAX_ARCHIVE_BYTES + 1024 * 1024)
+      return { status: 'invalid' as const, issues: ['the file is larger than 50 MB'] }
+    const read = await readArchive(new Uint8Array(await readFile(path)))
+    if ('issues' in read) {
+      log.warn(`refused the pack file ${path}: ${read.issues.join('; ')}`)
+      return { status: 'invalid' as const, issues: read.issues }
+    }
+    const token = randomUUID()
+    pendingImport = { token, ...read }
+    const lines = Object.values(read.pack.triggers).flatMap(trigger => trigger?.lines ?? [])
+    const existing = await packs.list()
+    return {
+      status: 'ready' as const,
+      token,
+      id: read.pack.id,
+      name: read.pack.name,
+      language: read.pack.language,
+      lines: lines.length,
+      voices: lines.filter(line => line.voice).length,
+      exists: existing.some(pack => pack.id === read.pack.id),
+    }
+  })
+
+  defineInvokeHandler(context, desktopPetPacksImportCommit, async ({ token, mode }) => {
+    const pending = pendingImport
+    if (!pending || pending.token !== token)
+      throw new Error('this pack file is no longer waiting: pick it again')
+    pendingImport = undefined
+    if (mode === 'drop')
+      return undefined
+    const id = await packs.importArchive(pending.pack, pending.files, mode)
+    log.log(`imported pack ${pending.pack.id} as ${id} (${mode})`)
+    return id
+  })
 
   return {
     dispose() {

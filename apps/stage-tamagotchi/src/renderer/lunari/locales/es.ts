@@ -78,6 +78,23 @@ export default {
         title: 'Cara al decirla',
         none: 'Como la situación',
       },
+      'archive': {
+        'import': 'Importar',
+        'export': 'Exportar',
+        'exported': 'Guardado en {path}',
+        'voice-rights': 'El paquete tiene voces. Asegúrate de poder compartirlas antes de enviarlo a otros.',
+        'export-failed': 'No se pudo exportar: {error}',
+        'imported': 'Importado {name}',
+        'import-failed': 'No se pudo importar: {error}',
+        'invalid': 'No es un archivo de paquete legible',
+        'conflict': {
+          title: '{name} ya existe',
+          description: 'Ya hay un paquete con el id "{id}". ¿Reemplazarlo o importar el archivo como paquete nuevo?',
+          replace: 'Reemplazar',
+          copy: 'Importar como nuevo',
+          cancel: 'Cancelar',
+        },
+      },
       'voice': {
         'title': 'Voz',
         'none': 'Ninguna',
