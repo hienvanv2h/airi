@@ -11,11 +11,12 @@ import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { PerspectiveCamera } from 'three'
 
 import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { PackFace, PackLine } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
 import type { PetChannelMessage } from './pet-channel'
 import type { ReactionTrigger } from './reactions'
 import type { CompanionIsland } from './use-companion-mode'
+import type { SaidLine } from './use-pet-reactions'
 import type { PreparedVoice } from './use-pet-voice'
 import type { StageVrm as VRM } from './vrm-types'
 
@@ -34,6 +35,7 @@ import { PET_CHANNEL } from './pet-channel'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { useCompanionMode } from './use-companion-mode'
+import { usePackMotions } from './use-pack-motions'
 import { usePackVoices } from './use-pack-voices'
 import { usePetReactions } from './use-pet-reactions'
 import { usePetSway } from './use-pet-sway'
@@ -107,8 +109,8 @@ function performLine(line: PackLine, prepared: PreparedVoice | undefined, blocki
   return true
 }
 
-/** Says a line of a trigger. @returns The face of the line, when she said one that has a face of its own. */
-function sayLine(trigger: ReactionTrigger): PackFace | undefined {
+/** Says a line of a trigger. @returns The face and motion of the line, when she said it. */
+function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
   const lines = scenario.linesOf(trigger)
   const index = pickLine(lines, lastLine.get(trigger))
   if (index === undefined)
@@ -117,13 +119,16 @@ function sayLine(trigger: ReactionTrigger): PackFace | undefined {
   const line = lines[index]
   // The line after a throw holds off grabs until it is said, so nothing cuts it off.
   const said = performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
-  return said ? line.expression : undefined
+  return said ? { face: line.expression, motion: line.motion } : undefined
 }
+
+const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
 
 const reactions = usePetReactions({
   stage: () => viewer.value,
   cooldownOf: trigger => scenario.cooldownOf(trigger),
   lookOf: trigger => scenario.lookOf(trigger),
+  motions: packMotions,
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
     if (reaction.speak)
@@ -169,7 +174,7 @@ watch(petMessage, async (message) => {
     return
   // A face shows only while she stands: held or flying, her face is the one of the drag.
   if (look && motionState === 'idle')
-    reactions.perform(look)
+    reactions.perform(look, line?.motion)
   if (!line)
     return
   const prepared = line.voice
@@ -252,6 +257,7 @@ function onFrame(vrm: VRM) {
   if (camera)
     sway.onFrame(vrm, camera, canvas && companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
   voice.onFrame()
+  packMotions.setVrm(vrm)
   if (vrm !== currentVrm) {
     dropColliders()
     currentVrm = vrm
@@ -396,6 +402,7 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
 onUnmounted(() => {
   stopStateEvents?.()
   reactions.dispose()
+  packMotions.dispose()
   viewer.value?.setVrmFrameHook(undefined)
   dropColliders()
   if (hold)

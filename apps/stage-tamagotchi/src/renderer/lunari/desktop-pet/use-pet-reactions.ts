@@ -17,10 +17,26 @@ const AFTER_MOTION_MS = 4_000
 /** In a preview, how long the face she has while held shows before the one she has once she stands. */
 const PREVIEW_HELD_MS = 1_500
 
+/** What the line said brings into the reaction. */
+export interface SaidLine {
+  face?: PackFace
+  motion?: string
+}
+
+/** The body motions of the pack, by moment. */
+export interface ReactionMotions {
+  hang: () => void
+  fall: () => void
+  /** Plays the motion of the landing line, else the pack's; false when none plays. */
+  land: (lineMotion?: string) => boolean
+  rest: () => void
+}
+
 export interface PetReactionsOptions {
   stage: () => Stage | undefined
-  /** Says the line of a reaction; returns the face of that line, if it has one. */
-  onReaction?: (reaction: Reaction) => PackFace | void
+  /** Says the line of a reaction; returns what of that line shows on her, if it said one. */
+  onReaction?: (reaction: Reaction) => SaidLine | void
+  motions?: ReactionMotions
   /** How long each trigger keeps quiet after it spoke, from the scenario pack. */
   cooldownOf?: (trigger: Reaction['trigger']) => number
   /** How she looks in each trigger, from the scenario pack. */
@@ -63,7 +79,8 @@ export function usePetReactions(options: PetReactionsOptions) {
     held = undefined
   }
 
-  function showAfter(look: PackLook | undefined) {
+  /** The look once she stands. `bodyMoves` says a motion of the pack plays already, so the model's own clip waits. */
+  function showAfter(look: PackLook | undefined, bodyMoves = false) {
     letGo()
     const stage = options.stage()
     const after = look?.after
@@ -71,7 +88,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       return
     // The stage shows it for a few seconds, then her resting face again.
     stage.setExpression(after.emotion, 1, variantOf(stage, after))
-    if (!after.motion)
+    if (!after.motion || bodyMoves)
       return
     const motion = stage.playEmotionMotion(after.emotion)
     clearTimeout(motionTimer)
@@ -81,17 +98,18 @@ export function usePetReactions(options: PetReactionsOptions) {
   }
 
   /** Tells the caller of a reaction; the line it says may bring a face of its own into the look. */
-  function emit(reaction: Reaction | undefined): { reaction: Reaction, look: PackLook } | undefined {
+  function emit(reaction: Reaction | undefined): { reaction: Reaction, look: PackLook, motion?: string } | undefined {
     if (!reaction)
       return undefined
-    const face = options.onReaction?.(reaction) ?? undefined
-    return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, face) }
+    const said = options.onReaction?.(reaction) ?? undefined
+    return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), motion: said?.motion }
   }
 
   /** She was grabbed by a zone: a drag has started. */
   function onGrab(zone: DesktopPetZone) {
     letGo()
     landed = false
+    options.motions?.hang()
     const emitted = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
     if (!emitted)
       return
@@ -114,12 +132,15 @@ export function usePetReactions(options: PetReactionsOptions) {
     const now = performance.now()
     if (change.state === 'falling' && change.landing) {
       const emitted = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
+      const bodyMoves = options.motions?.land(emitted?.motion) ?? false
       if (emitted) {
         landed = true
-        showAfter(emitted.look)
+        showAfter(emitted.look, bodyMoves)
       }
       return
     }
+    if (change.state === 'falling')
+      options.motions?.fall()
     if (change.state === 'falling' && previous === 'grabbed') {
       const emitted = emit(chooser.react({ kind: 'release', thrown: change.thrown === true }, now))
       if (emitted) {
@@ -129,6 +150,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       return
     }
     if (change.state === 'idle' && previous !== 'idle') {
+      options.motions?.rest()
       // Gravity off lets her stand where she was let go: that is a release too.
       if (previous === 'grabbed')
         chooser.react({ kind: 'release', thrown: false }, now)
@@ -141,9 +163,9 @@ export function usePetReactions(options: PetReactionsOptions) {
 
   /**
    * Plays a look from start to end while she stands, for the editor: the startle, the face she has while held, then the
-   * one she has once she stands again. A grab cuts it short.
+   * one she has once she stands again, with the motion of the line if it has one. A grab cuts it short.
    */
-  function perform(look: PackLook) {
+  function perform(look: PackLook, lineMotion?: string) {
     letGo()
     const steps: { face: PackFace | undefined, ms: number }[] = [
       ...(look.startle ? [{ face: look.startle, ms: look.startle.ms }] : []),
@@ -153,7 +175,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       const step = steps[index]
       if (!step) {
         previewTimer = undefined
-        showAfter(look)
+        showAfter(look, lineMotion ? options.motions?.land(lineMotion) : false)
         return
       }
       hold(step.face)

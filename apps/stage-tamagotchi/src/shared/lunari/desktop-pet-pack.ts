@@ -84,8 +84,24 @@ function packFile(folder: 'voices' | 'motions') {
   )
 }
 
-/** A pack id: lowercase letters, digits and dashes. `default` belongs to the built-in pack. */
-/** An id as a pack's folder and its pack files name it: `my-scenario-1`, `my_scenario_2`. */
+/** The name of a body clip the model carries, such as `happy_bounce`: no folder, so never a path. */
+const MODEL_CLIP_NAME = /^[\w.-]{1,80}$/
+
+/** Whether a motion names a `.vrma` file of the pack, rather than a clip of the model. */
+export function isPackMotionFile(motion: string) {
+  return motion.startsWith('motions/')
+}
+
+/** A body motion: a `.vrma` file of the pack under `motions/`, or the name of a clip of the model. */
+export const packMotionSchema = pipe(
+  string(),
+  check(
+    motion => isPackMotionFile(motion) ? isPackFilePath(motion) : MODEL_CLIP_NAME.test(motion),
+    'a .vrma file under motions/ or the name of a clip of the model',
+  ),
+)
+
+/** An id as a pack's folder and its pack files name it: `my-scenario-1`, `my_scenario_2`. `default` is the built-in pack's. */
 export const PACK_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/
 
 export const packIdSchema = pipe(
@@ -112,8 +128,8 @@ export const packLineSchema = object({
    * or for a landing the one once she stands.
    */
   expression: optional(packFaceSchema),
-  /** A motion file of the pack, or the name of a clip in the model. Played only when she stands. */
-  motion: optional(pipe(string(), minLength(1), maxLength(120))),
+  /** A body motion while the line is said: for now only a landing line plays it, once she stands. */
+  motion: optional(packMotionSchema),
   weight: optional(pipe(number(), minValue(0)), 1),
 })
 
@@ -143,9 +159,12 @@ export const scenarioPackSchema = object({
   /** The language of its lines, such as `vi` or `en`. A pack speaks one language. */
   language: pipe(string(), regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/)),
   states: optional(object({
-    hang: optional(packFile('motions')),
-    fall: optional(packFile('motions')),
-    land: optional(packFile('motions')),
+    /** Held while she is held. */
+    hang: optional(packMotionSchema),
+    /** Held while she falls or flies. */
+    fall: optional(packMotionSchema),
+    /** Played once as she lands, unless the landing line has a motion of its own. */
+    land: optional(packMotionSchema),
   }), {}),
   triggers: optional(record(picklist(REACTION_TRIGGERS), packTriggerSchema), {}),
 })
@@ -203,12 +222,12 @@ export function packFilesOf(pack: ScenarioPack): string[] {
     for (const line of trigger?.lines ?? []) {
       if (line.voice)
         files.add(line.voice).add(lipsyncPathOf(line.voice))
-      if (line.motion && isPackFilePath(line.motion))
+      if (line.motion && isPackMotionFile(line.motion))
         files.add(line.motion)
     }
   }
   for (const motion of Object.values(pack.states)) {
-    if (motion)
+    if (motion && isPackMotionFile(motion))
       files.add(motion)
   }
   return [...files]

@@ -61,6 +61,18 @@ describe('createPackStore', () => {
     await expect(store.save(scenario('default'))).rejects.toThrow()
   })
 
+  it('takes a motion as a .vrma file of the pack or a clip name of the model', async () => {
+    const withMotion = (motion: string) => ({
+      ...scenario('luna'),
+      states: { hang: motion },
+      triggers: { 'land-hard': { lines: [{ text: 'x', motion }] } },
+    })
+    for (const motion of ['motions/hang.vrma', 'happy_bounce', 'Idle.v2'])
+      await expect(store.save(withMotion(motion))).resolves.toBeUndefined()
+    for (const motion of ['motions/../x.vrma', 'motions/a.wav', 'voices/a.vrma', 'a/b', '', 'x'.repeat(81)])
+      await expect(store.save(withMotion(motion))).rejects.toThrow()
+  })
+
   it('refuses voice paths that leave the voices folder', async () => {
     for (const voice of ['../x.wav', 'voices/../x.wav', '/etc/x.wav', 'voices/a.exe', 'motions/a.vrma', 'voices/sub/a.wav'])
       await expect(store.save({ ...scenario('luna'), triggers: { 'grab-hand': { lines: [{ text: 'x', voice }] } } })).rejects.toThrow()
