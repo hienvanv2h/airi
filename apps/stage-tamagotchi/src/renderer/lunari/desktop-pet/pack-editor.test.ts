@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MAX_LINE_LENGTH, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_LOOKS, defaultPack } from './default-pack'
-import { cleanLook, emptyScenario, faceWarning, lineWarning, lookOf, savableScenario, setLook, triggerOf, withLineFace } from './pack-editor'
+import { cleanLook, emptyScenario, faceWarning, lineEmotion, lineWarning, lookOf, savableScenario, setLook, triggerOf, withLineFace } from './pack-editor'
 
 function draft(): ScenarioPack {
   return {
@@ -89,6 +89,17 @@ describe('looks', () => {
     expect(faceWarning({ emotion: 'happy', variants: ['wink'] }, faces)).toBe('no-variant')
     expect(faceWarning({ emotion: 'sad' }, faces)).toBe('no-emotion')
     expect(faceWarning({ emotion: 'sad' }, undefined)).toBeUndefined()
+  })
+})
+
+describe('lineEmotion', () => {
+  it('takes the face of the line, else the main face of the situation', () => {
+    const draft = { ...emptyScenario('P', 'vi'), id: 'p' } as ScenarioPack
+    const line = { text: 'a', weight: 1 }
+    expect(lineEmotion(draft, 'grab-head', line)).toBe(BUILT_IN_LOOKS['grab-head'].held?.emotion)
+    expect(lineEmotion(draft, 'land-hard', line)).toBe(BUILT_IN_LOOKS['land-hard'].after?.emotion)
+    expect(lineEmotion(draft, 'grab-head', { ...line, expression: { emotion: 'sad' } })).toBe('sad')
+    expect(lineEmotion(draft, 'land-hard', { ...line, expression: { emotion: 'happy' } })).toBe('happy')
   })
 })
 

@@ -6,6 +6,7 @@ import type { PackFace, PackLine, PackLook, ReactionTrigger, ScenarioPack } from
 
 import { MAX_LINE_LENGTH, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_LOOKS } from './default-pack'
+import { LOOK_MOMENTS, withLineFace } from './reactions'
 
 export { LOOK_MOMENTS, type LookMoment, withLineFace } from './reactions'
 
@@ -73,6 +74,15 @@ export const DEFAULT_STARTLE_MS = 1_000
 /** The look of a situation as she plays it: its own, or the one of the built-in pack. */
 export function lookOf(draft: ScenarioPack, trigger: ReactionTrigger): PackLook {
   return draft.triggers[trigger]?.look ?? BUILT_IN_LOOKS[trigger]
+}
+
+/**
+ * The emotion she shows while she says a line: the face of the line, else the main face of the situation (while held
+ * or flying, or after she stands up). A TTS voice made for the line takes its tone from it.
+ */
+export function lineEmotion(draft: ScenarioPack, trigger: ReactionTrigger, line: PackLine): string | undefined {
+  const look = withLineFace(lookOf(draft, trigger), trigger, line.expression)
+  return (LOOK_MOMENTS[trigger].includes('held') ? look.held : look.after)?.emotion
 }
 
 /** Gives a situation a look of its own; it starts from the one she plays now, so nothing changes until it is edited. */

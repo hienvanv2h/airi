@@ -14,7 +14,7 @@ import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
-import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
+import { lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { TtsUnreachableError, useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
 import { useLineVoices, VoiceError } from '../../../../lunari/desktop-pet/use-line-voices'
@@ -196,7 +196,8 @@ const speaking = reactive(new Set<PackLine>())
 async function generateVoice(trigger: ReactionTrigger, line: PackLine) {
   speaking.add(line)
   try {
-    await attachVoice(trigger, line, () => cardVoice.synthesize(line.text.trim()))
+    const emotion = draft.value ? lineEmotion(draft.value, trigger, line) : undefined
+    await attachVoice(trigger, line, () => cardVoice.synthesize(line.text.trim(), emotion))
   }
   finally {
     speaking.delete(line)

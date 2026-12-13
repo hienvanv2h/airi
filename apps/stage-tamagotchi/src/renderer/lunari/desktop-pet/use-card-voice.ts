@@ -48,18 +48,21 @@ export function useCardVoice() {
   })
 
   /**
-   * The voice of the character as bytes of sound.
+   * The voice of the character as bytes of sound. The emotion goes along to an OpenAI-compatible server, where the
+   * local voice server picks the voice of the character that suits it.
    *
    * @throws TtsUnreachableError when the provider cannot be reached at all; otherwise whatever the provider throws.
    */
-  async function synthesize(text: string): Promise<Uint8Array> {
+  async function synthesize(text: string, emotion?: string): Promise<Uint8Array> {
     const current = speech.value
     if (!current)
       throw new Error('the character in use has no speech voice')
     const client = await providers.getProviderInstance<SpeechProviderWithExtraOptions<string, Record<string, unknown>>>(current.provider)
     const request = client.speech(current.model, current.config)
     try {
-      return new Uint8Array(await generateSpeech({ ...request, input: text, voice: current.voice }))
+      // NOTICE: `emotion` is no OpenAI field. Only an OpenAI-compatible server gets it: OpenAI itself refuses unknown fields.
+      const hint = emotion && current.provider.startsWith('openai-compatible') ? { emotion } : {}
+      return new Uint8Array(await generateSpeech({ ...request, ...hint, input: text, voice: current.voice }))
     }
     catch (error) {
       // NOTICE: `fetch` rejects with a TypeError only when no answer came at all: the server is down or the address is wrong.
