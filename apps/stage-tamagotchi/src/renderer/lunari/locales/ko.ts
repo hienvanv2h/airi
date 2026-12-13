@@ -78,6 +78,22 @@ export default {
         title: '이 대사를 할 때 표정',
         none: '상황 따름',
       },
+      'voice': {
+        'title': '음성',
+        'none': '없음',
+        'choose': '파일 선택',
+        'tts': 'TTS로 만들기 ({voice})',
+        'tts-none': 'TTS 음성 없음',
+        'remove': '음성 제거',
+        'missing': '읽을 수 없음',
+        'error': {
+          'too-large': '파일이 5 MB를 넘습니다.',
+          'too-long': '음성이 15초를 넘습니다.',
+          'unknown-format': '읽을 수 없는 소리입니다: WAV, OGG, MP3를 쓰세요.',
+          'write-failed': '음성을 팩에 쓰지 못했습니다.',
+          'tts-failed': 'TTS 실패: {error}',
+        },
+      },
       'look': {
         'title': '표정',
         'inherited': '기본 팩 따름',

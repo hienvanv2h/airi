@@ -78,6 +78,22 @@ export default {
         title: 'Visage en la disant',
         none: 'Comme la situation',
       },
+      'voice': {
+        'title': 'Voix',
+        'none': 'Aucune',
+        'choose': 'Choisir un fichier',
+        'tts': 'Créer avec le TTS ({voice})',
+        'tts-none': 'Pas de voix TTS',
+        'remove': 'Retirer la voix',
+        'missing': 'illisible',
+        'error': {
+          'too-large': 'Le fichier dépasse 5 Mo.',
+          'too-long': 'La voix dure plus de 15 secondes.',
+          'unknown-format': 'Son illisible : utilisez WAV, OGG ou MP3.',
+          'write-failed': 'Impossible d’écrire la voix dans le pack.',
+          'tts-failed': 'Échec du TTS : {error}',
+        },
+      },
       'look': {
         'title': 'Visage',
         'inherited': 'du pack intégré',

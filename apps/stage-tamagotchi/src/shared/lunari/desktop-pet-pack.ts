@@ -37,6 +37,12 @@ export const DEFAULT_PACK_ID = 'default'
 export const PACK_VOICE_EXTENSIONS = ['.wav', '.ogg', '.mp3'] as const
 export const PACK_LIPSYNC_SUFFIX = '.lipsync.json'
 export const PACK_MOTION_EXTENSIONS = ['.vrma'] as const
+/** The largest voice file a pack takes: reaction lines are short. */
+export const PACK_MAX_VOICE_BYTES = 5 * 1024 * 1024
+/** The longest voice a pack takes, in seconds. */
+export const PACK_MAX_VOICE_SECONDS = 15
+/** The largest motion file a pack takes. */
+export const PACK_MAX_MOTION_BYTES = 10 * 1024 * 1024
 
 const FILE_NAME = /^[\w\- .]{1,80}$/
 /** The most characters of a line. */
@@ -182,3 +188,5 @@ export const desktopPetPacksRemove = defineInvokeEventa<void, { id: string }>('e
 export const desktopPetPacksReadFile = defineInvokeEventa<Uint8Array, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:read-file')
 /** Writes a file into a pack, such as a voice or its lip sync track. */
 export const desktopPetPacksWriteFile = defineInvokeEventa<void, { id: string, path: string, data: Uint8Array }>('eventa:invoke:lunari:desktop-pet:packs:write-file')
+/** Deletes a file of a pack; a file that is not there is fine. */
+export const desktopPetPacksRemoveFile = defineInvokeEventa<void, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:remove-file')

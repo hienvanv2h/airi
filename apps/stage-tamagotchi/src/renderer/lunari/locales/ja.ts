@@ -78,6 +78,22 @@ export default {
         title: 'このセリフの表情',
         none: '状況に合わせる',
       },
+      'voice': {
+        'title': '音声',
+        'none': 'なし',
+        'choose': 'ファイルを選択',
+        'tts': 'TTSで作成（{voice}）',
+        'tts-none': 'TTS音声なし',
+        'remove': '音声を外す',
+        'missing': '読み込めません',
+        'error': {
+          'too-large': 'ファイルが5 MBを超えています。',
+          'too-long': '音声が15秒を超えています。',
+          'unknown-format': '読み込めない音声です：WAV、OGG、MP3を使ってください。',
+          'write-failed': '音声をパックに書き込めませんでした。',
+          'tts-failed': 'TTSに失敗しました：{error}',
+        },
+      },
       'look': {
         'title': '表情',
         'inherited': '組み込みパックのまま',

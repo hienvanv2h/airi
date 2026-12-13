@@ -9,7 +9,7 @@ import { defineInvokeHandler } from '@moeru/eventa'
 import { BrowserWindow } from 'electron'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
-import { desktopPetPacksCreate, desktopPetPacksDuplicate, desktopPetPacksList, desktopPetPacksRead, desktopPetPacksReadFile, desktopPetPacksRemove, desktopPetPacksSave, desktopPetPacksWriteFile } from '../../../shared/lunari/desktop-pet-pack'
+import { desktopPetPacksCreate, desktopPetPacksDuplicate, desktopPetPacksList, desktopPetPacksRead, desktopPetPacksReadFile, desktopPetPacksRemove, desktopPetPacksRemoveFile, desktopPetPacksSave, desktopPetPacksWriteFile } from '../../../shared/lunari/desktop-pet-pack'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
 import { createCompanionWindow } from './companion-window'
 import { createPetMotion } from './motion'
@@ -104,6 +104,7 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   defineInvokeHandler(context, desktopPetPacksRemove, ({ id }) => packs.remove(id))
   defineInvokeHandler(context, desktopPetPacksReadFile, ({ id, path }) => packs.readFile(id, path))
   defineInvokeHandler(context, desktopPetPacksWriteFile, ({ id, path, data }) => packs.writeFile(id, path, data))
+  defineInvokeHandler(context, desktopPetPacksRemoveFile, ({ id, path }) => packs.removeFile(id, path))
 
   return {
     dispose() {

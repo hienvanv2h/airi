@@ -78,6 +78,22 @@ export default {
         title: 'Nét mặt khi nói',
         none: 'Theo tình huống',
       },
+      'voice': {
+        'title': 'Giọng',
+        'none': 'Chưa có',
+        'choose': 'Chọn file',
+        'tts': 'Tạo bằng TTS ({voice})',
+        'tts-none': 'Chưa có giọng TTS',
+        'remove': 'Bỏ giọng',
+        'missing': 'không đọc được',
+        'error': {
+          'too-large': 'File lớn hơn 5 MB.',
+          'too-long': 'Giọng dài hơn 15 giây.',
+          'unknown-format': 'Không phải âm thanh đọc được: dùng WAV, OGG hoặc MP3.',
+          'write-failed': 'Không ghi được giọng vào gói.',
+          'tts-failed': 'TTS lỗi: {error}',
+        },
+      },
       'look': {
         'title': 'Nét mặt',
         'inherited': 'theo gói có sẵn',

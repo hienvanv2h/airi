@@ -78,6 +78,22 @@ export default {
         title: 'Лицо во время реплики',
         none: 'Как в ситуации',
       },
+      'voice': {
+        'title': 'Голос',
+        'none': 'Нет',
+        'choose': 'Выбрать файл',
+        'tts': 'Создать через TTS ({voice})',
+        'tts-none': 'Нет голоса TTS',
+        'remove': 'Убрать голос',
+        'missing': 'не читается',
+        'error': {
+          'too-large': 'Файл больше 5 МБ.',
+          'too-long': 'Голос длиннее 15 секунд.',
+          'unknown-format': 'Звук не читается: используйте WAV, OGG или MP3.',
+          'write-failed': 'Не удалось записать голос в пакет.',
+          'tts-failed': 'Ошибка TTS: {error}',
+        },
+      },
       'look': {
         'title': 'Лицо',
         'inherited': 'из встроенного пакета',

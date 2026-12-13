@@ -78,6 +78,22 @@ export default {
         title: 'สีหน้าตอนพูดบทนี้',
         none: 'ตามสถานการณ์',
       },
+      'voice': {
+        'title': 'เสียง',
+        'none': 'ไม่มี',
+        'choose': 'เลือกไฟล์',
+        'tts': 'สร้างด้วย TTS ({voice})',
+        'tts-none': 'ไม่มีเสียง TTS',
+        'remove': 'เอาเสียงออก',
+        'missing': 'อ่านไม่ได้',
+        'error': {
+          'too-large': 'ไฟล์ใหญ่กว่า 5 MB',
+          'too-long': 'เสียงยาวกว่า 15 วินาที',
+          'unknown-format': 'อ่านเสียงนี้ไม่ได้: ใช้ WAV, OGG หรือ MP3',
+          'write-failed': 'เขียนเสียงลงชุดไม่ได้',
+          'tts-failed': 'TTS ล้มเหลว: {error}',
+        },
+      },
       'look': {
         'title': 'สีหน้า',
         'inherited': 'ตามชุดในตัว',

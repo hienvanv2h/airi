@@ -78,6 +78,22 @@ export default {
         title: '说这句时的表情',
         none: '跟随情况',
       },
+      'voice': {
+        'title': '语音',
+        'none': '无',
+        'choose': '选择文件',
+        'tts': '用 TTS 生成（{voice}）',
+        'tts-none': '没有 TTS 语音',
+        'remove': '移除语音',
+        'missing': '无法读取',
+        'error': {
+          'too-large': '文件超过 5 MB。',
+          'too-long': '语音超过 15 秒。',
+          'unknown-format': '无法读取的声音：请使用 WAV、OGG 或 MP3。',
+          'write-failed': '无法把语音写入剧本包。',
+          'tts-failed': 'TTS 失败：{error}',
+        },
+      },
       'look': {
         'title': '表情',
         'inherited': '沿用内置剧本包',

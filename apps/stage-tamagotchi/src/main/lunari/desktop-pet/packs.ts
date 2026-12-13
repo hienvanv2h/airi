@@ -9,11 +9,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { is, safeParse } from 'valibot'
 
-import { isPackFilePath, packIdSchema, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
-
-/** The largest voice file a pack takes, and the largest motion. */
-export const MAX_VOICE_BYTES = 5 * 1024 * 1024
-export const MAX_MOTION_BYTES = 10 * 1024 * 1024
+import { isPackFilePath, PACK_MAX_MOTION_BYTES, PACK_MAX_VOICE_BYTES, packIdSchema, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
 const SCENARIO_FILE = 'scenario.json'
 
@@ -144,7 +140,7 @@ export function createPackStore(root: string) {
     },
 
     async writeFile(id: string, path: string, data: Uint8Array) {
-      const limit = path.startsWith('motions/') ? MAX_MOTION_BYTES : MAX_VOICE_BYTES
+      const limit = path.startsWith('motions/') ? PACK_MAX_MOTION_BYTES : PACK_MAX_VOICE_BYTES
       if (data.byteLength > limit)
         throw new PackError(`${path} is larger than ${Math.round(limit / 1024 / 1024)} MB`)
       if (!await exists(join(dirOf(id), SCENARIO_FILE)))
@@ -152,6 +148,10 @@ export function createPackStore(root: string) {
       const file = fileOf(id, path)
       await mkdir(resolve(file, '..'), { recursive: true })
       await writeFile(file, data)
+    },
+
+    async removeFile(id: string, path: string) {
+      await rm(fileOf(id, path), { force: true })
     },
   }
 }

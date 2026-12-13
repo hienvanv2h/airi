@@ -78,6 +78,22 @@ export default {
         title: 'Cara al decirla',
         none: 'Como la situación',
       },
+      'voice': {
+        'title': 'Voz',
+        'none': 'Ninguna',
+        'choose': 'Elegir archivo',
+        'tts': 'Crear con TTS ({voice})',
+        'tts-none': 'Sin voz TTS',
+        'remove': 'Quitar la voz',
+        'missing': 'no se puede leer',
+        'error': {
+          'too-large': 'El archivo supera los 5 MB.',
+          'too-long': 'La voz dura más de 15 segundos.',
+          'unknown-format': 'No es un sonido legible: usa WAV, OGG o MP3.',
+          'write-failed': 'No se pudo escribir la voz en el paquete.',
+          'tts-failed': 'Falló el TTS: {error}',
+        },
+      },
       'look': {
         'title': 'Cara',
         'inherited': 'del paquete integrado',

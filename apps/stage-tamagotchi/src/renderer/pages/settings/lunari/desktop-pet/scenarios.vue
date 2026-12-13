@@ -1,20 +1,26 @@
 <script setup lang="ts">
 import type { PackFace, PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
 
+import { errorMessageFrom } from '@moeru/std'
 import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 
 import FaceEditor from '../../../../lunari/desktop-pet/FaceEditor.vue'
 import LookEditor from '../../../../lunari/desktop-pet/LookEditor.vue'
+import VowelStrip from '../../../../lunari/desktop-pet/VowelStrip.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
 import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
+import { useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
+import { useLineVoices, VoiceError } from '../../../../lunari/desktop-pet/use-line-voices'
 import { useModelFaces } from '../../../../lunari/desktop-pet/use-model-faces'
 import { usePackEditor } from '../../../../lunari/desktop-pet/use-pack-editor'
+import { voiceFileName } from '../../../../lunari/desktop-pet/voice-file'
 
 const { t, locale } = useI18n()
 const { activePack, lineLanguage } = useDesktopPetSettings()
@@ -135,9 +141,64 @@ function addLine(trigger: ReactionTrigger) {
     triggerOf(draft.value, trigger).lines.push({ text: '', weight: 1 })
 }
 
+// === Voices ===
+
+const lineVoices = useLineVoices({ packId: editingId, draft })
+const cardVoice = useCardVoice()
+
 function removeLine(trigger: ReactionTrigger, index: number) {
-  if (draft.value && !readOnly.value)
-    triggerOf(draft.value, trigger).lines.splice(index, 1)
+  if (!draft.value || readOnly.value)
+    return
+  const [removed] = triggerOf(draft.value, trigger).lines.splice(index, 1)
+  void lineVoices.release(removed?.voice)
+}
+
+function voiceInfoOf(line: PackLine) {
+  const info = line.voice ? lineVoices.voices.get(line.voice) : undefined
+  return typeof info === 'object' ? info : undefined
+}
+
+function voiceStateOf(line: PackLine) {
+  const info = line.voice ? lineVoices.voices.get(line.voice) : undefined
+  return typeof info === 'string' ? info : undefined
+}
+
+/** Gives a line a voice, and words what went wrong if it is refused. */
+async function attachVoice(trigger: ReactionTrigger, line: PackLine, bytes: () => Promise<Uint8Array>) {
+  try {
+    await lineVoices.attach(trigger, line, bytes)
+  }
+  catch (error) {
+    if (error instanceof VoiceError)
+      toast.error(t(`lunari.desktop-pet.scenarios.voice.error.${error.problem}`))
+    else
+      toast.error(t('lunari.desktop-pet.scenarios.voice.error.tts-failed', { error: errorMessageFrom(error) ?? String(error) }))
+  }
+}
+
+function pickVoiceFile(trigger: ReactionTrigger, line: PackLine) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.wav,.ogg,.mp3,audio/wav,audio/ogg,audio/mpeg'
+  input.addEventListener('change', () => {
+    const file = input.files?.[0]
+    if (file)
+      void attachVoice(trigger, line, async () => new Uint8Array(await file.arrayBuffer()))
+  })
+  input.click()
+}
+
+/** The lines TTS speaks now, so that only its button spins. */
+const speaking = reactive(new Set<PackLine>())
+
+async function generateVoice(trigger: ReactionTrigger, line: PackLine) {
+  speaking.add(line)
+  try {
+    await attachVoice(trigger, line, () => cardVoice.synthesize(line.text.trim()))
+  }
+  finally {
+    speaking.delete(line)
+  }
 }
 
 const saveText = computed(() => {
@@ -321,9 +382,57 @@ const saveText = computed(() => {
               </span>
             </template>
           </FaceEditor>
-          <span v-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
+          <div v-if="!readOnly" :class="['flex flex-col gap-1.5', 'pl-2']">
+            <div :class="['flex items-center gap-2', 'min-h-7']">
+              <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                {{ t('lunari.desktop-pet.scenarios.voice.title') }}
+              </span>
+              <span
+                v-if="line.voice"
+                :class="[
+                  'flex min-w-0 items-center gap-1', 'text-xs',
+                  voiceStateOf(line) === 'missing' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-300',
+                ]"
+              >
+                <div :class="['i-solar:soundwave-linear', 'shrink-0']" />
+                <span :class="['truncate']">{{ voiceFileName(line.voice) }}</span>
+                <span v-if="voiceInfoOf(line)" :class="['shrink-0 text-neutral-500 dark:text-neutral-400']">· {{ voiceInfoOf(line)!.duration.toFixed(1) }} s</span>
+                <span v-if="voiceStateOf(line) === 'missing'" :class="['shrink-0']">· {{ t('lunari.desktop-pet.scenarios.voice.missing') }}</span>
+              </span>
+              <span v-else :class="['text-xs text-neutral-500 dark:text-neutral-400']">{{ t('lunari.desktop-pet.scenarios.voice.none') }}</span>
+              <IconButton
+                v-if="line.voice"
+                icon="i-solar:close-circle-linear"
+                :title="t('lunari.desktop-pet.scenarios.voice.remove')"
+                :disabled="lineVoices.busy.has(line)"
+                @click="lineVoices.detach(line)"
+              />
+            </div>
+            <div :class="['flex flex-wrap items-center gap-2', 'pl-38']">
+              <Button
+                size="sm"
+                icon="i-solar:upload-minimalistic-linear"
+                :label="t('lunari.desktop-pet.scenarios.voice.choose')"
+                :loading="lineVoices.busy.has(line) && !speaking.has(line)"
+                :disabled="lineVoices.busy.has(line)"
+                @click="pickVoiceFile(trigger, line)"
+              />
+              <Button
+                size="sm"
+                icon="i-solar:magic-stick-3-linear"
+                :label="cardVoice.voiceName.value ? t('lunari.desktop-pet.scenarios.voice.tts', { voice: cardVoice.voiceName.value }) : t('lunari.desktop-pet.scenarios.voice.tts-none')"
+                :loading="speaking.has(line)"
+                :disabled="!cardVoice.voiceName.value || !!lineWarning(line) || lineVoices.busy.has(line)"
+                @click="generateVoice(trigger, line)"
+              />
+            </div>
+            <div v-if="voiceInfoOf(line)" :class="['pl-38']">
+              <VowelStrip :track="voiceInfoOf(line)!.track" />
+            </div>
+          </div>
+          <span v-else-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
             <div :class="['i-solar:soundwave-linear']" />
-            {{ line.voice }}
+            {{ voiceFileName(line.voice) }}
           </span>
           <span v-if="lineWarning(line)" :class="['text-xs text-amber-600 dark:text-amber-400']">
             {{ t(`lunari.desktop-pet.scenarios.warning.${lineWarning(line)}`) }}

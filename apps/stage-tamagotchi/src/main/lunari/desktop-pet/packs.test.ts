@@ -60,6 +60,11 @@ describe('createPackStore', () => {
     await expect(store.writeFile('luna', 'voices/a.txt', new Uint8Array(1))).rejects.toThrow()
     await expect(store.writeFile('luna', 'voices/big.wav', new Uint8Array(6 * 1024 * 1024))).rejects.toThrow(/MB/)
     await expect(store.writeFile('nobody', 'voices/a.wav', new Uint8Array(1))).rejects.toThrow(/no pack/)
+    await store.removeFile('luna', 'voices/a.wav')
+    await expect(store.readFile('luna', 'voices/a.wav')).rejects.toThrow()
+    // A file that is gone already is fine; a path a pack cannot hold is not.
+    await store.removeFile('luna', 'voices/a.wav')
+    await expect(store.removeFile('luna', 'scenario.json')).rejects.toThrow()
   })
 
   it('creates and duplicates under free ids', async () => {

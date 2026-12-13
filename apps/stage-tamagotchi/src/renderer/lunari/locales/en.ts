@@ -81,6 +81,22 @@ export default {
         title: 'Face while saying it',
         none: 'As the situation',
       },
+      'voice': {
+        'title': 'Voice',
+        'none': 'None',
+        'choose': 'Choose a file',
+        'tts': 'Make with TTS ({voice})',
+        'tts-none': 'No TTS voice',
+        'remove': 'Remove the voice',
+        'missing': 'cannot be read',
+        'error': {
+          'too-large': 'The file is larger than 5 MB.',
+          'too-long': 'The voice is longer than 15 seconds.',
+          'unknown-format': 'Not a sound this editor reads: use WAV, OGG or MP3.',
+          'write-failed': 'Could not write the voice into the pack.',
+          'tts-failed': 'TTS failed: {error}',
+        },
+      },
       'look': {
         'title': 'Face',
         'inherited': 'from the built-in pack',
