@@ -61,7 +61,6 @@ export default {
       'copy-name': '{name} (copie)',
       'new-name': 'Nouveau pack',
       'name': 'Nom',
-      'id': 'ID : {id}. Il nomme le pack dans son dossier et ses fichiers, et ne change pas.',
       'language': 'Langue des répliques',
       'cooldown': 'Pause (ms)',
       'cooldown-help': 'Après avoir parlé dans cette situation, le personnage se tait ici pendant ce temps, pour que des prises répétées ne répètent pas une réplique à chaque fois. Le visage change toujours. 0 parle à chaque fois.',
@@ -90,7 +89,7 @@ export default {
         'invalid': 'Fichier de pack illisible',
         'conflict': {
           title: '{name} existe déjà',
-          description: 'Le pack « {existing} » a déjà l’id « {id} ». Le remplacer, ou importer le fichier comme nouveau pack ?',
+          description: 'Un pack avec l’id « {id} » existe déjà. Le remplacer, ou importer le fichier comme nouveau pack ?',
           replace: 'Remplacer',
           copy: 'Importer comme nouveau',
           cancel: 'Annuler',

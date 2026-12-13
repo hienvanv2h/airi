@@ -61,7 +61,6 @@ export default {
       'copy-name': '{name}（副本）',
       'new-name': '新剧本包',
       'name': '名称',
-      'id': 'ID：{id}。用作文件夹名和剧本包文件中的标识，不可更改。',
       'language': '台词语言',
       'cooldown': '间隔 (ms)',
       'cooldown-help': '角色在这个情况下说话后，会在这段时间内保持安静，这样反复抓取时不会每次都重复台词。表情仍会变化。0 表示每次都说。',
@@ -90,7 +89,7 @@ export default {
         'invalid': '不是可读取的剧本包文件',
         'conflict': {
           title: '{name} 已存在',
-          description: '剧本包“{existing}”已使用 id“{id}”。要替换它，还是作为新剧本包导入？',
+          description: '已有 id 为“{id}”的剧本包。要替换它，还是作为新剧本包导入？',
           replace: '替换',
           copy: '作为新剧本包导入',
           cancel: '取消',
