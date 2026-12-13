@@ -76,8 +76,7 @@ export default {
       'warning': { 'empty': '空のセリフは保存されません。', 'too-long': '300文字を超えています：保存されません。' },
       'line-face': {
         title: 'このセリフの表情',
-        none: '状況に合わせる',
-        toggle: 'このセリフ専用の表情',
+        none: '状況に合わせる',
       },
       'look': {
         'title': '表情',

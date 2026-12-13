@@ -76,8 +76,7 @@ export default {
       'warning': { 'empty': 'Una frase vacía no se guarda.', 'too-long': 'Más de 300 caracteres: no se guarda.' },
       'line-face': {
         title: 'Cara al decirla',
-        none: 'Como la situación',
-        toggle: 'Una cara para esta frase',
+        none: 'Como la situación',
       },
       'look': {
         'title': 'Cara',

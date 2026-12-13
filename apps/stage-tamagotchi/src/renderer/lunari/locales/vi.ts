@@ -76,8 +76,7 @@ export default {
       'warning': { 'empty': 'Câu trống không được lưu.', 'too-long': 'Dài quá 300 ký tự: chưa được lưu.' },
       'line-face': {
         title: 'Nét mặt khi nói',
-        none: 'Theo tình huống',
-        toggle: 'Nét mặt riêng cho câu này',
+        none: 'Theo tình huống',
       },
       'look': {
         'title': 'Nét mặt',

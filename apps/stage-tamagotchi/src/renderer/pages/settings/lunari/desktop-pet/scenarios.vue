@@ -2,7 +2,7 @@
 import type { PackFace, PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
 
 import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FaceEditor from '../../../../lunari/desktop-pet/FaceEditor.vue'
@@ -99,19 +99,9 @@ function lookSummary(trigger: ReactionTrigger) {
   }).join(' → ')
 }
 
-/** The lines whose face row is open though they have no face yet, by trigger and index. */
-const openLineFaces = reactive(new Set<string>())
-
-function lineFaceShown(trigger: ReactionTrigger, index: number, line: PackLine) {
-  return !!line.expression || openLineFaces.has(`${trigger}:${index}`)
-}
-
-function toggleLineFace(trigger: ReactionTrigger, index: number) {
-  const key = `${trigger}:${index}`
-  if (openLineFaces.has(key))
-    openLineFaces.delete(key)
-  else
-    openLineFaces.add(key)
+/** A pack of the user's shows the face of every line; the read-only built-in pack only a face that is set. */
+function lineFaceShown(line: PackLine) {
+  return !readOnly.value || !!line.expression
 }
 
 function setLineFace(line: PackLine, face: PackFace | undefined) {
@@ -311,20 +301,13 @@ const saveText = computed(() => {
             />
             <IconButton
               v-if="!readOnly"
-              icon="i-solar:smile-circle-linear"
-              :title="t('lunari.desktop-pet.scenarios.line-face.toggle')"
-              :class="[line.expression ? 'text-primary-500' : '']"
-              @click="toggleLineFace(trigger, index)"
-            />
-            <IconButton
-              v-if="!readOnly"
               icon="i-solar:trash-bin-minimalistic-linear"
               :title="t('lunari.desktop-pet.scenarios.delete-line')"
               @click="removeLine(trigger, index)"
             />
           </div>
           <FaceEditor
-            v-if="lineFaceShown(trigger, index, line)"
+            v-if="lineFaceShown(line)"
             :class="['pl-2']"
             :model-value="line.expression"
             :faces="faces"
