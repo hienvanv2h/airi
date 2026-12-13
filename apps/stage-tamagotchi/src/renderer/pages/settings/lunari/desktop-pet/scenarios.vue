@@ -9,16 +9,19 @@ import { toast } from 'vue-sonner'
 
 import FaceEditor from '../../../../lunari/desktop-pet/FaceEditor.vue'
 import LookEditor from '../../../../lunari/desktop-pet/LookEditor.vue'
+import MotionSelect from '../../../../lunari/desktop-pet/MotionSelect.vue'
 import VowelStrip from '../../../../lunari/desktop-pet/VowelStrip.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, PACK_ID_PATTERN, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
+import { MOTION_STATES, motionFilesOf } from '../../../../lunari/desktop-pet/motion-file'
 import { lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { TtsUnreachableError, useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
 import { useLineVoices, VoiceError } from '../../../../lunari/desktop-pet/use-line-voices'
 import { useModelFaces } from '../../../../lunari/desktop-pet/use-model-faces'
+import { MotionError, useMotionFiles } from '../../../../lunari/desktop-pet/use-motion-files'
 import { usePackEditor } from '../../../../lunari/desktop-pet/use-pack-editor'
 import { voiceFileName } from '../../../../lunari/desktop-pet/voice-file'
 
@@ -186,7 +189,7 @@ function resolveConflict(mode: 'replace' | 'copy' | 'drop') {
   void act(() => finishImport(pending.token, mode))
 }
 
-const { faces } = useModelFaces()
+const { faces, clips } = useModelFaces()
 
 function lookOfTrigger(trigger: ReactionTrigger): PackLook {
   return draft.value ? lookOf(draft.value, trigger) : {}
@@ -253,12 +256,14 @@ function addLine(trigger: ReactionTrigger) {
 
 const lineVoices = useLineVoices({ packId: editingId, draft, readOnly })
 const cardVoice = useCardVoice()
+const motionFiles = useMotionFiles({ packId: editingId, draft })
 
 function removeLine(trigger: ReactionTrigger, index: number) {
   if (!draft.value || readOnly.value)
     return
   const [removed] = triggerOf(draft.value, trigger).lines.splice(index, 1)
   void lineVoices.release(removed?.voice)
+  void motionFiles.release(removed?.motion)
 }
 
 function voiceInfoOf(line: PackLine) {
@@ -310,6 +315,66 @@ async function generateVoice(trigger: ReactionTrigger, line: PackLine) {
   finally {
     speaking.delete(line)
   }
+}
+
+// === Motions ===
+
+const packMotionFiles = computed(() => draft.value ? motionFilesOf(draft.value) : [])
+
+/** Only a landing line plays a motion of its own, for now. */
+function hasLineMotion(trigger: ReactionTrigger) {
+  return trigger === 'land-soft' || trigger === 'land-hard'
+}
+
+/** Where a motion goes: a state of the pack, or a line. */
+type MotionTarget = { state: typeof MOTION_STATES[number] } | { line: PackLine }
+
+function motionOf(target: MotionTarget) {
+  return 'state' in target ? draft.value?.states[target.state] : target.line.motion
+}
+
+/** Puts a motion in its place, or none, and lets the file it had go once nothing uses it. */
+function setMotion(target: MotionTarget, motion: string | undefined) {
+  const current = draft.value
+  if (!current || readOnly.value)
+    return
+  const old = motionOf(target)
+  if (old === motion)
+    return
+  if ('state' in target) {
+    if (motion)
+      current.states[target.state] = motion
+    else
+      delete current.states[target.state]
+  }
+  else if (motion) {
+    target.line.motion = motion
+  }
+  else {
+    delete target.line.motion
+  }
+  void motionFiles.release(old)
+}
+
+function addMotion(target: MotionTarget) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.vrma'
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0]
+    if (!file)
+      return
+    try {
+      setMotion(target, await motionFiles.add(file))
+    }
+    catch (error) {
+      if (error instanceof MotionError)
+        toast.error(t(`lunari.desktop-pet.scenarios.motion.error.${error.problem}`))
+      else
+        toast.error(errorMessageFrom(error) ?? String(error))
+    }
+  })
+  input.click()
 }
 
 const saveText = computed(() => {
@@ -434,6 +499,35 @@ const saveText = computed(() => {
       <template v-else-if="draft">
         <FieldInput v-model="draft.name" :label="t('lunari.desktop-pet.scenarios.name')" />
         <FieldSelect v-model="draft.language" :label="t('lunari.desktop-pet.scenarios.language')" :options="languageOptions" />
+        <div :class="['flex flex-col gap-2']">
+          <div :class="['flex items-center gap-1']">
+            <span :class="['text-sm font-medium']">{{ t('lunari.desktop-pet.scenarios.motion.body') }}</span>
+            <HelpTip :text="t('lunari.desktop-pet.scenarios.motion.body-help')" />
+          </div>
+          <MotionSelect
+            v-for="state in MOTION_STATES"
+            :key="state"
+            :model-value="draft.states[state]"
+            :files="packMotionFiles"
+            :clips="clips"
+            :none-label="t('lunari.desktop-pet.scenarios.motion.none-state')"
+            :adding="motionFiles.adding.value"
+            @update:model-value="motion => setMotion({ state }, motion)"
+            @add="addMotion({ state })"
+          >
+            <template #label>
+              <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                {{ t(`lunari.desktop-pet.scenarios.motion.${state}`) }}
+              </span>
+            </template>
+            <IconButton
+              icon="i-solar:play-bold"
+              :title="t('lunari.desktop-pet.scenarios.preview')"
+              :disabled="!draft.states[state]"
+              @click="editor.previewMotion(state, draft.states[state]!)"
+            />
+          </MotionSelect>
+        </div>
         <span
           :class="[
             'text-xs',
@@ -598,6 +692,22 @@ const saveText = computed(() => {
             <div v-if="voiceInfoOf(line)" :class="['pl-38']">
               <VowelStrip :track="voiceInfoOf(line)!.track" />
             </div>
+            <MotionSelect
+              v-if="hasLineMotion(trigger)"
+              :model-value="line.motion"
+              :files="packMotionFiles"
+              :clips="clips"
+              :none-label="t('lunari.desktop-pet.scenarios.motion.none-line')"
+              :adding="motionFiles.adding.value"
+              @update:model-value="motion => setMotion({ line }, motion)"
+              @add="addMotion({ line })"
+            >
+              <template #label>
+                <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                  {{ t('lunari.desktop-pet.scenarios.motion.title') }}
+                </span>
+              </template>
+            </MotionSelect>
           </div>
           <span v-else-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
             <div :class="['i-solar:soundwave-linear']" />

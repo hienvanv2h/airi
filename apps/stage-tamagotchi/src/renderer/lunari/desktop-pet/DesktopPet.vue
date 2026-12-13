@@ -160,11 +160,26 @@ function modelFaces(): Record<string, string[]> {
     faces[emotion] = list.length > 1 ? [...list] : []
   return faces
 }
-watch(() => JSON.stringify(modelFaces()), () => postPetMessage({ type: 'faces', emotions: modelFaces() }))
+/** The body clips of the model, without the clips lunari adds to it. */
+function modelClips(): string[] {
+  return (viewer.value?.motionClips ?? []).filter(name => !name.startsWith('lunari-'))
+}
+
+function postFaces() {
+  postPetMessage({ type: 'faces', emotions: modelFaces(), clips: modelClips() })
+}
+
+watch(() => JSON.stringify([modelFaces(), modelClips()]), postFaces)
 
 watch(petMessage, async (message) => {
   if (message?.type === 'faces-request') {
-    postPetMessage({ type: 'faces', emotions: modelFaces() })
+    postFaces()
+    return
+  }
+  if (message?.type === 'preview-motion') {
+    // A motion shows only while she stands and the AI is quiet, as a line does.
+    if (motionState === 'idle' && !bubble.aiActive.value)
+      await packMotions.previewState(message.packId, message.state, message.motion)
     return
   }
   if (message?.type !== 'preview-line')
@@ -173,8 +188,11 @@ watch(petMessage, async (message) => {
   if (bubble.aiActive.value)
     return
   // A face shows only while she stands: held or flying, her face is the one of the drag.
-  if (look && motionState === 'idle')
+  if (look && motionState === 'idle') {
+    if (line?.motion)
+      await packMotions.prepareLinePreview(packId, line.motion)
     reactions.perform(look, line?.motion)
+  }
   if (!line)
     return
   const prepared = line.voice

@@ -18,6 +18,8 @@ export type PetChannelMessage
     | { type: 'faces-request' }
   /**
    * The faces of the model on stage, as an answer, or when the model changes: each emotion with its variants, none
-   * when it has one face. Empty without a model.
+   * when it has one face, and the body clips it carries. Empty without a model.
    */
-    | { type: 'faces', emotions: Record<string, string[]> }
+    | { type: 'faces', emotions: Record<string, string[]>, clips?: string[] }
+  /** The editor shows a body motion of a pack's state on her, when she stands. */
+    | { type: 'preview-motion', packId: string, state: 'hang' | 'fall' | 'land', motion: string }

@@ -226,5 +226,10 @@ export function usePackEditor(options: PackEditorOptions) {
     })
   }
 
-  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, renameId, preview, exportPack, pickImport, importPack, dropImport }
+  /** Shows a body motion of the pack open on her, for one of its states. */
+  function previewMotion(state: 'hang' | 'fall' | 'land', motion: string) {
+    post({ type: 'preview-motion', packId: editingId.value, state, motion })
+  }
+
+  return { packs, editingId, draft, readOnly, saveState, saveError, refresh, open, save, create, duplicate, remove, renameId, preview, previewMotion, exportPack, pickImport, importPack, dropImport }
 }
