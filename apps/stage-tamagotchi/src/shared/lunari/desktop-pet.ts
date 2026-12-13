@@ -49,8 +49,10 @@ export interface DesktopPetStateChange {
   state: DesktopPetMotionState
   /** Set when a release threw her: the hand still moved fast when the button came up. */
   thrown?: boolean
-  /** Set when she reaches the floor: how hard, by her speed downward. */
+  /** Set when she reaches the floor: how hard, by her speed downward. A hard landing bounces her up once. */
   landing?: 'soft' | 'hard'
+  /** Set when she comes down at the end of the bounce of a hard landing, and stays on the floor. */
+  touchdown?: boolean
 }
 
 export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>('eventa:invoke:lunari:desktop-pet:grab-start')

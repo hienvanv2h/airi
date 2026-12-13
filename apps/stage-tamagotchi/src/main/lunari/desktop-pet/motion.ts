@@ -132,6 +132,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       moveTo(body.x - local.x, body.y - local.y)
       if (result.landed)
         emit({ state: 'falling', landing: result.landed })
+      else if (result.grounded)
+        emit({ state: 'falling', touchdown: true })
       if (result.settled) {
         stopLoop()
         standingOn = body.grounded ? workArea.y + workArea.height : undefined

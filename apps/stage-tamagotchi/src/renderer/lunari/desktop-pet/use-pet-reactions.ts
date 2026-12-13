@@ -50,6 +50,8 @@ export function usePetReactions(options: PetReactionsOptions) {
   // The grab whose `after` look shows when she stands again, unless a landing showed its own.
   let grab: ReactionTrigger | undefined
   let landed = false
+  /** What she does once she stands, held back while a hard landing bounces her up. */
+  let afterBounce: { look?: PackLook, motion?: string } | undefined
   let startleTimer: ReturnType<typeof setTimeout> | undefined
   let previewTimer: ReturnType<typeof setTimeout> | undefined
   let motionTimer: ReturnType<typeof setTimeout> | undefined
@@ -106,9 +108,17 @@ export function usePetReactions(options: PetReactionsOptions) {
   }
 
   /** She was grabbed by a zone: a drag has started. */
+  /** She stands on the floor: her motion, then the look she has once she stands. */
+  function stand(look: PackLook | undefined, motion: string | undefined) {
+    const bodyMoves = options.motions?.land(motion) ?? false
+    if (look)
+      showAfter(look, bodyMoves)
+  }
+
   function onGrab(zone: DesktopPetZone) {
     letGo()
     landed = false
+    afterBounce = undefined
     options.motions?.hang()
     const emitted = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
     if (!emitted)
@@ -131,12 +141,21 @@ export function usePetReactions(options: PetReactionsOptions) {
   function onStateChanged(change: DesktopPetStateChange, previous: DesktopPetMotionState) {
     const now = performance.now()
     if (change.state === 'falling' && change.landing) {
+      // She says her line as she hits the floor; a hard landing bounces her up, so she stands only as she comes down.
       const emitted = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
-      const bodyMoves = options.motions?.land(emitted?.motion) ?? false
-      if (emitted) {
+      if (emitted)
         landed = true
-        showAfter(emitted.look, bodyMoves)
-      }
+      if (change.landing === 'hard')
+        afterBounce = { look: emitted?.look, motion: emitted?.motion }
+      else
+        stand(emitted?.look, emitted?.motion)
+      return
+    }
+    if (change.state === 'falling' && change.touchdown) {
+      const after = afterBounce
+      afterBounce = undefined
+      if (after)
+        stand(after.look, after.motion)
       return
     }
     if (change.state === 'falling')
@@ -150,6 +169,11 @@ export function usePetReactions(options: PetReactionsOptions) {
       return
     }
     if (change.state === 'idle' && previous !== 'idle') {
+      if (afterBounce) {
+        const after = afterBounce
+        afterBounce = undefined
+        stand(after.look, after.motion)
+      }
       options.motions?.rest()
       // Gravity off lets her stand where she was let go: that is a release too.
       if (previous === 'grabbed')

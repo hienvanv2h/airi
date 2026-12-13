@@ -32,8 +32,10 @@ export interface PetArena {
 
 export interface PetStepResult {
   body: PetBody
-  /** She touched the floor in this step and stays there. */
+  /** She touched the floor in this step for the first time since the release. A hard one bounces her up again. */
   landed?: 'soft' | 'hard'
+  /** She came down on the floor in this step and stays there: a soft landing, or the end of a bounce. */
+  grounded?: boolean
   /** She stopped moving. The loop can end. */
   settled: boolean
 }
@@ -136,7 +138,7 @@ export function stepBody(previous: PetBody, dt: number, arena: PetArena): PetSte
   body.grounded = true
   // The first contact after a bounce is the end of the same landing, so it reports nothing new.
   const landed = body.bounced ? undefined : (hard ? 'hard' : 'soft')
-  return { body, landed, settled: Math.abs(body.vx) < PET_PHYSICS.restSpeed }
+  return { body, landed, grounded: true, settled: Math.abs(body.vx) < PET_PHYSICS.restSpeed }
 }
 
 interface Sample {

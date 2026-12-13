@@ -23,10 +23,12 @@ import { desktopPetPacksReadFile, isPackMotionFile } from '../../../shared/lunar
 type Stage = InstanceType<typeof ThreeScene>
 
 /**
- * How fast a clip of the pack comes in and goes, in seconds. A fall can be over in a second, so a pack clip starts at
- * once rather than by way of the idle, which takes the stage about a second.
+ * How fast a clip of the pack comes in and goes, in seconds. A pack clip starts at once rather than by way of the idle,
+ * which takes the stage about a second. A fall after a throw near the floor lasts a fifth of a second, so it comes in
+ * faster still.
  */
 const PACK_CLIP_FADE = 0.2
+const FALL_CLIP_FADE = 0.08
 /** How long a clip of the model that plays once is held, when its length is not known. */
 const MODEL_CLIP_ONCE_MS = 3_000
 const TAG_HELD = 'lunari-held'
@@ -141,7 +143,7 @@ export function usePackMotions(options: PackMotionsOptions) {
         if (build !== builds)
           return
         const name = `lunari-pack:${usage}:${motion}`
-        if (stage.addMotionClip(name, clip, { loop: usage !== 'once', fade: PACK_CLIP_FADE }))
+        if (stage.addMotionClip(name, clip, { loop: usage !== 'once', fade: usage === 'fall' ? FALL_CLIP_FADE : PACK_CLIP_FADE }))
           next.set(key, { name, duration: clip.duration })
       }
       catch (error) {

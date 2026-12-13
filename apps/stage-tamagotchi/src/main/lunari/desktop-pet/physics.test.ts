@@ -64,6 +64,11 @@ describe('stepBody', () => {
     const { body, steps, landings } = simulate(releaseBody(800, arena.ceiling, { x: 0, y: 0 }, 1))
     expect(landings).toEqual(['hard'])
     expect(steps.some(step => step.body.vy < 0)).toBe(true)
+    // She comes down once, at the end of the bounce, not as she first touches the floor.
+    const firstContact = steps.findIndex(step => step.landed)
+    const down = steps.flatMap((step, index) => step.grounded ? [index] : [])
+    expect(down).toHaveLength(1)
+    expect(down[0]).toBeGreaterThan(firstContact)
     expect(body.y).toBe(arena.floor)
     expect(body.grounded).toBe(true)
   })
