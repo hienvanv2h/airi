@@ -44,10 +44,17 @@ watch(editingId, (id) => {
   selectedId.value = id
 })
 
-const packOptions = computed(() => [
-  { label: t('lunari.desktop-pet.pack.built-in'), value: DEFAULT_PACK_ID },
-  ...packs.value.map(pack => ({ label: `${pack.name} (${pack.language})`, value: pack.id })),
-])
+const packOptions = computed(() => {
+  // Two packs of one name are told apart by their ids.
+  const named = (name: string) => packs.value.filter(pack => pack.name === name).length
+  return [
+    { label: t('lunari.desktop-pet.pack.built-in'), value: DEFAULT_PACK_ID },
+    ...packs.value.map(pack => ({
+      label: named(pack.name) > 1 ? `${pack.name} (${pack.language}) · ${pack.id}` : `${pack.name} (${pack.language})`,
+      value: pack.id,
+    })),
+  ]
+})
 const languageOptions = PACK_LANGUAGES.map(language => ({ label: language.label, value: language.value as string }))
 const inUse = computed(() => activePack.value === editingId.value)
 
@@ -81,7 +88,7 @@ function remove() {
 // === Pack files ===
 
 /** A picked pack file whose id a pack here has already: the user picks how it comes in. */
-const conflict = ref<{ token: string, id: string, name: string }>()
+const conflict = ref<{ token: string, id: string, name: string, existing: string }>()
 
 function exportPack() {
   void act(async () => {
@@ -126,7 +133,7 @@ function importPack() {
         return
       }
       if (picked.exists)
-        conflict.value = { token: picked.token, id: picked.id, name: picked.name }
+        conflict.value = { token: picked.token, id: picked.id, name: picked.name, existing: packs.value.find(pack => pack.id === picked.id)?.name ?? picked.id }
       else
         await finishImport(picked.token, 'copy')
     }
@@ -349,7 +356,7 @@ const saveText = computed(() => {
 
       <Callout v-if="conflict" theme="orange" :label="t('lunari.desktop-pet.scenarios.archive.conflict.title', { name: conflict.name })">
         <div :class="['flex flex-col gap-2']">
-          <span>{{ t('lunari.desktop-pet.scenarios.archive.conflict.description', { id: conflict.id }) }}</span>
+          <span>{{ t('lunari.desktop-pet.scenarios.archive.conflict.description', { id: conflict.id, existing: conflict.existing }) }}</span>
           <div :class="['flex flex-wrap gap-2']">
             <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.replace')" :disabled="busy" @click="resolveConflict('replace')" />
             <Button size="sm" :label="t('lunari.desktop-pet.scenarios.archive.conflict.copy')" :disabled="busy" @click="resolveConflict('copy')" />
@@ -362,7 +369,11 @@ const saveText = computed(() => {
         {{ t('lunari.desktop-pet.scenarios.read-only.description') }}
       </Callout>
       <template v-else-if="draft">
-        <FieldInput v-model="draft.name" :label="t('lunari.desktop-pet.scenarios.name')" />
+        <FieldInput
+          v-model="draft.name"
+          :label="t('lunari.desktop-pet.scenarios.name')"
+          :description="t('lunari.desktop-pet.scenarios.id', { id: editingId })"
+        />
         <FieldSelect v-model="draft.language" :label="t('lunari.desktop-pet.scenarios.language')" :options="languageOptions" />
         <span
           :class="[

@@ -61,6 +61,7 @@ export default {
       'copy-name': '{name} (bản sao)',
       'new-name': 'Gói mới',
       'name': 'Tên',
+      'id': 'ID: {id}. Dùng làm tên thư mục và trong file gói, không đổi được.',
       'language': 'Ngôn ngữ câu thoại',
       'cooldown': 'Nghỉ (ms)',
       'cooldown-help': 'Sau khi nhân vật nói ở tình huống này, nhân vật im lặng ở đây trong khoảng thời gian này, để nắm liên tục không lặp câu mỗi lần. Nét mặt vẫn đổi. 0 là lần nào cũng nói.',
@@ -89,7 +90,7 @@ export default {
         'invalid': 'Không phải file gói đọc được',
         'conflict': {
           title: 'Đã có {name}',
-          description: 'Đã có gói mang id "{id}". Ghi đè gói đó, hay nhập file thành gói mới?',
+          description: 'Gói "{existing}" đang mang id "{id}". Ghi đè gói đó, hay nhập file thành gói mới?',
           replace: 'Ghi đè',
           copy: 'Nhập thành gói mới',
           cancel: 'Hủy',

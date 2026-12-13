@@ -61,6 +61,7 @@ export default {
       'copy-name': '{name} (사본)',
       'new-name': '새 팩',
       'name': '이름',
+      'id': 'ID: {id}. 폴더 이름과 팩 파일에 쓰이며 바꿀 수 없습니다.',
       'language': '대사 언어',
       'cooldown': '휴지 (ms)',
       'cooldown-help': '이 상황에서 말한 뒤 이 시간 동안은 여기서 조용히 있어, 계속 잡아도 매번 대사를 반복하지 않습니다. 표정은 그대로 바뀝니다. 0이면 매번 말합니다.',
@@ -89,7 +90,7 @@ export default {
         'invalid': '읽을 수 있는 팩 파일이 아닙니다',
         'conflict': {
           title: '{name}이(가) 이미 있습니다',
-          description: 'ID "{id}"인 팩이 이미 있습니다. 덮어쓸까요, 새 팩으로 가져올까요?',
+          description: '팩 "{existing}"이(가) 이미 ID "{id}"를 쓰고 있습니다. 덮어쓸까요, 새 팩으로 가져올까요?',
           replace: '덮어쓰기',
           copy: '새 팩으로 가져오기',
           cancel: '취소',

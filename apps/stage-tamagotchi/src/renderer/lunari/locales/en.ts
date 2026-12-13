@@ -64,6 +64,7 @@ export default {
       'copy-name': '{name} (copy)',
       'new-name': 'New pack',
       'name': 'Name',
+      'id': 'ID: {id}. It names the pack in its folder and pack files, and does not change.',
       'language': 'Language of the lines',
       'cooldown': 'Quiet for (ms)',
       'cooldown-help': 'After the character speaks in this situation, it keeps quiet here for this long, so grabbing again and again does not repeat a line every time. The face still changes. 0 speaks every time.',
@@ -92,7 +93,7 @@ export default {
         'invalid': 'Not a pack file this app can read',
         'conflict': {
           title: '{name} is here already',
-          description: 'A pack with the id "{id}" is here already. Replace it, or import the file as a new pack?',
+          description: 'The pack "{existing}" has the id "{id}" already. Replace it, or import the file as a new pack?',
           replace: 'Replace',
           copy: 'Import as a new pack',
           cancel: 'Cancel',
