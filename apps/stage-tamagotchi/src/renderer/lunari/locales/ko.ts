@@ -92,6 +92,7 @@ export default {
           'unknown-format': '읽을 수 없는 소리입니다: WAV, OGG, MP3를 쓰세요.',
           'write-failed': '음성을 팩에 쓰지 못했습니다.',
           'tts-failed': 'TTS 실패: {error}',
+          'tts-unreachable': 'TTS 서버 {url}에서 응답이 없습니다. 실행 중인가요?',
         },
       },
       'look': {

@@ -95,6 +95,7 @@ export default {
           'unknown-format': 'Not a sound this editor reads: use WAV, OGG or MP3.',
           'write-failed': 'Could not write the voice into the pack.',
           'tts-failed': 'TTS failed: {error}',
+          'tts-unreachable': 'No answer from the TTS server {url}. Is it running?',
         },
       },
       'look': {

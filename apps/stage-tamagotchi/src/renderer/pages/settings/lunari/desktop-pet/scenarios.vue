@@ -16,7 +16,7 @@ import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
 import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
-import { useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
+import { TtsUnreachableError, useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
 import { useLineVoices, VoiceError } from '../../../../lunari/desktop-pet/use-line-voices'
 import { useModelFaces } from '../../../../lunari/desktop-pet/use-model-faces'
 import { usePackEditor } from '../../../../lunari/desktop-pet/use-pack-editor'
@@ -169,7 +169,9 @@ async function attachVoice(trigger: ReactionTrigger, line: PackLine, bytes: () =
     await lineVoices.attach(trigger, line, bytes)
   }
   catch (error) {
-    if (error instanceof VoiceError)
+    if (error instanceof TtsUnreachableError)
+      toast.error(t('lunari.desktop-pet.scenarios.voice.error.tts-unreachable', { url: error.baseURL }))
+    else if (error instanceof VoiceError)
       toast.error(t(`lunari.desktop-pet.scenarios.voice.error.${error.problem}`))
     else
       toast.error(t('lunari.desktop-pet.scenarios.voice.error.tts-failed', { error: errorMessageFrom(error) ?? String(error) }))

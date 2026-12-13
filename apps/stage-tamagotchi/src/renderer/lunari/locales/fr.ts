@@ -92,6 +92,7 @@ export default {
           'unknown-format': 'Son illisible : utilisez WAV, OGG ou MP3.',
           'write-failed': 'Impossible d’écrire la voix dans le pack.',
           'tts-failed': 'Échec du TTS : {error}',
+          'tts-unreachable': 'Le serveur TTS {url} ne répond pas. Est-il lancé ?',
         },
       },
       'look': {

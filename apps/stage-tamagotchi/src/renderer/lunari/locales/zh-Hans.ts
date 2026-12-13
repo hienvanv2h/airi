@@ -92,6 +92,7 @@ export default {
           'unknown-format': '无法读取的声音：请使用 WAV、OGG 或 MP3。',
           'write-failed': '无法把语音写入剧本包。',
           'tts-failed': 'TTS 失败：{error}',
+          'tts-unreachable': 'TTS 服务器 {url} 没有响应。它在运行吗？',
         },
       },
       'look': {

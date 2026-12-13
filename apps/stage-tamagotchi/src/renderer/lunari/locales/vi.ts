@@ -92,6 +92,7 @@ export default {
           'unknown-format': 'Không phải âm thanh đọc được: dùng WAV, OGG hoặc MP3.',
           'write-failed': 'Không ghi được giọng vào gói.',
           'tts-failed': 'TTS lỗi: {error}',
+          'tts-unreachable': 'Không kết nối được máy chủ TTS {url}. Máy chủ đã chạy chưa?',
         },
       },
       'look': {

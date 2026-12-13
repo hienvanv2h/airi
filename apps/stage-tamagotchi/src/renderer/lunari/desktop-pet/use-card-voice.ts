@@ -18,6 +18,14 @@ interface CardSpeech {
   config: Record<string, unknown>
 }
 
+/** The TTS server gave no answer at all, so it is most likely not running. */
+export class TtsUnreachableError extends Error {
+  override name = 'TtsUnreachableError'
+  constructor(readonly baseURL: string, cause?: unknown) {
+    super(`no answer from ${baseURL}`, { cause })
+  }
+}
+
 export function useCardVoice() {
   const cards = useAiriCardStore()
   const providers = useProviderStore()
@@ -42,15 +50,23 @@ export function useCardVoice() {
   /**
    * The voice of the character as bytes of sound.
    *
-   * @throws When the card has no speech, or the provider fails.
+   * @throws TtsUnreachableError when the provider cannot be reached at all; otherwise whatever the provider throws.
    */
   async function synthesize(text: string): Promise<Uint8Array> {
     const current = speech.value
     if (!current)
       throw new Error('the character in use has no speech voice')
     const client = await providers.getProviderInstance<SpeechProviderWithExtraOptions<string, Record<string, unknown>>>(current.provider)
-    const audio = await generateSpeech({ ...client.speech(current.model, current.config), input: text, voice: current.voice })
-    return new Uint8Array(audio)
+    const request = client.speech(current.model, current.config)
+    try {
+      return new Uint8Array(await generateSpeech({ ...request, input: text, voice: current.voice }))
+    }
+    catch (error) {
+      // NOTICE: `fetch` rejects with a TypeError only when no answer came at all: the server is down or the address is wrong.
+      if (error instanceof TypeError)
+        throw new TtsUnreachableError(String(request.baseURL ?? ''), error)
+      throw error
+    }
   }
 
   return {

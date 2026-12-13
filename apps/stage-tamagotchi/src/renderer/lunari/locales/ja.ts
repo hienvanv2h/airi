@@ -92,6 +92,7 @@ export default {
           'unknown-format': '読み込めない音声です：WAV、OGG、MP3を使ってください。',
           'write-failed': '音声をパックに書き込めませんでした。',
           'tts-failed': 'TTSに失敗しました：{error}',
+          'tts-unreachable': 'TTSサーバー {url} から応答がありません。起動していますか？',
         },
       },
       'look': {

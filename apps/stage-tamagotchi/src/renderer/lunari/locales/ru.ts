@@ -92,6 +92,7 @@ export default {
           'unknown-format': 'Звук не читается: используйте WAV, OGG или MP3.',
           'write-failed': 'Не удалось записать голос в пакет.',
           'tts-failed': 'Ошибка TTS: {error}',
+          'tts-unreachable': 'Сервер TTS {url} не отвечает. Он запущен?',
         },
       },
       'look': {

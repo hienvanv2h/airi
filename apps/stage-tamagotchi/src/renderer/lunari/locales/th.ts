@@ -92,6 +92,7 @@ export default {
           'unknown-format': 'อ่านเสียงนี้ไม่ได้: ใช้ WAV, OGG หรือ MP3',
           'write-failed': 'เขียนเสียงลงชุดไม่ได้',
           'tts-failed': 'TTS ล้มเหลว: {error}',
+          'tts-unreachable': 'เซิร์ฟเวอร์ TTS {url} ไม่ตอบสนอง เปิดอยู่หรือไม่?',
         },
       },
       'look': {
