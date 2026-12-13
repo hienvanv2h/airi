@@ -5,6 +5,8 @@ import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import HelpTip from '../../../../lunari/shared/HelpTip.vue'
+
 import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
 import { lineWarning, PACK_LANGUAGES, triggerOf } from '../../../../lunari/desktop-pet/pack-editor'
@@ -178,6 +180,7 @@ const saveText = computed(() => {
           </div>
           <label :class="['flex shrink-0 items-center gap-2', 'text-xs text-neutral-500 dark:text-neutral-400']">
             <span :class="['whitespace-nowrap']">{{ t('lunari.desktop-pet.scenarios.cooldown') }}</span>
+            <HelpTip :text="t('lunari.desktop-pet.scenarios.cooldown-help')" />
             <div :class="['w-24']">
               <Input
                 type="number"
@@ -203,13 +206,15 @@ const saveText = computed(() => {
                 :placeholder="t('lunari.desktop-pet.scenarios.line-placeholder')"
               />
             </div>
-            <div :class="['w-16 shrink-0']" :title="t('lunari.desktop-pet.scenarios.weight')">
-              <Input
-                v-model="line.weight"
-                type="number"
-                :disabled="readOnly"
-              />
-            </div>
+            <HelpTip :text="t('lunari.desktop-pet.scenarios.weight')" side="left">
+              <div :class="['w-16 shrink-0']">
+                <Input
+                  v-model="line.weight"
+                  type="number"
+                  :disabled="readOnly"
+                />
+              </div>
+            </HelpTip>
             <IconButton
               icon="i-solar:play-bold"
               :title="t('lunari.desktop-pet.scenarios.preview')"

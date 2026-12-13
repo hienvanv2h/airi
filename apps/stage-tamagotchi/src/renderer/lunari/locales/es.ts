@@ -63,6 +63,7 @@ export default {
       'name': 'Nombre',
       'language': 'Idioma de las frases',
       'cooldown': 'Pausa (ms)',
+      'cooldown-help': 'Después de hablar en esta situación, el personaje calla aquí durante este tiempo, para que agarrarlo una y otra vez no repita una frase cada vez. La cara sigue cambiando. 0 habla siempre.',
       'line-placeholder': 'Lo que dice el personaje',
       'weight': 'Peso: una frase con más peso sale más a menudo',
       'preview': 'Probar en el personaje',

@@ -63,6 +63,7 @@ export default {
       'name': 'Tên',
       'language': 'Ngôn ngữ câu thoại',
       'cooldown': 'Nghỉ (ms)',
+      'cooldown-help': 'Sau khi nhân vật nói ở tình huống này, nhân vật im lặng ở đây trong khoảng thời gian này, để nắm liên tục không lặp câu mỗi lần. Nét mặt vẫn đổi. 0 là lần nào cũng nói.',
       'line-placeholder': 'Câu nhân vật nói',
       'weight': 'Trọng số: câu có trọng số cao hơn được chọn nhiều hơn',
       'preview': 'Diễn thử trên nhân vật',

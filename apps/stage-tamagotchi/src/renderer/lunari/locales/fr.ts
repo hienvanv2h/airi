@@ -63,6 +63,7 @@ export default {
       'name': 'Nom',
       'language': 'Langue des répliques',
       'cooldown': 'Pause (ms)',
+      'cooldown-help': 'Après avoir parlé dans cette situation, le personnage se tait ici pendant ce temps, pour que des prises répétées ne répètent pas une réplique à chaque fois. Le visage change toujours. 0 parle à chaque fois.',
       'line-placeholder': 'Ce que dit le personnage',
       'weight': 'Poids : une réplique plus lourde revient plus souvent',
       'preview': 'Essayer sur le personnage',

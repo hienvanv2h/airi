@@ -66,6 +66,7 @@ export default {
       'name': 'Name',
       'language': 'Language of the lines',
       'cooldown': 'Quiet for (ms)',
+      'cooldown-help': 'After the character speaks in this situation, it keeps quiet here for this long, so grabbing again and again does not repeat a line every time. The face still changes. 0 speaks every time.',
       'line-placeholder': 'What the character says',
       'weight': 'Weight: a line with more weight comes up more often',
       'preview': 'Play on the character',

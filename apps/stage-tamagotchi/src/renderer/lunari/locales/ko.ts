@@ -63,6 +63,7 @@ export default {
       'name': '이름',
       'language': '대사 언어',
       'cooldown': '휴지 (ms)',
+      'cooldown-help': '이 상황에서 말한 뒤 이 시간 동안은 여기서 조용히 있어, 계속 잡아도 매번 대사를 반복하지 않습니다. 표정은 그대로 바뀝니다. 0이면 매번 말합니다.',
       'line-placeholder': '캐릭터의 대사',
       'weight': '가중치: 가중치가 높은 대사가 더 자주 나옵니다',
       'preview': '캐릭터로 미리 보기',

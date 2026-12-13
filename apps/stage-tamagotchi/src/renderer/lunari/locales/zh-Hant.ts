@@ -63,6 +63,7 @@ export default {
       'name': '名稱',
       'language': '台詞語言',
       'cooldown': '間隔 (ms)',
+      'cooldown-help': '角色在這個情況下說話後，會在這段時間內保持安靜，這樣反覆抓取時不會每次都重複台詞。表情仍會變化。0 表示每次都說。',
       'line-placeholder': '角色說的話',
       'weight': '權重：權重越高的台詞越常出現',
       'preview': '在角色身上試聽',
