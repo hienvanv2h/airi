@@ -1232,7 +1232,7 @@ defineExpose({
   },
   // #region lunari:desktop-pet
   /** Adds a body clip by name, such as one made from a VRMA file at run time. False without a loaded model. */
-  addMotionClip(name: string, clip: AnimationClip, options?: { loop?: boolean }) {
+  addMotionClip(name: string, clip: AnimationClip, options?: { loop?: boolean, fade?: number }) {
     if (!vrmMotion.value)
       return false
     vrmMotion.value.addClip(name, clip, options)

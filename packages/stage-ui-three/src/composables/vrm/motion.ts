@@ -265,13 +265,20 @@ export function useVRMMotion(
   }
 
   // #region lunari:desktop-pet — clips loaded at run time, such as a VRMA file of lunari, beside the model's own
-  /** Adds a clip by name, or replaces one, so play and hold can use it. */
-  function addClip(name: string, clip: AnimationClip, options: { loop?: boolean } = {}) {
+  /**
+   * Adds a clip by name, or replaces one, so play and hold can use it. A `fade` of its own, in seconds, makes it start
+   * at once from any clip and leave with that fade, as a clip with a fade in the metadata does.
+   */
+  function addClip(name: string, clip: AnimationClip, options: { loop?: boolean, fade?: number } = {}) {
     named.set(name, clip)
     if (options.loop)
       loops.add(name)
     else
       loops.delete(name)
+    if (options.fade !== undefined)
+      clipFades.set(name, options.fade)
+    else
+      clipFades.delete(name)
   }
   // #endregion lunari:desktop-pet
 

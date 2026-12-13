@@ -1012,7 +1012,7 @@ defineExpose({
     modelRef.value?.releaseMotion(tag)
   },
   // #region lunari:desktop-pet
-  addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean }) =>
+  addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean, fade?: number }) =>
     modelRef.value?.addMotionClip(name, clip, options) ?? false,
   /** Drives the mouth from outside, by expression name (`aa`, `ih`, `ou`, `ee`, `oh`), until called with undefined. */
   setVisemeOverride: (weights?: Partial<Record<'aa' | 'ih' | 'ou' | 'ee' | 'oh', number>>) =>

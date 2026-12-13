@@ -180,6 +180,21 @@ describe('useVRMMotion', () => {
   })
 
   // #region lunari:desktop-pet
+  it('moves at once between added clips that have a fade of their own', () => {
+    const { motion, weightOf, step } = setup(metadata)
+    motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true, fade: 0.1 })
+    motion.addClip('lunari-fall', clip('lunari-fall', 2), { loop: true, fade: 0.1 })
+    step(1)
+    motion.hold(['lunari-hang'], 'lunari')
+    step(1)
+    expect(weightOf('breathing')).toBe(0)
+    motion.hold(['lunari-fall'], 'lunari')
+    step(0.3)
+    // No way back through the base between them.
+    expect(weightOf('breathing')).toBe(0)
+    expect(motion.currentClip.value).toBe('lunari-fall')
+  })
+
   it('holds and plays clips added after it was made', () => {
     const { motion, step } = setup(metadata)
     motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true })
