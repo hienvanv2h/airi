@@ -1,4 +1,4 @@
-import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackLine, PackLook } from '../../../shared/lunari/desktop-pet-pack'
 
 /**
  * The channel between the settings pages of the desktop companion and the window she stands in. Both pages share the
@@ -9,5 +9,15 @@ export const PET_CHANNEL = 'lunari-desktop-pet'
 export type PetChannelMessage
   /** A pack was written: a window that plays it reads it again. */
   = | { type: 'pack-saved', id: string }
-  /** The editor plays a line on her, cooldown or not; she keeps quiet while the AI replies. */
-    | { type: 'preview-line', packId: string, line: PackLine }
+  /**
+   * The editor plays a line on her, cooldown or not; she keeps quiet while the AI replies. With a look she also shows
+   * it, when she stands.
+   */
+    | { type: 'preview-line', packId: string, line?: PackLine, look?: PackLook }
+  /** The editor asks for the faces of the model on stage. */
+    | { type: 'faces-request' }
+  /**
+   * The faces of the model on stage, as an answer, or when the model changes: each emotion with its variants, none
+   * when it has one face. Empty without a model.
+   */
+    | { type: 'faces', emotions: Record<string, string[]> }

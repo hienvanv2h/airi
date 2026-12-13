@@ -3,7 +3,7 @@
  * of address, so they suit any character. It lives in code, never on disk, and cannot be edited; the editor copies it
  * into a pack of the user's own.
  */
-import type { PackLine, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackFace, PackLine, PackLook, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
 import { DEFAULT_PACK_ID } from '../../../shared/lunari/desktop-pet-pack'
 
@@ -35,6 +35,24 @@ const en: Lines = {
   'land-hard': lines('Ouch!', 'That hurt…', 'Too rough!'),
 }
 
+/** The cheerful faces only: a smug grin after a drag would read as mockery. */
+const HAPPY: PackFace = { emotion: 'happy', variants: ['happy', 'happy_b', 'laugh'] }
+const POUT: PackFace = { emotion: 'angry', variants: ['pout'] }
+const ANGRY: PackFace = { emotion: 'angry', variants: ['angry'] }
+
+/** How she looks in each situation in the built-in pack, and in a pack that gives a situation no look of its own. */
+export const BUILT_IN_LOOKS: Record<ReactionTrigger, PackLook> = {
+  'grab-hand': { startle: { emotion: 'surprised', ms: 1_000 }, held: HAPPY, after: HAPPY },
+  'grab-head': { held: POUT, after: POUT },
+  'grab-hips-shy': { held: { emotion: 'embarrassed' }, after: { emotion: 'embarrassed', motion: true } },
+  'grab-hips-angry': { held: ANGRY, after: { ...ANGRY, motion: true } },
+  'grab-spam': { held: ANGRY, after: { ...ANGRY, motion: true } },
+  'grab-spam-short': { held: ANGRY, after: { ...ANGRY, motion: true } },
+  'throw': { held: { emotion: 'surprised' } },
+  'land-soft': { after: { emotion: 'relaxed' } },
+  'land-hard': { after: { emotion: 'sad', motion: true } },
+}
+
 /** The languages the default lines come in. */
 export const LINE_LANGUAGES = ['vi', 'en'] as const
 export type LineLanguage = typeof LINE_LANGUAGES[number]
@@ -55,6 +73,9 @@ export function defaultPack(language: LineLanguage): ScenarioPack {
     name: language === 'vi' ? 'Mặc định' : 'Default',
     language,
     states: {},
-    triggers: Object.fromEntries(Object.entries(table).map(([trigger, lines]) => [trigger, { cooldownMs: 1_500, lines }])),
+    triggers: Object.fromEntries(Object.entries(table).map(([trigger, lines]) => [
+      trigger,
+      { cooldownMs: 1_500, look: structuredClone(BUILT_IN_LOOKS[trigger as ReactionTrigger]), lines },
+    ])),
   }
 }

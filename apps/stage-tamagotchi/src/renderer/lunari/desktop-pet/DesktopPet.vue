@@ -113,12 +113,58 @@ function sayLine(trigger: ReactionTrigger) {
   performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
 }
 
+const reactions = usePetReactions({
+  stage: () => viewer.value,
+  cooldownOf: trigger => scenario.cooldownOf(trigger),
+  lookOf: trigger => scenario.lookOf(trigger),
+  onReaction: (reaction) => {
+    log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
+    if (reaction.speak)
+      sayLine(reaction.trigger)
+  },
+})
+
 // The editor plays a line on her: no cooldown, and nothing held off, since no grab waits on it.
-const { data: petMessage } = useBroadcastChannel<PetChannelMessage, PetChannelMessage>({ name: PET_CHANNEL })
+const { data: petMessage, post: postPetMessage } = useBroadcastChannel<PetChannelMessage, PetChannelMessage>({ name: PET_CHANNEL })
+
+/**
+ * The faces the model on stage can show. The stage lists the emotions that have variants; the other emotions are those
+ * the emote of upstream sets up with one face, kept if the model has them.
+ */
+// NOTICE: the names below mirror the emotion states that `useVRMEmote` (stage-ui-three, `composables/vrm/expression.ts`)
+// starts with. The stage has no list of all its emotions; an emotion added later with one face is not offered here.
+const SINGLE_FACE_EMOTIONS = ['happy', 'sad', 'angry', 'surprised', 'neutral', 'think', 'relaxed']
+function modelFaces(): Record<string, string[]> {
+  const stage = viewer.value
+  if (!stage)
+    return {}
+  const variants = stage.expressionVariants ?? {}
+  const faces: Record<string, string[]> = {}
+  for (const emotion of SINGLE_FACE_EMOTIONS) {
+    if (stage.supportsExpression(emotion))
+      faces[emotion] = []
+  }
+  for (const [emotion, list] of Object.entries(variants))
+    faces[emotion] = list.length > 1 ? [...list] : []
+  return faces
+}
+watch(() => JSON.stringify(modelFaces()), () => postPetMessage({ type: 'faces', emotions: modelFaces() }))
+
 watch(petMessage, async (message) => {
+  if (message?.type === 'faces-request') {
+    postPetMessage({ type: 'faces', emotions: modelFaces() })
+    return
+  }
   if (message?.type !== 'preview-line')
     return
-  const { packId, line } = message
+  const { packId, line, look } = message
+  if (bubble.aiActive.value)
+    return
+  // A face shows only while she stands: held or flying, her face is the one of the drag.
+  if (look && motionState === 'idle')
+    reactions.perform(look)
+  if (!line)
+    return
   const prepared = line.voice
     ? await packVoices.prepare(packId, line.voice).catch((error) => {
         log.withError(error).warn(`could not play the voice ${line.voice} of pack ${packId}`)
@@ -126,16 +172,6 @@ watch(petMessage, async (message) => {
       })
     : undefined
   performLine(line, prepared, false)
-})
-
-const reactions = usePetReactions({
-  stage: () => viewer.value,
-  cooldownOf: trigger => scenario.cooldownOf(trigger),
-  onReaction: (reaction) => {
-    log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
-    if (reaction.speak)
-      sayLine(reaction.trigger)
-  },
 })
 
 // === Hitboxes and body box, from the frame hook ===

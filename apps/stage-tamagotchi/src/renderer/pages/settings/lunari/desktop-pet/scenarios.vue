@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import type { PackLine, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
+import type { PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
 
 import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import LookEditor from '../../../../lunari/desktop-pet/LookEditor.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
-import { lineWarning, PACK_LANGUAGES, triggerOf } from '../../../../lunari/desktop-pet/pack-editor'
+import { lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
+import { useModelFaces } from '../../../../lunari/desktop-pet/use-model-faces'
 import { usePackEditor } from '../../../../lunari/desktop-pet/use-pack-editor'
 
 const { t, locale } = useI18n()
@@ -67,6 +69,33 @@ function create() {
 
 function remove() {
   void act(() => editor.remove())
+}
+
+const { faces } = useModelFaces()
+
+function lookOfTrigger(trigger: ReactionTrigger): PackLook {
+  return draft.value ? lookOf(draft.value, trigger) : {}
+}
+
+function setLookOf(trigger: ReactionTrigger, look: PackLook) {
+  if (draft.value && !readOnly.value)
+    setLook(draft.value, trigger, look)
+}
+
+/** Whether a pack of the user's leaves the look of a situation to the built-in pack. */
+function inheritsLook(trigger: ReactionTrigger) {
+  return !readOnly.value && !draft.value?.triggers[trigger]?.look
+}
+
+/** The look in one line, such as "surprised → happy (laugh) → happy". */
+function lookSummary(trigger: ReactionTrigger) {
+  const look = lookOfTrigger(trigger)
+  return LOOK_MOMENTS[trigger].map((moment) => {
+    const face = look[moment]
+    if (!face)
+      return '—'
+    return face.variants?.length ? `${face.emotion} (${face.variants.join(', ')})` : face.emotion
+  }).join(' → ')
 }
 
 function linesOf(trigger: ReactionTrigger): PackLine[] {
@@ -193,6 +222,36 @@ const saveText = computed(() => {
           </label>
         </div>
 
+        <details :class="['group rounded-lg px-3 py-2', 'bg-neutral-50 dark:bg-neutral-800/50']">
+          <summary :class="['flex cursor-pointer list-none items-center gap-2', 'text-sm']">
+            <div :class="['i-solar:alt-arrow-right-linear', 'size-4 shrink-0 transition-transform group-open:rotate-90']" />
+            <span :class="['shrink-0 font-medium']">{{ t('lunari.desktop-pet.scenarios.look.title') }}</span>
+            <span :class="['min-w-0 truncate', 'text-neutral-500 dark:text-neutral-400']">{{ lookSummary(trigger) }}</span>
+            <span v-if="inheritsLook(trigger)" :class="['shrink-0', 'text-xs text-neutral-400 dark:text-neutral-500']">
+              · {{ t('lunari.desktop-pet.scenarios.look.inherited') }}
+            </span>
+          </summary>
+          <div :class="['flex flex-col gap-3', 'pt-3']">
+            <LookEditor
+              :model-value="lookOfTrigger(trigger)"
+              :moments="LOOK_MOMENTS[trigger]"
+              :faces="faces"
+              :read-only="readOnly"
+              @update:model-value="look => setLookOf(trigger, look)"
+            />
+            <span v-if="!faces" :class="['text-xs text-neutral-500 dark:text-neutral-400']">
+              {{ t('lunari.desktop-pet.scenarios.look.unknown') }}
+            </span>
+            <Button
+              size="sm"
+              :class="['self-start']"
+              icon="i-solar:play-bold"
+              :label="t('lunari.desktop-pet.scenarios.look.preview')"
+              @click="editor.preview(undefined, lookOfTrigger(trigger))"
+            />
+          </div>
+        </details>
+
         <div
           v-for="(line, index) in linesOf(trigger)"
           :key="index"
@@ -219,7 +278,7 @@ const saveText = computed(() => {
               icon="i-solar:play-bold"
               :title="t('lunari.desktop-pet.scenarios.preview')"
               :disabled="!!lineWarning(line)"
-              @click="editor.preview(line)"
+              @click="editor.preview(line, lookOfTrigger(trigger))"
             />
             <IconButton
               v-if="!readOnly"

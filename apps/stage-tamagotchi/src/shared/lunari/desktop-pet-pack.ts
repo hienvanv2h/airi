@@ -8,7 +8,7 @@
 import type { InferOutput } from 'valibot'
 
 import { defineInvokeEventa } from '@moeru/eventa'
-import { array, check, maxLength, minLength, minValue, number, object, optional, picklist, pipe, record, regex, safeParse, string, trim } from 'valibot'
+import { array, boolean, check, maxLength, maxValue, minLength, minValue, number, object, optional, picklist, pipe, record, regex, safeParse, string, trim } from 'valibot'
 
 /** The situations she reacts to, in the order the editor shows them. */
 export const REACTION_TRIGGERS = [
@@ -94,8 +94,31 @@ export const packLineSchema = object({
   weight: optional(pipe(number(), minValue(0)), 1),
 })
 
+const faceEntries = {
+  emotion: pipe(string(), minLength(1), maxLength(40)),
+  /** The variants she picks from at random. None, or none the model has: any variant of the emotion. */
+  variants: optional(pipe(array(pipe(string(), minLength(1), maxLength(40))), maxLength(12))),
+}
+
+/** A face of the model: an emotion, and some of its variants. */
+export const packFaceSchema = object(faceEntries)
+
+/**
+ * How she looks in a situation, in up to three moments. A moment left out shows no face of its own. A situation with
+ * no look at all takes the look of the built-in pack.
+ */
+export const packLookSchema = object({
+  /** Shown first, for `ms`, as she is grabbed; then `held`. */
+  startle: optional(object({ ...faceEntries, ms: pipe(number(), minValue(100), maxValue(5_000)) })),
+  /** Kept while she is held or flies. */
+  held: optional(packFaceSchema),
+  /** Shown for a while once she stands again; `motion` also plays the model's own clip for the emotion. */
+  after: optional(object({ ...faceEntries, motion: optional(boolean()) })),
+})
+
 export const packTriggerSchema = object({
   cooldownMs: optional(pipe(number(), minValue(0)), 1_500),
+  look: optional(packLookSchema),
   lines: pipe(array(packLineSchema), maxLength(50)),
 })
 
@@ -115,6 +138,8 @@ export const scenarioPackSchema = object({
 
 export type PackLine = InferOutput<typeof packLineSchema>
 export type PackTrigger = InferOutput<typeof packTriggerSchema>
+export type PackFace = InferOutput<typeof packFaceSchema>
+export type PackLook = InferOutput<typeof packLookSchema>
 export type ScenarioPack = InferOutput<typeof scenarioPackSchema>
 
 /**

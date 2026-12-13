@@ -2,9 +2,10 @@
  * The rules of the scenario editor, apart from its page: what of a draft is saved, what it warns about, and the languages
  * a pack can speak. Pure, so they are testable.
  */
-import type { PackLine, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackFace, PackLine, PackLook, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
 import { MAX_LINE_LENGTH, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
+import { BUILT_IN_LOOKS } from './default-pack'
 
 /** The languages a pack can speak: those of the app, each named in itself. */
 export const PACK_LANGUAGES = [
@@ -44,6 +45,7 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
       continue
     triggers[trigger] = {
       cooldownMs: Math.max(0, Math.round(Number.isFinite(entry.cooldownMs) ? entry.cooldownMs : 1_500)),
+      ...(entry.look ? { look: cleanLook(entry.look) } : {}),
       lines: entry.lines
         .filter(line => !lineWarning(line))
         .map(line => ({ ...line, text: line.text.trim(), weight: Number.isFinite(line.weight) ? Math.max(0, line.weight) : 1 })),
@@ -56,6 +58,76 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
 export function triggerOf(draft: ScenarioPack, trigger: ReactionTrigger) {
   draft.triggers[trigger] ??= { cooldownMs: 1_500, lines: [] }
   return draft.triggers[trigger]
+}
+
+export type LookMoment = keyof PackLook
+
+/**
+ * The moments of a look that can happen in each situation: a grab has all three, a throw is seen only in the air, and
+ * a landing only once she stands.
+ */
+export const LOOK_MOMENTS: Record<ReactionTrigger, readonly LookMoment[]> = {
+  'grab-hand': ['startle', 'held', 'after'],
+  'grab-head': ['startle', 'held', 'after'],
+  'grab-hips-shy': ['startle', 'held', 'after'],
+  'grab-hips-angry': ['startle', 'held', 'after'],
+  'grab-spam': ['startle', 'held', 'after'],
+  'grab-spam-short': ['startle', 'held', 'after'],
+  'throw': ['held'],
+  'land-soft': ['after'],
+  'land-hard': ['after'],
+}
+
+/** How long a startle shows when the editor first gives one, in milliseconds. */
+export const DEFAULT_STARTLE_MS = 1_000
+
+/** The look of a situation as she plays it: its own, or the one of the built-in pack. */
+export function lookOf(draft: ScenarioPack, trigger: ReactionTrigger): PackLook {
+  return draft.triggers[trigger]?.look ?? BUILT_IN_LOOKS[trigger]
+}
+
+/** Gives a situation a look of its own; it starts from the one she plays now, so nothing changes until it is edited. */
+export function setLook(draft: ScenarioPack, trigger: ReactionTrigger, look: PackLook) {
+  triggerOf(draft, trigger).look = look
+}
+
+/** A face as the pack keeps it: each variant once, and no list when none is chosen. */
+function cleanFace<Face extends PackFace>(face: Face): Face {
+  const variants = [...new Set(face.variants ?? [])]
+  const { variants: _variants, ...rest } = face
+  return (variants.length > 0 ? { ...rest, variants } : rest) as Face
+}
+
+/** A look as the pack keeps it, with only the moments that have a face, in the order she shows them. */
+export function cleanLook(look: PackLook): PackLook {
+  const clean: PackLook = {}
+  if (look.startle)
+    clean.startle = cleanFace({ ...look.startle, ms: Math.min(5_000, Math.max(100, Math.round(look.startle.ms || DEFAULT_STARTLE_MS))) })
+  if (look.held)
+    clean.held = cleanFace(look.held)
+  if (look.after)
+    clean.after = cleanFace(look.after)
+  return clean
+}
+
+export type FaceWarning = 'no-emotion' | 'no-variant'
+
+/**
+ * What the model on stage lacks of a face. Unknown faces, as before the stage answers, warn about nothing.
+ *
+ * @param face - The face the pack asks for.
+ * @param faces - Each emotion of the model with its variants, none when it has one face.
+ */
+export function faceWarning(face: PackFace, faces: Record<string, string[]> | undefined): FaceWarning | undefined {
+  if (!faces)
+    return undefined
+  const variants = faces[face.emotion]
+  if (!variants)
+    return 'no-emotion'
+  // She falls back to any variant of the emotion, so only a choice the model wholly lacks is worth a word.
+  if (face.variants?.length && !face.variants.some(variant => variants.includes(variant)))
+    return 'no-variant'
+  return undefined
 }
 
 /** A pack with no lines, for "New". */

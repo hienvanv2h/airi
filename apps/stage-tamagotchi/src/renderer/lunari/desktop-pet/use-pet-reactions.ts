@@ -5,20 +5,25 @@
 import type { ThreeScene } from '@proj-airi/stage-ui-three'
 
 import type { DesktopPetMotionState, DesktopPetStateChange, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
-import type { Reaction, ReactionFace, ReactionLook, ReactionTrigger } from './reactions'
+import type { PackFace, PackLook } from '../../../shared/lunari/desktop-pet-pack'
+import type { Reaction, ReactionTrigger } from './reactions'
 
-import { createReactionChooser, REACTION_LOOKS } from './reactions'
+import { createReactionChooser } from './reactions'
 
 type Stage = InstanceType<typeof ThreeScene>
 
 /** How long the model's own clip for the emotion may hold her after she stands again. */
 const AFTER_MOTION_MS = 4_000
+/** In a preview, how long the face she has while held shows before the one she has once she stands. */
+const PREVIEW_HELD_MS = 1_500
 
 export interface PetReactionsOptions {
   stage: () => Stage | undefined
   onReaction?: (reaction: Reaction) => void
   /** How long each trigger keeps quiet after it spoke, from the scenario pack. */
   cooldownOf?: (trigger: Reaction['trigger']) => number
+  /** How she looks in each trigger, from the scenario pack. */
+  lookOf: (trigger: ReactionTrigger) => PackLook
 }
 
 export function usePetReactions(options: PetReactionsOptions) {
@@ -29,15 +34,16 @@ export function usePetReactions(options: PetReactionsOptions) {
   let grab: ReactionTrigger | undefined
   let landed = false
   let startleTimer: ReturnType<typeof setTimeout> | undefined
+  let previewTimer: ReturnType<typeof setTimeout> | undefined
   let motionTimer: ReturnType<typeof setTimeout> | undefined
 
-  function variantOf(stage: Stage, face: ReactionFace) {
+  function variantOf(stage: Stage, face: PackFace) {
     const has = stage.expressionVariants[face.emotion] ?? []
     const usable = face.variants?.filter(variant => has.includes(variant)) ?? []
     return usable[Math.floor(Math.random() * usable.length)]
   }
 
-  function hold(face: ReactionFace | undefined) {
+  function hold(face: PackFace | undefined) {
     const stage = options.stage()
     if (!stage || !face || !stage.supportsExpression(face.emotion))
       return
@@ -49,12 +55,14 @@ export function usePetReactions(options: PetReactionsOptions) {
   function letGo() {
     clearTimeout(startleTimer)
     startleTimer = undefined
+    clearTimeout(previewTimer)
+    previewTimer = undefined
     if (held)
       options.stage()?.releaseExpression(held, 0)
     held = undefined
   }
 
-  function showAfter(look: ReactionLook | undefined) {
+  function showAfter(look: PackLook | undefined) {
     letGo()
     const stage = options.stage()
     const after = look?.after
@@ -85,7 +93,7 @@ export function usePetReactions(options: PetReactionsOptions) {
     if (!reaction)
       return
     grab = reaction.trigger
-    const look = REACTION_LOOKS[reaction.trigger]
+    const look = options.lookOf(reaction.trigger)
     if (look.startle) {
       hold(look.startle)
       startleTimer = setTimeout(() => {
@@ -105,7 +113,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       const reaction = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
       if (reaction) {
         landed = true
-        showAfter(REACTION_LOOKS[reaction.trigger])
+        showAfter(options.lookOf(reaction.trigger))
       }
       return
     }
@@ -113,7 +121,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       const reaction = emit(chooser.react({ kind: 'release', thrown: change.thrown === true }, now))
       if (reaction) {
         letGo()
-        hold(REACTION_LOOKS[reaction.trigger].held)
+        hold(options.lookOf(reaction.trigger).held)
       }
       return
     }
@@ -122,10 +130,33 @@ export function usePetReactions(options: PetReactionsOptions) {
       if (previous === 'grabbed')
         chooser.react({ kind: 'release', thrown: false }, now)
       if (!landed)
-        showAfter(grab ? REACTION_LOOKS[grab] : undefined)
+        showAfter(grab ? options.lookOf(grab) : undefined)
       grab = undefined
       landed = false
     }
+  }
+
+  /**
+   * Plays a look from start to end while she stands, for the editor: the startle, the face she has while held, then the
+   * one she has once she stands again. A grab cuts it short.
+   */
+  function perform(look: PackLook) {
+    letGo()
+    const steps: { face: PackFace | undefined, ms: number }[] = [
+      ...(look.startle ? [{ face: look.startle, ms: look.startle.ms }] : []),
+      ...(look.held ? [{ face: look.held, ms: PREVIEW_HELD_MS }] : []),
+    ]
+    const next = (index: number) => {
+      const step = steps[index]
+      if (!step) {
+        previewTimer = undefined
+        showAfter(look)
+        return
+      }
+      hold(step.face)
+      previewTimer = setTimeout(next, step.ms, index + 1)
+    }
+    next(0)
   }
 
   function dispose() {
@@ -133,5 +164,5 @@ export function usePetReactions(options: PetReactionsOptions) {
     clearTimeout(motionTimer)
   }
 
-  return { onGrab, onStateChanged, dispose }
+  return { onGrab, onStateChanged, perform, dispose }
 }

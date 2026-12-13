@@ -3,8 +3,8 @@ import type { ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import { describe, expect, it } from 'vitest'
 
 import { MAX_LINE_LENGTH, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
-import { defaultPack } from './default-pack'
-import { emptyScenario, lineWarning, savableScenario, triggerOf } from './pack-editor'
+import { BUILT_IN_LOOKS, defaultPack } from './default-pack'
+import { cleanLook, emptyScenario, faceWarning, lineWarning, lookOf, savableScenario, setLook, triggerOf } from './pack-editor'
 
 function draft(): ScenarioPack {
   return {
@@ -52,5 +52,42 @@ describe('triggerOf', () => {
     const pack = { ...emptyScenario('New', 'en'), id: 'new' } as ScenarioPack
     triggerOf(pack, 'grab-head').lines.push({ text: 'Hey', weight: 1 })
     expect(triggerOf(pack, 'grab-head').lines).toHaveLength(1)
+  })
+})
+
+describe('looks', () => {
+  it('plays the built-in look until a situation has its own', () => {
+    const pack = draft()
+    expect(lookOf(pack, 'grab-head')).toBe(BUILT_IN_LOOKS['grab-head'])
+    setLook(pack, 'grab-head', { held: { emotion: 'sad' } })
+    expect(lookOf(pack, 'grab-head')).toEqual({ held: { emotion: 'sad' } })
+  })
+
+  it('keeps each variant once, no empty list, and a startle in range', () => {
+    expect(cleanLook({
+      startle: { emotion: 'surprised', ms: 20_000 },
+      held: { emotion: 'happy', variants: ['laugh', 'laugh'] },
+      after: { emotion: 'angry', variants: [], motion: true },
+    })).toEqual({
+      startle: { emotion: 'surprised', ms: 5_000 },
+      held: { emotion: 'happy', variants: ['laugh'] },
+      after: { emotion: 'angry', motion: true },
+    })
+  })
+
+  it('saves a look that the schema takes', () => {
+    const pack = draft()
+    setLook(pack, 'throw', { held: { emotion: 'surprised', variants: ['surprised_b'] } })
+    const saved = savableScenario(pack)
+    expect(saved.triggers.throw?.look).toEqual({ held: { emotion: 'surprised', variants: ['surprised_b'] } })
+    expect('pack' in parseScenarioPack(saved)).toBe(true)
+  })
+
+  it('warns about a face the model lacks', () => {
+    const faces = { happy: ['happy', 'laugh'], relaxed: [] }
+    expect(faceWarning({ emotion: 'happy', variants: ['laugh'] }, faces)).toBeUndefined()
+    expect(faceWarning({ emotion: 'happy', variants: ['wink'] }, faces)).toBe('no-variant')
+    expect(faceWarning({ emotion: 'sad' }, faces)).toBe('no-emotion')
+    expect(faceWarning({ emotion: 'sad' }, undefined)).toBeUndefined()
   })
 })
