@@ -99,6 +99,13 @@ export default {
         'fall': '下落或飞行',
         'land': '落地',
         'not-in-model': '当前模型没有这个名字的片段。',
+        'unused': '未使用',
+        'ask': {
+          title: '删除 {name}？',
+          description: '本包中已没有地方使用这个文件。要从包中删除，还是保留以后再用？',
+          delete: '删除文件',
+          keep: '保留',
+        },
         'error': {
           'too-large': '文件大于 10 MB。',
           'not-vrma': '不是此编辑器能读取的 VRM 动画 (.vrma)。',

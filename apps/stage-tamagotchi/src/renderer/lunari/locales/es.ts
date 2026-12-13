@@ -99,6 +99,13 @@ export default {
         'fall': 'Cayendo o volando',
         'land': 'Aterrizaje',
         'not-in-model': 'El modelo en uso no tiene un clip con este nombre.',
+        'unused': 'sin usar',
+        'ask': {
+          title: '¿Eliminar {name}?',
+          description: 'Nada en este paquete usa ya este archivo. ¿Eliminarlo del paquete o conservarlo para usarlo más tarde?',
+          delete: 'Eliminar el archivo',
+          keep: 'Conservarlo',
+        },
         'error': {
           'too-large': 'El archivo supera los 10 MB.',
           'not-vrma': 'No es una animación VRM (.vrma) que este editor pueda leer.',

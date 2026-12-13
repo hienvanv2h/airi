@@ -19,6 +19,7 @@ import {
   desktopPetPacksImportCommit,
   desktopPetPacksImportPick,
   desktopPetPacksList,
+  desktopPetPacksListFiles,
   desktopPetPacksRead,
   desktopPetPacksReadFile,
   desktopPetPacksRemove,
@@ -124,6 +125,7 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   defineInvokeHandler(context, desktopPetPacksRemove, ({ id }) => packs.remove(id))
   defineInvokeHandler(context, desktopPetPacksReadFile, ({ id, path }) => packs.readFile(id, path))
   defineInvokeHandler(context, desktopPetPacksWriteFile, ({ id, path, data }) => packs.writeFile(id, path, data))
+  defineInvokeHandler(context, desktopPetPacksListFiles, ({ id, folder }) => packs.listFiles(id, folder))
   defineInvokeHandler(context, desktopPetPacksRemoveFile, ({ id, path }) => packs.removeFile(id, path))
   defineInvokeHandler(context, desktopPetPacksRename, ({ id, newId }) => packs.rename(id, newId))
 

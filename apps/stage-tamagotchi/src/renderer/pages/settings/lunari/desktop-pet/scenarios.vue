@@ -2,7 +2,7 @@
 import type { PackFace, PackLine, PackLook, ReactionTrigger } from '../../../../../shared/lunari/desktop-pet-pack'
 
 import { errorMessageFrom } from '@moeru/std'
-import { Button, Callout, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
+import { Button, Callout, Dialog, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -15,7 +15,7 @@ import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
 import { DEFAULT_PACK_ID, PACK_ID_PATTERN, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
-import { MOTION_STATES, motionFilesOf } from '../../../../lunari/desktop-pet/motion-file'
+import { MOTION_STATES, motionFilesOf, motionName } from '../../../../lunari/desktop-pet/motion-file'
 import { lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { TtsUnreachableError, useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
@@ -319,7 +319,10 @@ async function generateVoice(trigger: ReactionTrigger, line: PackLine) {
 
 // === Motions ===
 
-const packMotionFiles = computed(() => draft.value ? motionFilesOf(draft.value) : [])
+const usedMotionFiles = computed(() => draft.value ? motionFilesOf(draft.value) : [])
+/** The files of the pack: those on disk, and those it names, as one that is still being written. */
+const packMotionFiles = computed(() => [...new Set([...motionFiles.files.value, ...usedMotionFiles.value])].sort())
+const unusedMotionFiles = computed(() => motionFiles.files.value.filter(file => !usedMotionFiles.value.includes(file)))
 
 /** Only a landing line plays a motion of its own, for now. */
 function hasLineMotion(trigger: ReactionTrigger) {
@@ -509,6 +512,7 @@ const saveText = computed(() => {
             :key="state"
             :model-value="draft.states[state]"
             :files="packMotionFiles"
+            :unused="unusedMotionFiles"
             :clips="clips"
             :none-label="t('lunari.desktop-pet.scenarios.motion.none-state')"
             :adding="motionFiles.adding.value"
@@ -696,6 +700,7 @@ const saveText = computed(() => {
               v-if="hasLineMotion(trigger)"
               :model-value="line.motion"
               :files="packMotionFiles"
+              :unused="unusedMotionFiles"
               :clips="clips"
               :none-label="t('lunari.desktop-pet.scenarios.motion.none-line')"
               :adding="motionFiles.adding.value"
@@ -731,6 +736,24 @@ const saveText = computed(() => {
         />
       </section>
     </template>
+
+    <Dialog
+      :model-value="!!motionFiles.asking.value"
+      :title="t('lunari.desktop-pet.scenarios.motion.ask.title', { name: motionName(motionFiles.asking.value ?? '') })"
+      :hide-title="false"
+      size="md"
+      @update:model-value="open => !open && motionFiles.keepAsked()"
+    >
+      <div :class="['flex flex-col gap-4', 'pt-2']">
+        <p :class="['text-sm text-neutral-600 dark:text-neutral-300']">
+          {{ t('lunari.desktop-pet.scenarios.motion.ask.description') }}
+        </p>
+        <div :class="['flex justify-end gap-2']">
+          <Button size="sm" variant="secondary" :label="t('lunari.desktop-pet.scenarios.motion.ask.keep')" @click="motionFiles.keepAsked()" />
+          <Button size="sm" icon="i-solar:trash-bin-minimalistic-linear" :label="t('lunari.desktop-pet.scenarios.motion.ask.delete')" @click="motionFiles.deleteAsked()" />
+        </div>
+      </div>
+    </Dialog>
   </div>
 </template>
 

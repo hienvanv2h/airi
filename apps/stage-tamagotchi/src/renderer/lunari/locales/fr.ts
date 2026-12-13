@@ -99,6 +99,13 @@ export default {
         'fall': 'Chute ou vol',
         'land': 'Atterrissage',
         'not-in-model': 'Le modèle utilisé n\'a pas de clip de ce nom.',
+        'unused': 'inutilisé',
+        'ask': {
+          title: 'Supprimer {name} ?',
+          description: 'Plus rien dans ce pack n\'utilise ce fichier. Le supprimer du pack, ou le garder pour plus tard ?',
+          delete: 'Supprimer le fichier',
+          keep: 'Le garder',
+        },
         'error': {
           'too-large': 'Le fichier dépasse 10 Mo.',
           'not-vrma': 'Pas une animation VRM (.vrma) lisible par cet éditeur.',

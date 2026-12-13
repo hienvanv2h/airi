@@ -102,6 +102,13 @@ export default {
         'fall': 'Falling or flying',
         'land': 'Landing',
         'not-in-model': 'The model in use has no clip of this name.',
+        'unused': 'unused',
+        'ask': {
+          title: 'Delete {name}?',
+          description: 'Nothing in this pack uses this file any more. Delete it from the pack, or keep it to use again later?',
+          delete: 'Delete the file',
+          keep: 'Keep it',
+        },
         'error': {
           'too-large': 'The file is larger than 10 MB.',
           'not-vrma': 'Not a VRM animation (.vrma) this editor reads.',

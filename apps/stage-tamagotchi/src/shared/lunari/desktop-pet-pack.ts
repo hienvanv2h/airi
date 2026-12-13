@@ -262,5 +262,7 @@ export const desktopPetPacksImportPick = defineInvokeEventa<PackImportPick>('eve
 export const desktopPetPacksImportCommit = defineInvokeEventa<string | undefined, { token: string, mode: 'replace' | 'copy' | 'drop' }>('eventa:invoke:lunari:desktop-pet:packs:import-commit')
 /** Gives a pack another id: its folder and its scenario follow. Refused when the id is taken. */
 export const desktopPetPacksRename = defineInvokeEventa<void, { id: string, newId: string }>('eventa:invoke:lunari:desktop-pet:packs:rename')
+/** The files in a folder of a pack, used or not, as paths such as `motions/a.vrma`. */
+export const desktopPetPacksListFiles = defineInvokeEventa<string[], { id: string, folder: 'voices' | 'motions' }>('eventa:invoke:lunari:desktop-pet:packs:list-files')
 /** Deletes a file of a pack; a file that is not there is fine. */
 export const desktopPetPacksRemoveFile = defineInvokeEventa<void, { id: string, path: string }>('eventa:invoke:lunari:desktop-pet:packs:remove-file')

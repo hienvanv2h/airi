@@ -86,7 +86,11 @@ describe('createPackStore', () => {
     await expect(store.writeFile('luna', 'voices/a.txt', new Uint8Array(1))).rejects.toThrow()
     await expect(store.writeFile('luna', 'voices/big.wav', new Uint8Array(6 * 1024 * 1024))).rejects.toThrow(/MB/)
     await expect(store.writeFile('nobody', 'voices/a.wav', new Uint8Array(1))).rejects.toThrow(/no pack/)
+    await store.writeFile('luna', 'motions/b.vrma', new Uint8Array([1]))
+    expect(await store.listFiles('luna', 'voices')).toEqual(['voices/a.wav'])
+    expect(await store.listFiles('luna', 'motions')).toEqual(['motions/b.vrma'])
     await store.removeFile('luna', 'voices/a.wav')
+    expect(await store.listFiles('luna', 'voices')).toEqual([])
     await expect(store.readFile('luna', 'voices/a.wav')).rejects.toThrow()
     // A file that is gone already is fine; a path a pack cannot hold is not.
     await store.removeFile('luna', 'voices/a.wav')

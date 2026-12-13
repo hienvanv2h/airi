@@ -169,6 +169,12 @@ export function createPackStore(root: string) {
       await writeFile(file, data)
     },
 
+    /** The files a folder of a pack holds, used or not; a pack without the folder has none. */
+    async listFiles(id: string, folder: 'voices' | 'motions') {
+      const names = await readdir(join(dirOf(id), folder)).catch(() => [] as string[])
+      return names.map(name => `${folder}/${name}`).filter(isPackFilePath).sort()
+    },
+
     async removeFile(id: string, path: string) {
       await rm(fileOf(id, path), { force: true })
     },

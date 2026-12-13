@@ -14,6 +14,8 @@ const props = defineProps<{
   modelValue: string | undefined
   /** The `.vrma` files of the pack. */
   files: string[]
+  /** The files of the pack nothing uses, marked as such. */
+  unused?: string[]
   /** The clips of the model on stage; undefined while unknown. */
   clips?: string[]
   /** The label of the choice of no motion, which means something else to each caller. */
@@ -41,7 +43,7 @@ const options = computed(() => {
   const clips = current && !isPackMotionFile(current) && !known.includes(current) ? [...known, current] : known
   return [
     { groupLabel: '', children: [{ label: props.noneLabel, value: NONE }] },
-    ...(files.length ? [{ groupLabel: t('lunari.desktop-pet.scenarios.motion.pack'), children: files.map(file => ({ label: motionName(file), value: file })) }] : []),
+    ...(files.length ? [{ groupLabel: t('lunari.desktop-pet.scenarios.motion.pack'), children: files.map(file => ({ label: props.unused?.includes(file) ? `${motionName(file)} · ${t('lunari.desktop-pet.scenarios.motion.unused')}` : motionName(file), value: file })) }] : []),
     ...(clips.length ? [{ groupLabel: t('lunari.desktop-pet.scenarios.motion.model'), children: clips.map(clip => ({ label: clip, value: clip })) }] : []),
   ]
 })

@@ -99,6 +99,13 @@ export default {
         'fall': 'Đang rơi hoặc bay',
         'land': 'Chạm đất',
         'not-in-model': 'Model đang dùng không có clip tên này.',
+        'unused': 'không dùng',
+        'ask': {
+          title: 'Xóa {name}?',
+          description: 'File này không còn được dùng ở đâu trong gói. Xóa hẳn khỏi gói, hay giữ lại để dùng sau?',
+          delete: 'Xóa file',
+          keep: 'Giữ lại',
+        },
         'error': {
           'too-large': 'File lớn hơn 10 MB.',
           'not-vrma': 'Không phải animation VRM (.vrma) mà trình soạn thảo đọc được.',

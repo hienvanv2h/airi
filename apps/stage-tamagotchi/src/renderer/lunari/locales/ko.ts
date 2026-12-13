@@ -99,6 +99,13 @@ export default {
         'fall': '떨어지거나 날아감',
         'land': '착지',
         'not-in-model': '사용 중인 모델에 이 이름의 클립이 없습니다.',
+        'unused': '사용 안 함',
+        'ask': {
+          title: '{name}을(를) 삭제할까요?',
+          description: '이 팩에서 더 이상 이 파일을 사용하지 않습니다. 팩에서 삭제할까요, 나중에 쓰도록 남겨 둘까요?',
+          delete: '파일 삭제',
+          keep: '남겨 두기',
+        },
         'error': {
           'too-large': '파일이 10 MB보다 큽니다.',
           'not-vrma': '이 편집기가 읽을 수 있는 VRM 애니메이션(.vrma)이 아닙니다.',
