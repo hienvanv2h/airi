@@ -84,7 +84,7 @@ export default {
       'warning': { 'empty': 'Une réplique vide n’est pas enregistrée.', 'too-long': 'Plus de 300 caractères : non enregistrée.' },
       'line-face': {
         title: 'Visage en la disant',
-        none: 'Comme la situation',
+        none: 'Comme la situation',
       },
       'motion': {
         'title': 'Mouvement',

@@ -84,7 +84,7 @@ export default {
       'warning': { 'empty': '空台词不会保存。', 'too-long': '超过 300 个字符：不会保存。' },
       'line-face': {
         title: '说这句时的表情',
-        none: '跟随情况',
+        none: '跟随情况',
       },
       'motion': {
         'title': '动作',

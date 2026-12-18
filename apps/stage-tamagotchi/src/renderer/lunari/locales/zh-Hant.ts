@@ -84,7 +84,7 @@ export default {
       'warning': { 'empty': '空台詞不會儲存。', 'too-long': '超過 300 個字元：不會儲存。' },
       'line-face': {
         title: '說這句時的表情',
-        none: '跟隨情況',
+        none: '跟隨情況',
       },
       'motion': {
         'title': '動作',

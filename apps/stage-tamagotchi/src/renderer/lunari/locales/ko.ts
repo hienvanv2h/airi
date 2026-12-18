@@ -84,7 +84,7 @@ export default {
       'warning': { 'empty': '빈 대사는 저장되지 않습니다.', 'too-long': '300자를 넘습니다: 저장되지 않습니다.' },
       'line-face': {
         title: '이 대사를 할 때 표정',
-        none: '상황 따름',
+        none: '상황 따름',
       },
       'motion': {
         'title': '모션',

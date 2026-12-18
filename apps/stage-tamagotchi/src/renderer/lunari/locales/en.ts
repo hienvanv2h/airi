@@ -87,7 +87,7 @@ export default {
       'warning': { 'empty': 'An empty line is not saved.', 'too-long': 'Longer than 300 characters: not saved.' },
       'line-face': {
         title: 'Face while saying it',
-        none: 'As the situation',
+        none: 'As the situation',
       },
       'motion': {
         'title': 'Motion',
