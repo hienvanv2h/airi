@@ -97,7 +97,7 @@ export default {
         'model': 'The model',
         'add': 'Add a .vrma file',
         'body': 'Body motions',
-        'body-help': 'Held while the character is held, held while it falls or flies, and played once as it lands. A landing line with a motion of its own plays that instead of Landing.',
+        'body-help': 'Held while the character is held, held while it falls or flies, and played once as it lands. A line with a motion of its own plays it instead: a grab line in place of Held, a throw line in place of Falling or flying, a landing line in place of Landing.',
         'hang': 'Held',
         'fall': 'Falling or flying',
         'land': 'Landing',

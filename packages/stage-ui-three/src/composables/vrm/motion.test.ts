@@ -195,6 +195,18 @@ describe('useVRMMotion', () => {
     expect(motion.currentClip.value).toBe('lunari-fall')
   })
 
+  it('holds a clip with a fade given by the caller, at once', () => {
+    const { motion, weightOf, step } = setup(metadata)
+    motion.hold(metadata.think, 'think')
+    step(0.6)
+    // A model clip with the default 0.5 s fade, straight from another held clip.
+    motion.hold(['arms_crossed'], 'lunari', 0.1)
+    step(0.1)
+    expect(weightOf('arms_crossed')).toBe(1)
+    expect(weightOf('thinking')).toBeCloseTo(0, 5)
+    expect(weightOf('breathing')).toBe(0)
+  })
+
   it('holds and plays clips added after it was made', () => {
     const { motion, step } = setup(metadata)
     motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true })

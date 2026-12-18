@@ -231,7 +231,7 @@ function setLineFace(line: PackLine, face: PackFace | undefined) {
 }
 
 function previewLine(trigger: ReactionTrigger, line: PackLine) {
-  editor.preview(line, withLineFace(lookOfTrigger(trigger), trigger, line.expression))
+  editor.preview(line, withLineFace(lookOfTrigger(trigger), trigger, line.expression), trigger)
 }
 
 function linesOf(trigger: ReactionTrigger): PackLine[] {
@@ -323,11 +323,6 @@ const usedMotionFiles = computed(() => draft.value ? motionFilesOf(draft.value) 
 /** The files of the pack: those on disk, and those it names, as one that is still being written. */
 const packMotionFiles = computed(() => [...new Set([...motionFiles.files.value, ...usedMotionFiles.value])].sort())
 const unusedMotionFiles = computed(() => motionFiles.files.value.filter(file => !usedMotionFiles.value.includes(file)))
-
-/** Only a landing line plays a motion of its own, for now. */
-function hasLineMotion(trigger: ReactionTrigger) {
-  return trigger === 'land-soft' || trigger === 'land-hard'
-}
 
 /** Where a motion goes: a state of the pack, or a line. */
 type MotionTarget = { state: typeof MOTION_STATES[number] } | { line: PackLine }
@@ -697,7 +692,6 @@ const saveText = computed(() => {
               <VowelStrip :track="voiceInfoOf(line)!.track" />
             </div>
             <MotionSelect
-              v-if="hasLineMotion(trigger)"
               :model-value="line.motion"
               :files="packMotionFiles"
               :unused="unusedMotionFiles"

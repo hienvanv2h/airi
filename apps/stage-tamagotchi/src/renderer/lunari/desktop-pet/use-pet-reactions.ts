@@ -25,8 +25,10 @@ export interface SaidLine {
 
 /** The body motions of the pack, by moment. */
 export interface ReactionMotions {
-  hang: () => void
-  fall: () => void
+  /** Holds the motion of the grab line, else the pack's. */
+  hang: (lineMotion?: string) => void
+  /** Holds the motion of the throw line, else the pack's. */
+  fall: (lineMotion?: string) => void
   /** Plays the motion of the landing line, else the pack's; false when none plays. */
   land: (lineMotion?: string) => boolean
   rest: () => void
@@ -107,7 +109,6 @@ export function usePetReactions(options: PetReactionsOptions) {
     return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), motion: said?.motion }
   }
 
-  /** She was grabbed by a zone: a drag has started. */
   /** She stands on the floor: her motion, then the look she has once she stands. */
   function stand(look: PackLook | undefined, motion: string | undefined) {
     const bodyMoves = options.motions?.land(motion) ?? false
@@ -115,12 +116,13 @@ export function usePetReactions(options: PetReactionsOptions) {
       showAfter(look, bodyMoves)
   }
 
+  /** She was grabbed by a zone: a drag has started. */
   function onGrab(zone: DesktopPetZone) {
     letGo()
     landed = false
     afterBounce = undefined
-    options.motions?.hang()
     const emitted = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
+    options.motions?.hang(emitted?.motion)
     if (!emitted)
       return
     grab = emitted.reaction.trigger
@@ -158,10 +160,11 @@ export function usePetReactions(options: PetReactionsOptions) {
         stand(after.look, after.motion)
       return
     }
-    if (change.state === 'falling')
+    if (change.state === 'falling' && previous !== 'grabbed')
       options.motions?.fall()
     if (change.state === 'falling' && previous === 'grabbed') {
       const emitted = emit(chooser.react({ kind: 'release', thrown: change.thrown === true }, now))
+      options.motions?.fall(emitted?.motion)
       if (emitted) {
         letGo()
         hold(emitted.look.held)
@@ -187,9 +190,14 @@ export function usePetReactions(options: PetReactionsOptions) {
 
   /**
    * Plays a look from start to end while she stands, for the editor: the startle, the face she has while held, then the
-   * one she has once she stands again, with the motion of the line if it has one. A grab cuts it short.
+   * one she has once she stands again, with the motion of a landing line if it has one. A grab cuts it short.
+   *
+   * @param look - The look to play.
+   * @param lineMotion - The motion of a landing line, played once she stands.
+   * @param bodyMoves - A motion of the line plays already, as the editor holds the one of a grab or throw line, so the
+   * model's own clip for the emotion waits.
    */
-  function perform(look: PackLook, lineMotion?: string) {
+  function perform(look: PackLook, lineMotion?: string, bodyMoves = false) {
     letGo()
     const steps: { face: PackFace | undefined, ms: number }[] = [
       ...(look.startle ? [{ face: look.startle, ms: look.startle.ms }] : []),
@@ -199,7 +207,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       const step = steps[index]
       if (!step) {
         previewTimer = undefined
-        showAfter(look, lineMotion ? options.motions?.land(lineMotion) : false)
+        showAfter(look, lineMotion ? options.motions?.land(lineMotion) : bodyMoves)
         return
       }
       hold(step.face)

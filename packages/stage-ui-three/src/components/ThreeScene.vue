@@ -1007,7 +1007,8 @@ defineExpose({
   motionClips: computed<string[]>(() => modelRef.value?.motionClips ?? []),
   currentMotion: computed(() => modelRef.value?.currentMotion ?? null),
   playMotion: (name: string) => modelRef.value?.playMotion(name) ?? false,
-  holdMotion: (names?: string[], tag?: string) => modelRef.value?.holdMotion(names, tag) ?? false,
+  // lunari:desktop-pet — `fade` overrides the clip's own fade in.
+  holdMotion: (names?: string[], tag?: string, fade?: number) => modelRef.value?.holdMotion(names, tag, fade) ?? false,
   releaseMotion: (tag?: string) => {
     modelRef.value?.releaseMotion(tag)
   },

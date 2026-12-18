@@ -94,7 +94,7 @@ export default {
         'model': 'Model',
         'add': 'Thêm file .vrma',
         'body': 'Chuyển động của thân',
-        'body-help': 'Giữ trong lúc nhân vật bị xách, giữ trong lúc rơi hoặc bay, và chạy một lần khi chạm đất. Câu tiếp đất có chuyển động riêng thì chạy cái đó thay cho Chạm đất.',
+        'body-help': 'Giữ trong lúc nhân vật bị xách, giữ trong lúc rơi hoặc bay, và chạy một lần khi chạm đất. Câu có chuyển động riêng thì chạy cái đó thay thế: câu nắm thay Bị xách, câu ném thay Đang rơi hoặc bay, câu tiếp đất thay Chạm đất.',
         'hang': 'Bị xách',
         'fall': 'Đang rơi hoặc bay',
         'land': 'Chạm đất',

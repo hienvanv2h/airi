@@ -1222,9 +1222,10 @@ defineExpose({
   /**
    * Holds one of the clips, or of the model's think clips when omitted, until releaseMotion.
    * `tag` names the holder; releaseMotion(tag) only ends that holder's clip.
+   * `fade` (lunari:desktop-pet) fades in over that many seconds in place of the clip's own fade.
    */
-  holdMotion(names?: string[], tag?: string) {
-    return vrmMotion.value?.hold(names ?? vrmMotion.value.thinkClips, tag) ?? false
+  holdMotion(names?: string[], tag?: string, fade?: number) {
+    return vrmMotion.value?.hold(names ?? vrmMotion.value.thinkClips, tag, fade) ?? false
   },
   /** Fades a held clip back to the base idle; with a tag, only that holder's clip. */
   releaseMotion(tag?: string) {

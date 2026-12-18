@@ -6,7 +6,7 @@
  */
 import type { Ref } from 'vue'
 
-import type { PackLine, PackLook, PackSummary, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import type { PackLine, PackLook, PackSummary, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import type { LineLanguage } from './default-pack'
 import type { PetChannelMessage } from './pet-channel'
 
@@ -217,12 +217,13 @@ export function usePackEditor(options: PackEditorOptions) {
   }
 
   /** Plays a line of the pack open on her, as it stands in the editor. */
-  function preview(line: PackLine | undefined, look?: PackLook) {
+  function preview(line: PackLine | undefined, look?: PackLook, trigger?: ReactionTrigger) {
     post({
       type: 'preview-line',
       packId: editingId.value,
       line: line ? { ...plain(line), text: line.text.trim() } : undefined,
       look: look ? plain(look) : undefined,
+      trigger,
     })
   }
 

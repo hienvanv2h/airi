@@ -128,7 +128,10 @@ export const packLineSchema = object({
    * or for a landing the one once she stands.
    */
   expression: optional(packFaceSchema),
-  /** A body motion while the line is said: for now only a landing line plays it, once she stands. */
+  /**
+   * A body motion while the line is said, in place of the pack's: a grab line holds it while she is held, a throw line
+   * while she flies, a landing line plays it once as she stands.
+   */
   motion: optional(packMotionSchema),
   weight: optional(pipe(number(), minValue(0)), 1),
 })

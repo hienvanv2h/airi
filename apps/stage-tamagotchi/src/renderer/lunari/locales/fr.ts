@@ -94,7 +94,7 @@ export default {
         'model': 'Le modèle',
         'add': 'Ajouter un fichier .vrma',
         'body': 'Mouvements du corps',
-        'body-help': 'Maintenu pendant que le personnage est tenu, pendant qu\'il tombe ou vole, et joué une fois à l\'atterrissage. Une réplique d\'atterrissage avec son propre mouvement joue celui-ci à la place d\'Atterrissage.',
+        'body-help': 'Maintenu pendant que le personnage est tenu, pendant qu\'il tombe ou vole, et joué une fois à l\'atterrissage. Une réplique avec son propre mouvement joue celui-ci à la place : une réplique de prise à la place de Tenu, une de lancer à la place de Chute ou vol, une d\'atterrissage à la place d\'Atterrissage.',
         'hang': 'Tenu',
         'fall': 'Chute ou vol',
         'land': 'Atterrissage',

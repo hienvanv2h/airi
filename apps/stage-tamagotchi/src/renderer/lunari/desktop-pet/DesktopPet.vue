@@ -184,14 +184,21 @@ watch(petMessage, async (message) => {
   }
   if (message?.type !== 'preview-line')
     return
-  const { packId, line, look } = message
+  const { packId, line, look, trigger } = message
   if (bubble.aiActive.value)
     return
   // A face shows only while she stands: held or flying, her face is the one of the drag.
   if (look && motionState === 'idle') {
-    if (line?.motion)
+    const lands = !trigger || trigger === 'land-soft' || trigger === 'land-hard'
+    if (line?.motion && lands) {
       await packMotions.prepareLinePreview(packId, line.motion)
-    reactions.perform(look, line?.motion)
+      reactions.perform(look, line.motion)
+    }
+    else {
+      // The motion of a grab or a throw line is held a while, as the editor shows Held or Falling.
+      const moves = line?.motion ? await packMotions.previewState(packId, trigger === 'throw' ? 'fall' : 'hang', line.motion) : false
+      reactions.perform(look, undefined, moves)
+    }
   }
   if (!line)
     return

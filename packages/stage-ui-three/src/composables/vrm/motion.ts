@@ -118,23 +118,24 @@ export function useVRMMotion(
    * the next clip fades in. A straight cross-fade blends each bone's rotation from one pose to
    * the other, and between two arm poses (a hand at the cheek, a sleeve over the mouth) that
    * path can sweep a hand through the body; each clip's way in from and out to the base is
-   * posed, so it is clear. A clip with its own fade (a startle) still starts at once.
+   * posed, so it is clear. A clip with its own fade (a startle) still starts at once, and so
+   * does one given a `duration` (lunari:desktop-pet).
    */
-  function fadeTo(name: string, restart: boolean, duration = fadeOf(name)) {
+  function fadeTo(name: string, restart: boolean, duration?: number) {
     pending = undefined
     const from = currentClip.value
     if (via > 0 && current && from !== undefined && from !== name && !baseSet.has(from) && !baseSet.has(name)
-      && !clipFades.has(name) && named.has(name)) {
+      && !clipFades.has(name) && duration === undefined && named.has(name)) {
       const base = pick(baseNames)
       if (base && crossFade(base, false, via)) {
-        pending = { name, restart, duration }
+        pending = { name, restart, duration: fadeOf(name) }
         pendingIn = via
         // Callers see the clip they asked for; the base is only on the way.
         currentClip.value = name
         return true
       }
     }
-    return crossFade(name, restart, duration)
+    return crossFade(name, restart, duration ?? fadeOf(name))
   }
 
   function crossFade(name: string, restart: boolean, duration: number) {
@@ -188,15 +189,18 @@ export function useVRMMotion(
 
   /**
    * Plays one of the clips until release(); fidgets wait meanwhile.
+   * @param names The clips to pick from.
    * @param tag The holder; release(tag) only ends a hold with the same tag.
+   * @param fade Seconds to fade in, in place of the clip's own fade, straight from what plays now
+   * (lunari:desktop-pet: a pose that must show at once, such as flying when thrown).
    */
-  function hold(names: readonly string[], tag?: string) {
+  function hold(names: readonly string[], tag?: string, fade?: number) {
     const name = pick(names.filter(name => named.has(name)))
     if (!name)
       return false
     mode.value = 'hold'
     holdTag = tag
-    return fadeTo(name, true)
+    return fadeTo(name, true, fade)
   }
 
   /** Fades a held clip back to the base. With a tag, only that holder's clip. */

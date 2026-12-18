@@ -1,6 +1,6 @@
 /**
- * The body motions of the pack in use: `hang` while she is held, `fall` while she falls or flies, and once she lands
- * the motion of the landing line, else `land`. A motion is a `.vrma` file of the pack, turned into a clip of the model
+ * The body motions of the pack in use: while she is held the motion of the grab line she said, else `hang`; while she
+ * falls or flies the motion of the throw line, else `fall`; once she lands the motion of the landing line, else `land`. A motion is a `.vrma` file of the pack, turned into a clip of the model
  * on stage, or a clip the model carries.
  *
  * A clip is bound to its model, so the clips are made again for each model and each pack.
@@ -9,7 +9,7 @@ import type { ThreeScene } from '@proj-airi/stage-ui-three'
 import type { AnimationClip } from 'three'
 import type { Ref } from 'vue'
 
-import type { ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import type { ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import type { StageVrm } from './vrm-types'
 
 import { useLogg } from '@guiiai/logg'
@@ -18,7 +18,7 @@ import { clipFromVRMAnimation, loadVRMAnimation } from '@proj-airi/stage-ui-thre
 import { VectorKeyframeTrack } from 'three'
 import { watch } from 'vue'
 
-import { desktopPetPacksReadFile, isPackMotionFile } from '../../../shared/lunari/desktop-pet-pack'
+import { desktopPetPacksReadFile, isPackMotionFile, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
 
 type Stage = InstanceType<typeof ThreeScene>
 
@@ -86,6 +86,13 @@ export function usePackMotions(options: PackMotionsOptions) {
 
   const keyOf = (usage: Usage, motion: string) => `${usage}:${motion}`
 
+  /** A grab line plays its motion while she is held, a throw line while she flies, a landing line once she stands. */
+  function usageOfLine(trigger: ReactionTrigger): Usage {
+    if (trigger === 'throw')
+      return 'fall'
+    return trigger === 'land-soft' || trigger === 'land-hard' ? 'once' : 'hang'
+  }
+
   /** The motions of the pack, each with what it is used for. */
   function wanted(pack: ScenarioPack): [Usage, string][] {
     const list: [Usage, string][] = []
@@ -95,10 +102,10 @@ export function usePackMotions(options: PackMotionsOptions) {
       list.push(['fall', pack.states.fall])
     if (pack.states.land)
       list.push(['once', pack.states.land])
-    for (const trigger of ['land-soft', 'land-hard'] as const) {
+    for (const trigger of REACTION_TRIGGERS) {
       for (const line of pack.triggers[trigger]?.lines ?? []) {
         if (line.motion)
-          list.push(['once', line.motion])
+          list.push([usageOfLine(trigger), line.motion])
       }
     }
     return list
@@ -168,25 +175,37 @@ export function usePackMotions(options: PackMotionsOptions) {
     void build()
   }
 
-  function hold(usage: 'hang' | 'fall') {
-    const motion = options.pack.value.states[usage]
-    const clip = motion && playable.get(keyOf(usage, motion))
-    if (!clip)
-      return false
-    clearTimeout(onceTimer)
-    const held = options.stage()?.holdMotion([clip.name], TAG_HELD) ?? false
-    log.debug(`motion ${usage}: ${clip.name}${held ? '' : ' (refused)'}`)
-    return held
+  /**
+   * How fast a held motion comes in: a fall or a flight is short, so its pose shows at once, even
+   * from a clip of the model whose own fade is long; otherwise the clip's own fade.
+   */
+  function fadeOf(usage: 'hang' | 'fall') {
+    return usage === 'fall' ? FALL_CLIP_FADE : undefined
   }
 
-  /** She is held: her `hang` motion, if the pack has one. */
-  function hang() {
-    return hold('hang')
+  /** Holds the motion of the line, else the one of the pack for the state; neither, and she keeps what she does. */
+  function hold(usage: 'hang' | 'fall', lineMotion?: string) {
+    for (const motion of [lineMotion, options.pack.value.states[usage]]) {
+      const clip = motion && playable.get(keyOf(usage, motion))
+      if (!clip)
+        continue
+      clearTimeout(onceTimer)
+      const held = options.stage()?.holdMotion([clip.name], TAG_HELD, fadeOf(usage)) ?? false
+      log.debug(`motion ${usage}: ${clip.name}${held ? '' : ' (refused)'}`)
+      if (held)
+        return true
+    }
+    return false
   }
 
-  /** She falls or flies: her `fall` motion, if the pack has one. */
-  function fall() {
-    return hold('fall')
+  /** She is held: the motion of the grab line she said, else her `hang` motion, if the pack has one. */
+  function hang(lineMotion?: string) {
+    return hold('hang', lineMotion)
+  }
+
+  /** She falls or flies: the motion of the throw line she said, else her `fall` motion, if the pack has one. */
+  function fall(lineMotion?: string) {
+    return hold('fall', lineMotion)
   }
 
   /** Plays a clip once: held, then let go by time, since a looping clip played once would become her idle. */
@@ -258,7 +277,7 @@ export function usePackMotions(options: PackMotionsOptions) {
     if (state === 'land')
       return playOnce(clip)
     clearTimeout(onceTimer)
-    if (!stage.holdMotion([clip.name], TAG_HELD))
+    if (!stage.holdMotion([clip.name], TAG_HELD, fadeOf(state)))
       return false
     onceTimer = setTimeout(() => options.stage()?.releaseMotion(TAG_HELD), PREVIEW_HOLD_MS)
     return true

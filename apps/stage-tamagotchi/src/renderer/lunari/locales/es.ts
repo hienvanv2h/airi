@@ -94,7 +94,7 @@ export default {
         'model': 'El modelo',
         'add': 'Añadir un archivo .vrma',
         'body': 'Movimientos del cuerpo',
-        'body-help': 'Se mantiene mientras el personaje está sujeto, mientras cae o vuela, y se reproduce una vez al aterrizar. Una línea de aterrizaje con movimiento propio reproduce ese en lugar de Aterrizaje.',
+        'body-help': 'Se mantiene mientras el personaje está sujeto, mientras cae o vuela, y se reproduce una vez al aterrizar. Una línea con movimiento propio reproduce ese en su lugar: una de agarre en lugar de Sujeto, una de lanzamiento en lugar de Cayendo o volando, una de aterrizaje en lugar de Aterrizaje.',
         'hang': 'Sujeto',
         'fall': 'Cayendo o volando',
         'land': 'Aterrizaje',
