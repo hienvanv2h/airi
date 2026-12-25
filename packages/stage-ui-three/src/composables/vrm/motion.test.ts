@@ -178,4 +178,53 @@ describe('useVRMMotion', () => {
     expect(motion.hold(['nope'])).toBe(false)
     expect(motion.currentClip.value).toBe('breathing')
   })
+
+  // #region lunari:desktop-pet
+  it('moves at once between added clips that have a fade of their own', () => {
+    const { motion, weightOf, step } = setup(metadata)
+    motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true, fade: 0.1 })
+    motion.addClip('lunari-fall', clip('lunari-fall', 2), { loop: true, fade: 0.1 })
+    step(1)
+    motion.hold(['lunari-hang'], 'lunari')
+    step(1)
+    expect(weightOf('breathing')).toBe(0)
+    motion.hold(['lunari-fall'], 'lunari')
+    step(0.3)
+    // No way back through the base between them.
+    expect(weightOf('breathing')).toBe(0)
+    expect(motion.currentClip.value).toBe('lunari-fall')
+  })
+
+  it('holds a clip with a fade given by the caller, at once', () => {
+    const { motion, weightOf, step } = setup(metadata)
+    motion.hold(metadata.think, 'think')
+    step(0.6)
+    // A model clip with the default 0.5 s fade, straight from another held clip.
+    motion.hold(['arms_crossed'], 'lunari', 0.1)
+    step(0.1)
+    expect(weightOf('arms_crossed')).toBe(1)
+    expect(weightOf('thinking')).toBeCloseTo(0, 5)
+    expect(weightOf('breathing')).toBe(0)
+  })
+
+  it('holds and plays clips added after it was made', () => {
+    const { motion, step } = setup(metadata)
+    motion.addClip('lunari-hang', clip('lunari-hang', 2), { loop: true })
+    expect(motion.hold(['lunari-hang'], 'lunari')).toBe(true)
+    step(3)
+    // A looping clip stays past its own length while held.
+    expect(motion.currentClip.value).toBe('lunari-hang')
+    motion.release('lunari')
+    step(1)
+    expect(motion.currentClip.value).toBe('breathing')
+
+    motion.addClip('lunari-land', clip('lunari-land', 2))
+    expect(motion.play('lunari-land')).toBe(true)
+    expect(motion.mode.value).toBe('fidget')
+    step(2.5)
+    // A one-shot clip fades back to the base by itself.
+    expect(motion.currentClip.value).toBe('breathing')
+    expect(motion.mode.value).toBe('base')
+  })
+  // #endregion lunari:desktop-pet
 })

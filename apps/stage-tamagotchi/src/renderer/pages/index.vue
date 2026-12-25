@@ -51,6 +51,7 @@ import { usePushToTalkShortcut } from '../composables/use-push-to-talk-shortcut'
 import { useScreenAmbientLight } from '../composables/use-screen-ambient-light'
 import { stageOpaqueAttribute } from '../composables/use-stage-painted-mask'
 import { lunariPointerHeld } from '../lunari/shared/pointer-hold'
+import { lunariStageClickThrough, lunariStageResizeLocked, lunariStageUiHidden } from '../lunari/shared/stage-ui'
 import { useControlsIslandStore } from '../stores/controls-island'
 import { useFullscreenStore } from '../stores/fullscreen'
 import { useStageWindowLifecycleStore } from '../stores/stage-window-lifecycle'
@@ -630,7 +631,9 @@ function handleFadeOnHoverInteractionChange() {
   // Waiting for the debounce on the way in would leave the button click-through for
   // 250ms, which the pixel hit test reads as blank canvas and passes to the app below.
   const insideControls = !isOutside.value || !isOutsideFor250Ms.value
-  const nearBorder = isAroundWindowBorder.value || isAroundWindowBorderFor250Ms.value
+  // #region lunari:desktop-pet — the companion lets clicks through near the edges too; she is never resized by hand
+  const nearBorder = !lunariStageClickThrough.value && (isAroundWindowBorder.value || isAroundWindowBorderFor250Ms.value)
+  // #endregion lunari:desktop-pet
 
   if (insideControls || nearBorder) {
     // Inside interactive controls or near resize border: do NOT ignore events
@@ -640,7 +643,9 @@ function handleFadeOnHoverInteractionChange() {
   }
   else {
     const interaction = resolveFadeOnHoverInteraction({
-      alwaysOnTop: alwaysOnTop.value,
+      // #region lunari:desktop-pet — the companion lets clicks on empty pixels through, pinned or not
+      alwaysOnTop: alwaysOnTop.value || lunariStageClickThrough.value,
+      // #endregion lunari:desktop-pet
       cursorInsideWindow: !isOutsideWindow.value,
       // NOTICE:
       // On native Wayland the polled cursor position can stick stale (#2521),
@@ -668,6 +673,9 @@ watch(
 // #region lunari:core
 watch(lunariPointerHeld, handleFadeOnHoverInteractionChange)
 // #endregion lunari:core
+// #region lunari:desktop-pet
+watch(lunariStageClickThrough, handleFadeOnHoverInteractionChange)
+// #endregion lunari:desktop-pet
 
 useModelSettingsRuntimeOwner({
   ownerInstanceId: modelSettingsRuntimeOwnerInstanceId,
@@ -720,7 +728,8 @@ const cursorPosition = computed(() => ({
     relative z-2 h-full overflow-hidden rounded-xl
     transition="opacity duration-500 ease-in-out"
   >
-    <div v-show="!settingsStore.streamerMode && !fullscreenActive" ref="authStatusElement" :class="['absolute left-1/2 top-3 z-40 w-fit -translate-x-1/2']">
+    <!-- lunari:desktop-pet — `!lunariStageUiHidden`: the desktop companion hides this island until a click on her -->
+    <div v-show="!settingsStore.streamerMode && !fullscreenActive && !lunariStageUiHidden" ref="authStatusElement" :class="['absolute left-1/2 top-3 z-40 w-fit -translate-x-1/2']">
       <AuthStatusIsland />
     </div>
     <!-- Stage is always in DOM so TresCanvas can measure dimensions -->
@@ -767,14 +776,15 @@ const cursorPosition = computed(() => ({
           @manage-characters="openSettings({ route: '/settings/airi-card' })"
         />
         <!-- #region lunari:core -->
-        <LunariStageHost :stage="widgetStageRef" />
+        <LunariStageHost :stage="widgetStageRef" :controls-island="controlsIslandRef" />
         <!-- #endregion lunari:core -->
         <!--
           The line of the chat magnet runs over the character and under the Controls Island. It has no opaque marker: the
           marker covers the whole box of an element, and this box is the whole window.
         -->
         <ChatMagnetFrame v-if="!fullscreenActive" :magnet="chatMagnet" />
-        <div v-show="!fullscreenActive">
+        <!-- lunari:desktop-pet — `!lunariStageUiHidden`: the desktop companion hides this island until a click on her -->
+        <div v-show="!fullscreenActive && !lunariStageUiHidden">
           <ControlsIslandRoot :frozen="controlsIslandInteractionActive">
             <ControlsIsland
               ref="controlsIslandRef"
@@ -842,8 +852,9 @@ const cursorPosition = computed(() => ({
       </div>
     </div>
   </Transition>
+  <!-- lunari:desktop-pet — `!lunariStageResizeLocked`: the companion locks the size, so no edge resizes it -->
   <WindowResizeBorder
-    :shown="(isAroundWindowBorder || isAroundWindowBorderFor250Ms) && !isLoading && !fullscreenActive && !chatMagnet.busy.value"
+    :shown="(isAroundWindowBorder || isAroundWindowBorderFor250Ms) && !isLoading && !fullscreenActive && !chatMagnet.busy.value && !lunariStageResizeLocked"
     :class="['rounded-2xl']"
   />
   <!--

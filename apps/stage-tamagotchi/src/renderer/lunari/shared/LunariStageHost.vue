@@ -7,14 +7,20 @@
  */
 import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 
+import type { CompanionIsland } from '../desktop-pet/use-companion-mode'
+
 import { useLogg } from '@guiiai/logg'
 import { watch } from 'vue'
+
+import DesktopPet from '../desktop-pet/DesktopPet.vue'
 
 import { useLunariModuleEnabled } from './settings'
 
 const props = defineProps<{
   /** The stage of the page. It is undefined until the stage mounts. */
   stage?: InstanceType<typeof WidgetStage>
+  /** The controls island of the page, so a module that hides it can tell when the user works with it. */
+  controlsIsland?: CompanionIsland
 }>()
 
 const log = useLogg('lunari:stage-host').useGlobalConfig()
@@ -30,5 +36,5 @@ watch(() => props.stage?.vrmViewer() !== undefined, (available) => {
 
 <template>
   <!-- The stage parts of the lunari modules mount here, each behind its own switch. -->
-  <div v-if="desktopPetEnabled" hidden data-lunari-module="desktop-pet" />
+  <DesktopPet v-if="desktopPetEnabled" :stage="props.stage" :controls-island="props.controlsIsland" />
 </template>

@@ -10,7 +10,7 @@
 import type { VRM } from '@pixiv/three-vrm'
 import type { PresenceBubblePalette, PresenceBubbleState } from '@proj-airi/stage-shared'
 import type { TresContext } from '@tresjs/core'
-import type { DirectionalLight, SphericalHarmonics3, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
+import type { AnimationClip, DirectionalLight, SphericalHarmonics3, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 
 import type { VrmInteractionTarget } from '../composables/vrm/interaction'
 import type { SceneBootstrap, ScenePhase, Vec3 } from '../stores/model-store'
@@ -1007,10 +1007,18 @@ defineExpose({
   motionClips: computed<string[]>(() => modelRef.value?.motionClips ?? []),
   currentMotion: computed(() => modelRef.value?.currentMotion ?? null),
   playMotion: (name: string) => modelRef.value?.playMotion(name) ?? false,
-  holdMotion: (names?: string[], tag?: string) => modelRef.value?.holdMotion(names, tag) ?? false,
+  // lunari:desktop-pet — `fade` overrides the clip's own fade in.
+  holdMotion: (names?: string[], tag?: string, fade?: number) => modelRef.value?.holdMotion(names, tag, fade) ?? false,
   releaseMotion: (tag?: string) => {
     modelRef.value?.releaseMotion(tag)
   },
+  // #region lunari:desktop-pet
+  addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean, fade?: number }) =>
+    modelRef.value?.addMotionClip(name, clip, options) ?? false,
+  /** Drives the mouth from outside, by expression name (`aa`, `ih`, `ou`, `ee`, `oh`), until called with undefined. */
+  setVisemeOverride: (weights?: Partial<Record<'aa' | 'ih' | 'ou' | 'ee' | 'oh', number>>) =>
+    modelRef.value?.setVisemeOverride(weights),
+  // #endregion lunari:desktop-pet
   playEmotionMotion: (emotion: string) => modelRef.value?.playEmotionMotion(emotion) ?? null,
   // NOTICE: External runtime hooks are intentionally separate from internal VRM model hooks.
   // This public frame hook is reserved for live pose/tracking input and is forwarded to VRMModel

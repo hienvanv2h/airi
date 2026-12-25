@@ -1,0 +1,444 @@
+<script setup lang="ts">
+/**
+ * The stage part of the desktop companion: grab the character by a hand, the body, the head or the hips and drag her;
+ * let go and she falls onto the taskbar.
+ *
+ * The main process moves the window. This component finds what the pointer grabs, says when a drag starts and ends,
+ * and keeps the main process told where her body is in the window. It also runs companion mode, see
+ * `use-companion-mode`.
+ */
+import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
+import type { PerspectiveCamera } from 'three'
+
+import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
+import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
+import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
+import type { PetChannelMessage } from './pet-channel'
+import type { ReactionTrigger } from './reactions'
+import type { CompanionIsland } from './use-companion-mode'
+import type { SaidLine } from './use-pet-reactions'
+import type { PreparedVoice } from './use-pet-voice'
+import type { StageVrm as VRM } from './vrm-types'
+
+import { useLogg } from '@guiiai/logg'
+import { useElectronEventaContext, useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
+import { useBroadcastChannel, useEventListener } from '@vueuse/core'
+import { computed, onUnmounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import SpeechBubble from './SpeechBubble.vue'
+
+import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { lunariPointerHeld } from '../shared/pointer-hold'
+import { createPetColliders } from './colliders'
+import { PET_CHANNEL } from './pet-channel'
+import { pickLine } from './reactions'
+import { useDesktopPetSettings } from './settings'
+import { attachSkirtCloth } from './skirt-cloth'
+import { useCompanionMode } from './use-companion-mode'
+import { usePackMotions } from './use-pack-motions'
+import { usePackVoices } from './use-pack-voices'
+import { usePetReactions } from './use-pet-reactions'
+import { usePetSway } from './use-pet-sway'
+import { usePetVoice } from './use-pet-voice'
+import { useScenarioPack } from './use-scenario-pack'
+import { useSpeechBubble } from './use-speech-bubble'
+
+const props = defineProps<{
+  stage?: InstanceType<typeof WidgetStage>
+  controlsIsland?: CompanionIsland
+}>()
+
+/** A pointer that moves farther than this is a drag. Upstream uses the same distance to tell a click. */
+const DRAG_DISTANCE = 8
+/** How often the body box goes to the main process while she stands, and while she moves. */
+const BOUNDS_INTERVAL_IDLE_MS = 100
+const BOUNDS_INTERVAL_MOVING_MS = 33
+/** Changes smaller than this, in pixels, are not sent. */
+const BOUNDS_MIN_CHANGE = 1
+/** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
+const MODEL_ALPHA = 10
+
+const log = useLogg('lunari:desktop-pet').useGlobalConfig()
+const settings = useDesktopPetSettings()
+const grabStart = useElectronEventaInvoke(desktopPetGrabStart)
+const grabEnd = useElectronEventaInvoke(desktopPetGrabEnd)
+const setBodyBounds = useElectronEventaInvoke(desktopPetSetBodyBounds)
+const eventa = useElectronEventaContext()
+
+const viewer = computed(() => props.stage?.vrmViewer())
+const companion = useCompanionMode({
+  camera: () => viewer.value?.camera() as PerspectiveCamera | undefined,
+  controlsIsland: () => props.controlsIsland,
+  scale: settings.scale,
+})
+
+let motionState: DesktopPetMotionState = 'idle'
+
+// === Reactions and the speech bubble ===
+
+const { locale } = useI18n()
+const bubble = useSpeechBubble({ enabled: settings.speechBubble, aiReplies: settings.bubbleAiReplies })
+const bubbleLine = bubble.line
+/** The box of her head in the page, kept while the bubble shows. */
+const headBox = shallowRef<PetBodyBox>()
+const scenario = useScenarioPack({ activePack: settings.activePack, lineLanguage: settings.lineLanguage, appLocale: locale })
+const lastLine = new Map<ReactionTrigger, number>()
+// The lines of another pack count from scratch.
+watch(scenario.pack, () => lastLine.clear())
+const packVoices = usePackVoices(scenario.pack)
+const voice = usePetVoice({ stage: () => viewer.value, volume: settings.reactionVolume })
+// The AI takes over: a reaction voice stops, as its line leaves the bubble.
+watch(bubble.aiActive, active => active && voice.stop())
+/** Grabs wait while she talks: the AI replies, or the line after a throw shows or still speaks. */
+const talking = computed(() => bubble.busy.value || voice.blocking.value)
+
+/**
+ * Says a line: the bubble, and the voice when it is ready. Quiet while the AI replies.
+ *
+ * @returns Whether she said it.
+ */
+function performLine(line: PackLine, prepared: PreparedVoice | undefined, blocking: boolean) {
+  if (bubble.aiActive.value)
+    return false
+  // The bubble stays until the voice is done, and a little after.
+  bubble.sayReaction(line.text, blocking, prepared ? prepared.buffer.duration * 1000 + 300 : 0)
+  if (prepared)
+    voice.play(prepared, { blocking })
+  else
+    voice.stop()
+  return true
+}
+
+/** Says a line of a trigger. @returns The face and motion of the line, when she said it. */
+function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
+  const lines = scenario.linesOf(trigger)
+  const index = pickLine(lines, lastLine.get(trigger))
+  if (index === undefined)
+    return undefined
+  lastLine.set(trigger, index)
+  const line = lines[index]
+  // The line after a throw holds off grabs until it is said, so nothing cuts it off.
+  const said = performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
+  return said ? { face: line.expression, motion: line.motion } : undefined
+}
+
+const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
+
+const reactions = usePetReactions({
+  stage: () => viewer.value,
+  cooldownOf: trigger => scenario.cooldownOf(trigger),
+  lookOf: trigger => scenario.lookOf(trigger),
+  motions: packMotions,
+  onReaction: (reaction) => {
+    log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
+    if (reaction.speak)
+      return sayLine(reaction.trigger)
+  },
+})
+
+// The editor plays a line on her: no cooldown, and nothing held off, since no grab waits on it.
+const { data: petMessage, post: postPetMessage } = useBroadcastChannel<PetChannelMessage, PetChannelMessage>({ name: PET_CHANNEL })
+
+/**
+ * The faces the model on stage can show. The stage lists the emotions that have variants; the other emotions are those
+ * the emote of upstream sets up with one face, kept if the model has them.
+ */
+// NOTICE: the names below mirror the emotion states that `useVRMEmote` (stage-ui-three, `composables/vrm/expression.ts`)
+// starts with. The stage has no list of all its emotions; an emotion added later with one face is not offered here.
+const SINGLE_FACE_EMOTIONS = ['happy', 'sad', 'angry', 'surprised', 'neutral', 'think', 'relaxed']
+function modelFaces(): Record<string, string[]> {
+  const stage = viewer.value
+  if (!stage)
+    return {}
+  const variants = stage.expressionVariants ?? {}
+  const faces: Record<string, string[]> = {}
+  for (const emotion of SINGLE_FACE_EMOTIONS) {
+    if (stage.supportsExpression(emotion))
+      faces[emotion] = []
+  }
+  for (const [emotion, list] of Object.entries(variants))
+    faces[emotion] = list.length > 1 ? [...list] : []
+  return faces
+}
+/** The body clips of the model, without the clips lunari adds to it. */
+function modelClips(): string[] {
+  return (viewer.value?.motionClips ?? []).filter(name => !name.startsWith('lunari-'))
+}
+
+function postFaces() {
+  postPetMessage({ type: 'faces', emotions: modelFaces(), clips: modelClips() })
+}
+
+watch(() => JSON.stringify([modelFaces(), modelClips()]), postFaces)
+
+watch(petMessage, async (message) => {
+  if (message?.type === 'faces-request') {
+    postFaces()
+    return
+  }
+  if (message?.type === 'preview-motion') {
+    // A motion shows only while she stands and the AI is quiet, as a line does.
+    if (motionState === 'idle' && !bubble.aiActive.value)
+      await packMotions.previewState(message.packId, message.state, message.motion)
+    return
+  }
+  if (message?.type !== 'preview-line')
+    return
+  const { packId, line, look, trigger } = message
+  if (bubble.aiActive.value)
+    return
+  // A face shows only while she stands: held or flying, her face is the one of the drag.
+  if (look && motionState === 'idle') {
+    const lands = !trigger || trigger === 'land-soft' || trigger === 'land-hard'
+    if (line?.motion && lands) {
+      await packMotions.prepareLinePreview(packId, line.motion)
+      reactions.perform(look, line.motion)
+    }
+    else {
+      // The motion of a grab or a throw line is held a while, as the editor shows Held or Falling.
+      const moves = line?.motion ? await packMotions.previewState(packId, trigger === 'throw' ? 'fall' : 'hang', line.motion) : false
+      reactions.perform(look, undefined, moves)
+    }
+  }
+  if (!line)
+    return
+  const prepared = line.voice
+    ? await packVoices.prepare(packId, line.voice).catch((error) => {
+        log.withError(error).warn(`could not play the voice ${line.voice} of pack ${packId}`)
+        return undefined
+      })
+    : undefined
+  performLine(line, prepared, false)
+})
+
+// === Hitboxes and body box, from the frame hook ===
+
+let currentVrm: VRM | undefined
+let colliders: PetColliderSet | undefined
+let lastBounds: (DesktopPetBodyBounds & { at: number }) | undefined
+
+function dropColliders() {
+  colliders?.dispose()
+  colliders = undefined
+  currentVrm = undefined
+}
+
+/** Sends the box around her hitboxes to the main process, which keeps it inside the screen when she falls. */
+function reportBodyBounds() {
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  if (!camera || !canvas || !colliders)
+    return
+  const now = performance.now()
+  const interval = motionState === 'idle' ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
+  if (lastBounds && now - lastBounds.at < interval)
+    return
+  const box = colliders.bounds(canvas, camera)
+  if (!box)
+    return
+  // The line of her soles at rest, raised by the sink: the main process puts it on the floor, so her soles sink that
+  // deep. It hangs on the frame, not on her pose, so the window keeps still while she shifts her weight.
+  const soleLine = colliders.restSoleLine(canvas, camera) ?? box.bottom
+  const pixelsPerMeter = companion.pixelsPerMeter(canvas.getBoundingClientRect().height) ?? 0
+  const bounds = { ...box, ground: soleLine - settings.footSink.value / 100 * pixelsPerMeter }
+  const unchanged = lastBounds
+    && Math.abs(lastBounds.left - bounds.left) < BOUNDS_MIN_CHANGE
+    && Math.abs(lastBounds.top - bounds.top) < BOUNDS_MIN_CHANGE
+    && Math.abs(lastBounds.right - bounds.right) < BOUNDS_MIN_CHANGE
+    && Math.abs(lastBounds.bottom - bounds.bottom) < BOUNDS_MIN_CHANGE
+    && Math.abs(lastBounds.ground - bounds.ground) < BOUNDS_MIN_CHANGE
+  if (unchanged) {
+    lastBounds!.at = now
+    return
+  }
+  lastBounds = { ...bounds, at: now }
+  void setBodyBounds(bounds).catch(error => log.withError(error).warn('could not report the body box'))
+}
+
+/** Follows her head while the bubble shows. Changes under half a pixel are dropped. */
+function trackHead() {
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  if (!bubbleLine.value || !camera || !canvas || !colliders) {
+    headBox.value = undefined
+    return
+  }
+  const box = colliders.zoneBounds('head', canvas, camera)
+  const last = headBox.value
+  const moved = !box || !last
+    || Math.abs(box.left - last.left) > 0.5 || Math.abs(box.top - last.top) > 0.5
+    || Math.abs(box.right - last.right) > 0.5 || Math.abs(box.bottom - last.bottom) > 0.5
+  if (moved)
+    headBox.value = box
+}
+
+const sway = usePetSway({ strength: settings.swayStrength })
+
+function onFrame(vrm: VRM) {
+  // The camera comes first: the boxes project through it.
+  companion.onFrame(vrm)
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  if (camera)
+    sway.onFrame(vrm, camera, canvas && companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
+  voice.onFrame()
+  packMotions.setVrm(vrm)
+  if (vrm !== currentVrm) {
+    dropColliders()
+    currentVrm = vrm
+    colliders = createPetColliders(vrm)
+    colliders.setVisible(settings.showZones.value)
+    log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
+    if (attachSkirtCloth(vrm))
+      log.log('her skirt is cloth')
+  }
+  reportBodyBounds()
+  trackHead()
+}
+
+watch(viewer, (next, previous) => {
+  previous?.setVrmFrameHook(undefined)
+  dropColliders()
+  companion.forgetModel()
+  next?.setVrmFrameHook(onFrame)
+}, { immediate: true })
+
+watch(settings.showZones, visible => colliders?.setVisible(visible))
+
+// === Grab, and the lock of the camera ===
+
+interface Hold {
+  pointerId: number
+  /** Undefined for a press beside the zones. It still turns no camera, and a click with it shows the islands. */
+  zone?: DesktopPetZone
+  /** Where on the zone she is held, which she swings around. */
+  grab?: PetGrabPoint
+  screenX: number
+  screenY: number
+  dragging: boolean
+}
+
+let hold: Hold | undefined
+
+function canvasOf(event: Event): HTMLCanvasElement | undefined {
+  const canvas = viewer.value?.canvasElement()
+  return canvas && event.target === canvas ? canvas : undefined
+}
+
+/** Whether the model is drawn at a point of the window, hair and clothes included, not only where a hitbox is. */
+function drawsModelAt(clientX: number, clientY: number) {
+  const read = props.stage?.readRenderTargetRegionAtClientPoint(clientX, clientY, 0)
+  return read ? read.data[3] >= MODEL_ALPHA : false
+}
+
+function release(dragged: boolean, clientX?: number, clientY?: number) {
+  const zone = hold?.zone
+  hold = undefined
+  lunariPointerHeld.value = false
+  sway.release()
+  if (!dragged) {
+    // A click on the empty canvas, which the edges of the window can still take, leaves the islands hidden.
+    if (zone || (clientX !== undefined && clientY !== undefined && drawsModelAt(clientX, clientY)))
+      companion.showUi()
+    return
+  }
+  if (!zone)
+    return
+  void grabEnd({ gravity: settings.gravity.value, throwStrength: settings.throwStrength.value })
+    .catch(error => log.withError(error).warn('could not end the grab'))
+}
+
+// NOTICE:
+// These run in the capture phase of `window`, before the canvas. Upstream turns a canvas drag into a camera orbit and
+// a press into a touch reaction. A press still reaches upstream, so a click keeps its reaction; its moves stop here.
+useEventListener(window, 'pointerdown', (event: PointerEvent) => {
+  if (!event.isTrusted || !event.isPrimary || event.button !== 0)
+    return
+  const canvas = canvasOf(event)
+  const camera = viewer.value?.camera()
+  if (!canvas || !camera)
+    return
+  // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
+  const grab = talking.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
+  hold = { pointerId: event.pointerId, zone: grab?.zone, grab, screenX: event.screenX, screenY: event.screenY, dragging: false }
+  lunariPointerHeld.value = true
+  // The window moves under the pointer during the drag. Capture keeps the release here if the pointer outruns it.
+  canvas.setPointerCapture(event.pointerId)
+}, { capture: true })
+
+useEventListener(window, 'pointermove', (event: PointerEvent) => {
+  if (!hold || event.pointerId !== hold.pointerId)
+    return
+  event.stopPropagation()
+  if (hold.dragging) {
+    sway.moveTo(event.screenX, event.screenY)
+    return
+  }
+  if (Math.hypot(event.screenX - hold.screenX, event.screenY - hold.screenY) <= DRAG_DISTANCE)
+    return
+  hold.dragging = true
+  if (!hold.zone)
+    return
+  log.debug(`grabbed by the ${hold.zone}`)
+  void grabStart({ zone: hold.zone }).catch(error => log.withError(error).warn('could not start the grab'))
+  reactions.onGrab(hold.zone)
+  if (hold.grab)
+    sway.start(hold.grab, event.screenX, event.screenY)
+}, { capture: true })
+
+useEventListener(window, 'pointerup', (event: PointerEvent) => {
+  if (!hold || event.pointerId !== hold.pointerId)
+    return
+  const dragged = hold.dragging
+  if (dragged) {
+    // After a drag both ends of the press can sit at the same spot of the canvas, as the window followed the pointer, so
+    // upstream would take it for a click. A cancel first ends its click and its orbit without a touch reaction.
+    const canvas = viewer.value?.canvasElement()
+    canvas?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, isPrimary: true, bubbles: true }))
+  }
+  release(dragged, event.clientX, event.clientY)
+}, { capture: true })
+
+useEventListener(window, 'pointercancel', (event: PointerEvent) => {
+  if (event.isTrusted && hold && event.pointerId === hold.pointerId)
+    release(true)
+}, { capture: true })
+
+// The wheel would zoom the camera, which companion mode keeps fixed.
+useEventListener(window, 'wheel', (event: WheelEvent) => {
+  if (canvasOf(event))
+    event.stopPropagation()
+}, { capture: true, passive: true })
+
+// A window that loses focus may never see the release, as when another app steals it mid-drag.
+useEventListener(window, 'blur', () => {
+  if (hold)
+    release(true)
+})
+
+const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
+  const change = event?.body
+  if (!change)
+    return
+  const previous = motionState
+  motionState = change.state
+  reactions.onStateChanged(change, previous)
+  log.debug(`state ${change.state}${change.thrown ? ' (thrown)' : ''}${change.landing ? ` (landing ${change.landing})` : ''}`)
+})
+
+onUnmounted(() => {
+  stopStateEvents?.()
+  reactions.dispose()
+  packMotions.dispose()
+  viewer.value?.setVrmFrameHook(undefined)
+  dropColliders()
+  if (hold)
+    release(true)
+})
+</script>
+
+<template>
+  <div hidden data-lunari-module="desktop-pet" />
+  <SpeechBubble :line="bubbleLine" :head="headBox" />
+</template>
