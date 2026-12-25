@@ -34,6 +34,7 @@ import { createPetColliders } from './colliders'
 import { PET_CHANNEL } from './pet-channel'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
+import { attachSkirtCloth } from './skirt-cloth'
 import { useCompanionMode } from './use-companion-mode'
 import { usePackMotions } from './use-pack-motions'
 import { usePackVoices } from './use-pack-voices'
@@ -289,6 +290,8 @@ function onFrame(vrm: VRM) {
     colliders = createPetColliders(vrm)
     colliders.setVisible(settings.showZones.value)
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
+    if (attachSkirtCloth(vrm))
+      log.log('her skirt is cloth')
   }
   reportBodyBounds()
   trackHead()
