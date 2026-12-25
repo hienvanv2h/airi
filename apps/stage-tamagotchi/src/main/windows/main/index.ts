@@ -37,6 +37,7 @@ import { array, number, object, optional, string } from 'valibot'
 import icon from '../../../../resources/icon.png?asset'
 
 import { electronFullscreenExit, electronFullscreenOpen, electronFullscreenPack, electronFullscreenRequestClose, electronFullscreenSetMode, electronFullscreenSurfaceChanged, electronMainWindowEnterFullscreen, electronMainWindowGetFullscreenState, electronMainWindowSetFullscreenBounds, electronStartDraggingWindow } from '../../../shared/eventa'
+import { keepBoundsReachable } from '../../../shared/utils/electron/display'
 import { shouldOpenDevTools } from '../../libs/electron/devtools'
 import { isWindowFocusIgnored, showWindow } from '../../libs/electron/focus'
 import { baseUrl, getPreloadPath, getRendererRoot, load, withHashRoute } from '../../libs/electron/location'
@@ -44,7 +45,7 @@ import { createConfig } from '../../libs/electron/persistence'
 import { createWindowContext } from '../../libs/electron/window-context'
 import { setupSettingsPageInvokes } from '../settings/rpc/index.electron'
 import { protectPrivilegedWindowNavigation, setWindowAlwaysOnTop, transparentWindowConfig } from '../shared'
-import { centerWindowOnDisplay, computeCenteredWindowBounds } from '../shared/display'
+import { centerWindowOnDisplay, computeCenteredWindowBounds, keepWindowReachable } from '../shared/display'
 import { hideOnClose } from './hide-on-close'
 import { setupMainWindowElectronInvokes } from './rpc/index.electron'
 
@@ -116,13 +117,18 @@ export async function setupMainWindow(params: {
   setupConfig()
 
   const mainWindowConfig = getConfig().windows?.find(w => w.title === 'AIRI' && w.tag === 'main')
+  const { x, y, width = 450.0, height = 600.0 } = mainWindowConfig ?? {}
+  // The display of the saved position may be gone since the last run.
+  const position = x !== undefined && y !== undefined
+    ? keepBoundsReachable({ x, y, width, height }, screen.getAllDisplays())
+    : undefined
 
   const window = new BrowserWindow({
     title: 'AIRI',
-    width: mainWindowConfig?.width ?? 450.0,
-    height: mainWindowConfig?.height ?? 600.0,
-    x: mainWindowConfig?.x,
-    y: mainWindowConfig?.y,
+    width: position?.width ?? width,
+    height: position?.height ?? height,
+    x: position?.x,
+    y: position?.y,
     show: false,
     icon,
     webPreferences: {
@@ -206,6 +212,7 @@ export async function setupMainWindow(params: {
 
   window.on('resize', () => handleNewBounds(window.getBounds()))
   window.on('move', () => handleNewBounds(window.getBounds()))
+  onWindowClosed(window, keepWindowReachable(window, () => !boundsBeforeFullscreen))
 
   // Thanks to [@HeartArmy](https://github.com/HeartArmy) for the tip implementation.
   //
@@ -339,7 +346,7 @@ export async function setupMainWindow(params: {
     fullscreenLog.log(`Leaving fullscreen mode: ${reason}`)
     const bounds = boundsBeforeFullscreen
     boundsBeforeFullscreen = undefined
-    window.setBounds(bounds)
+    window.setBounds(keepBoundsReachable(bounds, screen.getAllDisplays()))
     applyPin()
     params.chatWindow.setMainWindowCovered(false)
     params.onFullscreenChange?.(false)

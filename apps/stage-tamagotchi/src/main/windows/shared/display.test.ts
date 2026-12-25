@@ -1,13 +1,14 @@
 import type { Rectangle } from 'electron'
 
 import { screen } from 'electron'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   centerWindowOnDisplay,
   computeCenteredWindowBounds,
   computeResizedBoundsAnchoredToDominantDisplay,
   heightFrom,
+  keepWindowReachable,
   mapForBreakpoints,
   widthFrom,
 } from './display'
@@ -19,7 +20,10 @@ import {
 // Can be safely deleted if unit tests are executed inside an Electron-based test runner.
 vi.mock('electron', () => ({
   screen: {
+    getAllDisplays: vi.fn(),
     getDisplayMatching: vi.fn(),
+    off: vi.fn(),
+    on: vi.fn(),
   },
 }))
 
@@ -161,6 +165,53 @@ describe('computeResizedBoundsAnchoredToDominantDisplay', () => {
  * @example
  * computeCenteredWindowBounds({ displayWorkArea, windowBounds })
  */
+describe('keepWindowReachable', () => {
+  const laptop = { bounds: { x: 0, y: 0, width: 1536, height: 864 }, workArea: { x: 0, y: 0, width: 1536, height: 816 } }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.mocked(screen.on).mockClear()
+    vi.mocked(screen.off).mockClear()
+    vi.mocked(screen.getAllDisplays).mockReturnValue([laptop] as ReturnType<typeof screen.getAllDisplays>)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function watch(bounds: Rectangle, isPlaced = true) {
+    const window = { getBounds: vi.fn(() => bounds), isDestroyed: vi.fn(() => false), setBounds: vi.fn() }
+    const stop = keepWindowReachable(window as unknown as Parameters<typeof keepWindowReachable>[0], () => isPlaced)
+    const displayRemoved = vi.mocked(screen.on).mock.calls.find(([event]) => String(event) === 'display-removed')?.[1] as () => void
+    return { displayRemoved, stop, window }
+  }
+
+  it('brings the window back once the displays have settled', () => {
+    const { displayRemoved, window } = watch({ x: -346, y: 575, width: 360, height: 479 })
+    displayRemoved()
+    expect(window.setBounds).not.toHaveBeenCalled()
+    vi.runAllTimers()
+    expect(window.setBounds).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 337, width: 360, height: 479 })
+  })
+
+  it('leaves a window alone that is still on a display, or not at a place of its own', () => {
+    for (const { displayRemoved, window } of [watch({ x: 1300, y: 300, width: 360, height: 479 }), watch({ x: -346, y: 575, width: 360, height: 479 }, false)]) {
+      displayRemoved()
+      vi.runAllTimers()
+      expect(window.setBounds).not.toHaveBeenCalled()
+      vi.mocked(screen.on).mockClear()
+    }
+  })
+
+  it('stops with the window', () => {
+    const { displayRemoved, stop, window } = watch({ x: -346, y: 575, width: 360, height: 479 })
+    displayRemoved()
+    stop()
+    vi.runAllTimers()
+    expect(window.setBounds).not.toHaveBeenCalled()
+    expect(screen.off).toHaveBeenCalledTimes(3)
+  })
+})
+
 describe('computeCenteredWindowBounds', () => {
   /**
    * @example
