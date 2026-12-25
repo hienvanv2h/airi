@@ -13,6 +13,8 @@ const TICK_MS = 16
  * Farther than this, something else moved the window, and she no longer stands there.
  */
 const STANDING_REACH = 48
+/** How far the edge of a window placed on the floor may be off it: a new window opens up to 5 DIP too tall at 125 %. */
+const EDGE_ON_FLOOR = 8
 
 /**
  * Moves one window while the user drags the character in it, and while she falls after the release.
@@ -168,9 +170,17 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
 
   /** Keeps her ground on the floor she landed on when it moves in the window, as a new scale does. */
   function keepStanding() {
-    if (standingOn === undefined || state !== 'idle' || !bodyBounds || window.isDestroyed())
+    if (state !== 'idle' || !bodyBounds || window.isDestroyed())
       return
     const bounds = window.getBounds()
+    if (standingOn === undefined) {
+      // A window brought back from a display that is gone lies with its edge on the floor, so her feet hang above it.
+      const { workArea: area } = screen.getDisplayMatching(bounds)
+      const floor = area.y + area.height
+      if (Math.abs(bounds.y + bounds.height - floor) > EDGE_ON_FLOOR)
+        return
+      standingOn = floor
+    }
     const gap = standingOn - (bounds.y + bodyBounds.ground)
     if (Math.abs(gap) < 1)
       return

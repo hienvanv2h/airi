@@ -5,7 +5,10 @@ import type { DesktopPetCompanionSize } from '../../../shared/lunari/desktop-pet
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import { screen } from 'electron'
 import { number as numberSchema, object, safeParse } from 'valibot'
+
+import { keepBoundsReachable } from '../../../shared/utils/electron/display'
 
 const SavedBoundsSchema = object({
   x: numberSchema(),
@@ -65,7 +68,8 @@ export function createCompanionWindow(savedBoundsFile: string) {
       if (!saved)
         return
       if (!window.isDestroyed())
-        window.setBounds(saved)
+        // The display of the old place may be gone by now.
+        window.setBounds(keepBoundsReachable(saved, screen.getAllDisplays()))
       await rm(savedBoundsFile, { force: true })
     },
   }
