@@ -3,8 +3,9 @@ import type { BrowserWindow, Rectangle } from 'electron'
 import type { DisplayArea } from '../../../shared/utils/electron/display'
 
 import { screen } from 'electron'
+import { debounce } from 'es-toolkit'
 
-import { findDominantDisplayArea } from '../../../shared/utils/electron/display'
+import { findDominantDisplayArea, keepBoundsReachable } from '../../../shared/utils/electron/display'
 import { showWindow } from '../../libs/electron/focus'
 
 export function currentDisplayBounds(window: BrowserWindow) {
@@ -68,6 +69,37 @@ export function centerWindowOnDisplay(window: Pick<BrowserWindow, 'getBounds' | 
   showWindow(window)
 
   return centeredBounds
+}
+
+/** The system moves windows by itself after a display change. The window is checked once that is over. */
+const DISPLAYS_SETTLED_MS = 1000
+
+/**
+ * Brings a window back when a display change leaves it where no display is (see `keepBoundsReachable`).
+ *
+ * @param window The window to watch.
+ * @param isPlaced Whether the window is at a place of its own now. While it is not, as in fullscreen mode, it stays.
+ * @returns Stops watching.
+ */
+export function keepWindowReachable(window: BrowserWindow, isPlaced: () => boolean): () => void {
+  const check = debounce(() => {
+    if (window.isDestroyed() || !isPlaced())
+      return
+    const bounds = window.getBounds()
+    const reachable = keepBoundsReachable(bounds, screen.getAllDisplays())
+    if (reachable !== bounds)
+      window.setBounds(reachable)
+  }, DISPLAYS_SETTLED_MS)
+
+  screen.on('display-added', check)
+  screen.on('display-removed', check)
+  screen.on('display-metrics-changed', check)
+  return () => {
+    check.cancel()
+    screen.off('display-added', check)
+    screen.off('display-removed', check)
+    screen.off('display-metrics-changed', check)
+  }
 }
 
 export interface DominantDisplayResizeOptions {

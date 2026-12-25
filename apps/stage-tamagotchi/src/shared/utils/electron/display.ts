@@ -47,6 +47,36 @@ export function clampBoundsWithinRect(bounds: Rectangle, rect: Rectangle): Recta
   }
 }
 
+/**
+ * Bounds that a window can be reached at with the displays connected now.
+ *
+ * A saved position may lie on a display that is gone, or that sits on the other side at another desk. A window there
+ * is hidden, and a window without a title bar has no way back. When the middle of `bounds` is on no display, they move
+ * into the work area of the nearest one. Otherwise they stay as they are, so a window may still hang over an edge.
+ *
+ * @example
+ * keepBoundsReachable({ x: -340, y: 575, width: 360, height: 479 }, [{ bounds: { x: 0, y: 0, width: 1536, height: 864 }, workArea: { x: 0, y: 0, width: 1536, height: 816 } }])
+ * // => { x: 0, y: 337, width: 360, height: 479 }
+ */
+export function keepBoundsReachable(bounds: Rectangle, displays: readonly DisplayArea[]): Rectangle {
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  let nearest: DisplayArea | undefined
+  let nearestDistance = Infinity
+  for (const display of displays) {
+    const { bounds: area } = display
+    const distance = Math.hypot(
+      Math.max(area.x - x, 0, x - (area.x + area.width)),
+      Math.max(area.y - y, 0, y - (area.y + area.height)),
+    )
+    if (distance < nearestDistance) {
+      nearest = display
+      nearestDistance = distance
+    }
+  }
+  return nearest && nearestDistance > 0 ? clampBoundsWithinRect(bounds, nearest.workArea) : bounds
+}
+
 function intersectionArea(a: Rectangle, b: Rectangle): number {
   const left = Math.max(a.x, b.x)
   const top = Math.max(a.y, b.y)
