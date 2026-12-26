@@ -20,7 +20,13 @@ export default {
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',
-    'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật. Click vào nhân vật để hiện thanh điều khiển vài giây.',
+    'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật; kéo ngang bàn tay hoặc cánh tay thì nhân vật đi theo trên sàn. Click vào nhân vật để hiện thanh điều khiển vài giây.',
+    'sections': {
+      size: 'Kích thước và chỗ đứng',
+      handling: 'Nắm và quăng',
+      reactions: 'Phản ứng',
+      bubble: 'Bong bóng thoại',
+    },
     'gravity': {
       title: 'Rơi khi thả',
       description: 'Nhân vật rơi xuống taskbar. Tắt thì thả ở đâu đứng ở đó.',
@@ -39,7 +45,7 @@ export default {
     },
     'sway-strength': {
       title: 'Độ lắc',
-      description: 'Mức lắc lư khi bị xách. 0 là đứng yên không lắc.',
+      description: 'Mức lắc lư và xoay người theo hướng kéo khi bị xách. 0 là đứng yên không lắc.',
     },
     'speech-bubble': {
       title: 'Bong bóng thoại',
@@ -51,11 +57,12 @@ export default {
     },
     'scenarios': {
       'title': 'Kịch bản',
-      'description': 'Những gì nhân vật nói khi bị nắm, bị ném hay chạm đất. Sửa là tự lưu, gói đang dùng nạp lại ngay.',
+      'description': 'Những gì nhân vật nói và làm khi bị nắm, bị ném hay chạm đất. Sửa là tự lưu, gói đang dùng nạp lại ngay.',
       'open': 'Soạn kịch bản',
       'editing': 'Gói',
       'use': 'Dùng gói này',
       'in-use': 'Đang dùng',
+      'other-in-use': 'Nhân vật đang dùng gói khác: {name}.',
       'duplicate': 'Nhân bản',
       'create': 'Tạo mới',
       'copy-name': '{name} (bản sao)',
@@ -173,8 +180,8 @@ export default {
     },
     'pack': {
       'title': 'Gói kịch bản',
-      'description': 'Những gì nhân vật nói khi bị nắm, bị ném hay chạm đất.',
-      'built-in': 'Có sẵn (chỉ chữ)',
+      'description': 'Những gì nhân vật nói khi bị nắm, bị ném hay chạm đất, kèm nét mặt, giọng và chuyển động.',
+      'built-in': 'Có sẵn',
       'missing': 'Gói không còn: {id}',
     },
     'line-language': {
@@ -212,7 +219,7 @@ export default {
     },
     'reset': {
       title: 'Khôi phục mặc định',
-      description: 'Đưa mọi tùy chọn trên trang này về như ban đầu. Công tắc bật/tắt module giữ nguyên.',
+      description: 'Đưa các tùy chọn trên trang này về như ban đầu. Công tắc bật/tắt module và gói kịch bản đang chọn giữ nguyên.',
       button: 'Khôi phục mặc định',
       confirm: 'Khôi phục',
       cancel: 'Hủy',

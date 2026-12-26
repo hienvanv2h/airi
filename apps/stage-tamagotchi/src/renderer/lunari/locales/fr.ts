@@ -20,7 +20,13 @@ export default {
   'desktop-pet': {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',
-    'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches. Cliquez sur elle pour afficher les commandes quelques secondes.',
+    'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches ; tirez une main ou un bras sur le côté et elle vous suit au sol. Cliquez sur elle pour afficher les commandes quelques secondes.',
+    'sections': {
+      size: 'Taille et position',
+      handling: 'Attraper et lancer',
+      reactions: 'Réactions',
+      bubble: 'Bulle de dialogue',
+    },
     'gravity': {
       title: 'Tomber une fois lâchée',
       description: 'Elle tombe sur la barre des tâches. Désactivé : elle reste là où vous la lâchez.',
@@ -39,7 +45,7 @@ export default {
     },
     'sway-strength': {
       title: 'Force du balancement',
-      description: 'À quel point elle se balance quand vous la tenez. 0 la garde immobile.',
+      description: 'À quel point elle se balance et se tourne dans le sens où vous tirez. 0 la garde immobile.',
     },
     'speech-bubble': {
       title: 'Bulle de dialogue',
@@ -51,11 +57,12 @@ export default {
     },
     'scenarios': {
       'title': 'Packs de scénario',
-      'description': 'Ce que dit le personnage quand on l’attrape, le lance ou qu’il atterrit. Les modifications s’enregistrent seules et le pack utilisé se recharge aussitôt.',
+      'description': 'Ce que dit et fait le personnage quand on l’attrape, le lance ou qu’il atterrit. Les modifications s’enregistrent seules et le pack utilisé se recharge aussitôt.',
       'open': 'Modifier les packs de scénario',
       'editing': 'Pack',
       'use': 'Utiliser ce pack',
       'in-use': 'Utilisé',
+      'other-in-use': 'Elle utilise un autre pack : {name}.',
       'duplicate': 'Dupliquer',
       'create': 'Nouveau',
       'copy-name': '{name} (copie)',
@@ -173,8 +180,8 @@ export default {
     },
     'pack': {
       'title': 'Pack de scénario',
-      'description': 'Ce qu’elle dit quand on la saisit, la lance ou quand elle atterrit.',
-      'built-in': 'Intégré (texte seul)',
+      'description': 'Ce qu’elle dit quand on la saisit, la lance ou quand elle atterrit, avec son expression, sa voix et ses mouvements.',
+      'built-in': 'Intégré',
       'missing': 'Pack introuvable : {id}',
     },
     'line-language': {
@@ -212,7 +219,7 @@ export default {
     },
     'reset': {
       title: 'Rétablir les valeurs par défaut',
-      description: 'Remet toutes les options de cette page à leur valeur initiale. L’interrupteur du module ne change pas.',
+      description: 'Remet les options de cette page à leur valeur initiale. L’interrupteur du module et le pack de scénario choisi ne changent pas.',
       button: 'Rétablir',
       confirm: 'Rétablir',
       cancel: 'Annuler',

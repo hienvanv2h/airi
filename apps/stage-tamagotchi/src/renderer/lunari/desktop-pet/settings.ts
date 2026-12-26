@@ -50,10 +50,12 @@ export function useDesktopPetSettings() {
     showZones: useLocalStorage(key('show-zones'), defaults.showZones),
   }
 
-  /** Puts every option back to its default. The switch of the module itself stays as it is. */
+  /** Puts the options back to their defaults. The switch of the module and the pack in use stay: they are choices, not tuning. */
   function reset() {
-    for (const name of Object.keys(defaults) as (keyof typeof defaults)[])
-      (options[name] as { value: unknown }).value = defaults[name]
+    for (const name of Object.keys(defaults) as (keyof typeof defaults)[]) {
+      if (name !== 'activePack')
+        (options[name] as { value: unknown }).value = defaults[name]
+    }
   }
 
   return { ...options, reset }

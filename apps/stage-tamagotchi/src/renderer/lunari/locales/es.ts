@@ -20,7 +20,13 @@ export default {
   'desktop-pet': {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',
-    'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera. Haz clic en ella para mostrar los controles unos segundos.',
+    'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera; si tiras de una mano o un brazo hacia un lado, te sigue por el suelo. Haz clic en ella para mostrar los controles unos segundos.',
+    'sections': {
+      size: 'Tamaño y posición',
+      handling: 'Agarrar y lanzar',
+      reactions: 'Reacciones',
+      bubble: 'Bocadillo de diálogo',
+    },
     'gravity': {
       title: 'Caer al soltarla',
       description: 'Cae sobre la barra de tareas. Desactivado: se queda donde la sueltes.',
@@ -39,7 +45,7 @@ export default {
     },
     'sway-strength': {
       title: 'Fuerza del balanceo',
-      description: 'Cuánto se balancea mientras la sostienes. 0 la mantiene quieta.',
+      description: 'Cuánto se balancea y gira hacia donde tiras mientras la sostienes. 0 la mantiene quieta.',
     },
     'speech-bubble': {
       title: 'Bocadillo de diálogo',
@@ -51,11 +57,12 @@ export default {
     },
     'scenarios': {
       'title': 'Paquetes de guion',
-      'description': 'Lo que dice el personaje al agarrarlo, lanzarlo o al aterrizar. Los cambios se guardan solos y el paquete en uso se recarga al momento.',
+      'description': 'Lo que dice y hace el personaje al agarrarlo, lanzarlo o al aterrizar. Los cambios se guardan solos y el paquete en uso se recarga al momento.',
       'open': 'Editar paquetes de guion',
       'editing': 'Paquete',
       'use': 'Usar este paquete',
       'in-use': 'En uso',
+      'other-in-use': 'Ahora usa otro paquete: {name}.',
       'duplicate': 'Duplicar',
       'create': 'Nuevo',
       'copy-name': '{name} (copia)',
@@ -173,8 +180,8 @@ export default {
     },
     'pack': {
       'title': 'Paquete de escenario',
-      'description': 'Lo que dice cuando la agarran, la lanzan o aterriza.',
-      'built-in': 'Integrado (solo texto)',
+      'description': 'Lo que dice cuando la agarran, la lanzan o aterriza, con su expresión, su voz y sus movimientos.',
+      'built-in': 'Integrado',
       'missing': 'Paquete ausente: {id}',
     },
     'line-language': {
@@ -212,7 +219,7 @@ export default {
     },
     'reset': {
       title: 'Restablecer valores',
-      description: 'Devuelve todas las opciones de esta página a sus valores iniciales. El interruptor del módulo no cambia.',
+      description: 'Devuelve las opciones de esta página a sus valores iniciales. El interruptor del módulo y el paquete de guion elegido no cambian.',
       button: 'Restablecer',
       confirm: 'Restablecer',
       cancel: 'Cancelar',

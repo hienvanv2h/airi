@@ -20,7 +20,13 @@ export default {
   'desktop-pet': {
     'title': '데스크톱 컴패니언',
     'description': '캐릭터의 손, 배, 머리, 엉덩이를 잡아 끌거나 던지면 작업 표시줄에 착지합니다.',
-    'hint': '손, 배, 머리, 엉덩이를 잡고 끌어 보세요. 캐릭터를 클릭하면 몇 초 동안 컨트롤이 표시됩니다.',
+    'hint': '손, 배, 머리, 엉덩이를 잡고 끌어 보세요. 손이나 팔을 옆으로 당기면 바닥 위를 따라옵니다. 캐릭터를 클릭하면 몇 초 동안 컨트롤이 표시됩니다.',
+    'sections': {
+      size: '크기와 서는 위치',
+      handling: '잡기와 던지기',
+      reactions: '반응',
+      bubble: '말풍선',
+    },
     'gravity': {
       title: '놓으면 떨어지기',
       description: '작업 표시줄 위로 떨어집니다. 끄면 놓은 자리에 그대로 있습니다.',
@@ -39,7 +45,7 @@ export default {
     },
     'sway-strength': {
       title: '흔들림 세기',
-      description: '잡고 있는 동안 얼마나 흔들리는지 정합니다. 0이면 흔들리지 않습니다.',
+      description: '잡고 있는 동안 얼마나 흔들리고 끄는 방향으로 몸을 돌리는지 정합니다. 0이면 흔들리지 않습니다.',
     },
     'speech-bubble': {
       title: '말풍선',
@@ -51,11 +57,12 @@ export default {
     },
     'scenarios': {
       'title': '시나리오 팩',
-      'description': '캐릭터를 잡거나 던지거나 착지할 때 하는 말입니다. 편집은 자동 저장되며 사용 중인 팩은 바로 다시 불러옵니다.',
+      'description': '캐릭터를 잡거나 던지거나 착지할 때 하는 말과 행동입니다. 편집은 자동 저장되며 사용 중인 팩은 바로 다시 불러옵니다.',
       'open': '시나리오 팩 편집',
       'editing': '팩',
       'use': '이 팩 사용',
       'in-use': '사용 중',
+      'other-in-use': '지금은 다른 팩을 사용 중입니다: {name}',
       'duplicate': '복제',
       'create': '새로 만들기',
       'copy-name': '{name} (사본)',
@@ -173,8 +180,8 @@ export default {
     },
     'pack': {
       'title': '시나리오 팩',
-      'description': '잡히거나 던져지거나 착지할 때 하는 말입니다.',
-      'built-in': '기본 제공(텍스트만)',
+      'description': '잡히거나 던져지거나 착지할 때 하는 말과 표정, 음성, 동작입니다.',
+      'built-in': '기본 제공',
       'missing': '없는 팩: {id}',
     },
     'line-language': {
@@ -212,7 +219,7 @@ export default {
     },
     'reset': {
       title: '기본값으로 복원',
-      description: '이 페이지의 모든 옵션을 처음 값으로 되돌립니다. 모듈 스위치는 그대로입니다.',
+      description: '이 페이지의 옵션을 처음 값으로 되돌립니다. 모듈 스위치와 선택한 시나리오 팩은 그대로입니다.',
       button: '기본값으로 복원',
       confirm: '복원',
       cancel: '취소',

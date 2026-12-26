@@ -20,7 +20,13 @@ export default {
   'desktop-pet': {
     'title': '桌面夥伴',
     'description': '抓住角色的手、肚子、頭或腰來拖動、丟出去，看她落在工作列上。',
-    'hint': '抓住手、肚子、頭或腰來拖動她。點擊她可以顯示控制列幾秒鐘。',
+    'hint': '抓住手、肚子、頭或腰來拖動她；向旁邊拉她的手或手臂，她會在地上跟著走。點擊她可以顯示控制列幾秒鐘。',
+    'sections': {
+      size: '大小與站位',
+      handling: '抓取與投擲',
+      reactions: '反應',
+      bubble: '對話氣泡',
+    },
     'gravity': {
       title: '放開後掉落',
       description: '她會落到工作列上。關閉後，在哪裡放開她就停在哪裡。',
@@ -39,7 +45,7 @@ export default {
     },
     'sway-strength': {
       title: '搖擺強度',
-      description: '被拎起時搖擺的幅度。0 表示不搖擺。',
+      description: '被拎起時搖擺以及朝拉動方向轉身的幅度。0 表示不搖擺。',
     },
     'speech-bubble': {
       title: '對話氣泡',
@@ -51,11 +57,12 @@ export default {
     },
     'scenarios': {
       'title': '劇本包',
-      'description': '角色被抓住、被丟出或落地時說的話。編輯會自動儲存，正在使用的劇本包會立即重新載入。',
+      'description': '角色被抓住、被丟出或落地時說的話和做的動作。編輯會自動儲存，正在使用的劇本包會立即重新載入。',
       'open': '編輯劇本包',
       'editing': '劇本包',
       'use': '使用此劇本包',
       'in-use': '使用中',
+      'other-in-use': '她現在使用的是另一個劇本包：{name}',
       'duplicate': '複製',
       'create': '新增',
       'copy-name': '{name}（副本）',
@@ -173,8 +180,8 @@ export default {
     },
     'pack': {
       'title': '劇本包',
-      'description': '她被抓起、被丟出或落地時說的話。',
-      'built-in': '內建(僅文字)',
+      'description': '她被抓起、被丟出或落地時說的話，以及表情、語音和動作。',
+      'built-in': '內建',
       'missing': '遺失的劇本包: {id}',
     },
     'line-language': {
@@ -212,7 +219,7 @@ export default {
     },
     'reset': {
       title: '恢復預設設定',
-      description: '將本頁所有選項恢復為初始值。模組開關保持不變。',
+      description: '將本頁選項恢復為初始值。模組開關和所選劇本包保持不變。',
       button: '恢復預設',
       confirm: '恢復',
       cancel: '取消',
