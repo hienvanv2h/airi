@@ -6,7 +6,7 @@ import { usePetReactions } from './use-pet-reactions'
 
 function reactions() {
   const said: Reaction['trigger'][] = []
-  const motions = { hang: vi.fn(), fall: vi.fn(), land: vi.fn(() => false), rest: vi.fn() }
+  const motions = { hang: vi.fn(), fall: vi.fn(), landLine: vi.fn(() => false), land: vi.fn(() => 0), rest: vi.fn() }
   const pet = usePetReactions({
     stage: () => undefined,
     lookOf: () => ({}),
@@ -47,5 +47,89 @@ describe('usePetReactions', () => {
       pet.onStateChanged({ state: 'falling', landing: 'hard', hurt }, 'falling')
       expect(said.at(-1)).toBe(hurt ? 'land-hard' : 'land-soft')
     }
+  })
+
+  /** A drop after a hold by the head, or a throw, with a look that has a clip of the model. */
+  function drop(options: { lineMoves?: boolean, thrown?: boolean, hurt?: boolean, hasClip?: boolean } = {}) {
+    const { lineMoves = false, thrown = false, hurt = false, hasClip = true } = options
+    const motions = { hang: vi.fn(), fall: vi.fn(), landLine: vi.fn(() => lineMoves), land: vi.fn(() => 1_000), rest: vi.fn() }
+    const stage = {
+      expressionVariants: {},
+      supportsExpression: () => true,
+      holdExpression: vi.fn(),
+      releaseExpression: vi.fn(),
+      setExpression: vi.fn(),
+      playEmotionMotion: vi.fn(() => hasClip ? { clip: 'sad', held: false } : null),
+    }
+    const pet = usePetReactions({
+      stage: () => stage as unknown as ReturnType<Parameters<typeof usePetReactions>[0]['stage']>,
+      lookOf: () => ({ after: { emotion: 'sad', motion: true } }),
+      motions,
+    })
+    pet.onGrab('head')
+    pet.onStateChanged({ state: 'falling', thrown }, 'grabbed')
+    pet.onStateChanged({ state: 'falling', landing: 'soft', hurt }, 'falling')
+    pet.onStateChanged({ state: 'idle' }, 'falling')
+    return { pet, motions, stage }
+  }
+
+  it.each([false, true])('shows the face at once and the clip of the model after the landing (thrown: %s)', (thrown) => {
+    vi.useFakeTimers()
+    try {
+      const { motions, stage } = drop({ thrown })
+      expect(motions.land).toHaveBeenCalledTimes(1)
+      expect(stage.setExpression).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(900)
+      expect(stage.playEmotionMotion).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
+      expect(stage.playEmotionMotion).toHaveBeenCalledTimes(1)
+      expect(stage.setExpression).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('goes straight to the clip of the model when the throw hurt, and lands without one', () => {
+    const hurt = drop({ thrown: true, hurt: true })
+    expect(hurt.stage.playEmotionMotion).toHaveBeenCalledTimes(1)
+    expect(hurt.motions.land).not.toHaveBeenCalled()
+    expect(hurt.stage.setExpression).toHaveBeenCalledTimes(1)
+    expect(drop({ thrown: true, hurt: true, hasClip: false }).motions.land).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([false, true])('leaves the landing to the motion of the line (hurt: %s)', (hurt) => {
+    vi.useFakeTimers()
+    try {
+      const { motions, stage } = drop({ lineMoves: true, thrown: true, hurt })
+      vi.advanceTimersByTime(5_000)
+      expect(motions.land).not.toHaveBeenCalled()
+      expect(stage.playEmotionMotion).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops the clip that waits when she is grabbed again', () => {
+    vi.useFakeTimers()
+    try {
+      const { pet, stage } = drop()
+      pet.onGrab('hand')
+      vi.advanceTimersByTime(5_000)
+      expect(stage.playEmotionMotion).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('waits for the bounce of a hard landing before she lands', () => {
+    const { pet, motions } = reactions()
+    pet.onStateChanged({ state: 'falling', landing: 'hard' }, 'falling')
+    expect(motions.land).not.toHaveBeenCalled()
+    pet.onStateChanged({ state: 'falling', touchdown: true }, 'falling')
+    pet.onStateChanged({ state: 'idle' }, 'falling')
+    expect(motions.land).toHaveBeenCalledTimes(1)
   })
 })

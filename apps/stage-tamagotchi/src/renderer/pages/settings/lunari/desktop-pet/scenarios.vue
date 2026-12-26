@@ -522,8 +522,8 @@ const saveText = computed(() => {
             <IconButton
               icon="i-solar:play-bold"
               :title="t('lunari.desktop-pet.scenarios.preview')"
-              :disabled="!draft.states[state]"
-              @click="editor.previewMotion(state, draft.states[state]!)"
+              :disabled="state === 'hang' && !draft.states.hang"
+              @click="editor.previewMotion(state, draft.states[state])"
             />
           </MotionSelect>
         </div>

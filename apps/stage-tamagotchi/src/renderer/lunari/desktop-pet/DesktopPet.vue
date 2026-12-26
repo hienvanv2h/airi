@@ -150,9 +150,13 @@ const reactionMotions = {
     hangPose?.restore()
     return packMotions.fall(lineMotion)
   },
-  land(lineMotion?: string) {
+  landLine(lineMotion?: string) {
     hangPose?.restore()
-    return packMotions.land(lineMotion)
+    return packMotions.landLine(lineMotion)
+  },
+  land() {
+    hangPose?.restore()
+    return packMotions.land()
   },
   rest() {
     hangPose?.restore()
