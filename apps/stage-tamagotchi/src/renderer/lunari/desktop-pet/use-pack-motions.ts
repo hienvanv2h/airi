@@ -1,7 +1,8 @@
 /**
  * The body motions of the pack in use: while she is held the motion of the grab line she said, else `hang`; while she
- * falls or flies the motion of the throw line, else `fall`; once she lands the motion of the landing line, else `land`. A motion is a `.vrma` file of the pack, turned into a clip of the model
- * on stage, or a clip the model carries.
+ * falls or flies the motion of the throw line, else `fall`; once she lands the motion of the landing line, else `land`.
+ * A pack without a motion for the fall or the landing gets the built-in one. A motion is a `.vrma` file of the pack,
+ * turned into a clip of the model on stage, or a clip the model carries.
  *
  * A clip is bound to its model, so the clips are made again for each model and each pack.
  */
@@ -10,6 +11,7 @@ import type { AnimationClip } from 'three'
 import type { Ref } from 'vue'
 
 import type { ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
+import type { BuiltInMotion } from './built-in-motions'
 import type { StageVrm } from './vrm-types'
 
 import { useLogg } from '@guiiai/logg'
@@ -19,6 +21,7 @@ import { VectorKeyframeTrack } from 'three'
 import { watch } from 'vue'
 
 import { desktopPetPacksReadFile, isPackMotionFile, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
+import { BUILT_IN_MOTIONS } from './built-in-motions'
 
 type Stage = InstanceType<typeof ThreeScene>
 
@@ -78,6 +81,8 @@ export function usePackMotions(options: PackMotionsOptions) {
   let vrm: StageVrm | undefined
   /** The clips made for the pack and model now, by usage and motion. */
   let playable = new Map<string, Playable>()
+  /** The built-in clips made for the model now. */
+  let builtIn: Partial<Record<BuiltInMotion, Playable>> = {}
   /** Each build counts, so a slow one never replaces a later one. */
   let builds = 0
   let onceTimer: ReturnType<typeof setTimeout> | undefined
@@ -111,21 +116,43 @@ export function usePackMotions(options: PackMotionsOptions) {
     return list
   }
 
+  async function clipOfUrl(url: string, model: StageVrm) {
+    const animation = await loadVRMAnimation(url)
+    if (!animation)
+      throw new Error('no animation in the file')
+    const clip = await clipFromVRMAnimation(model, animation)
+    if (!clip)
+      throw new Error('the animation does not fit the model')
+    anchorToRest(clip, model)
+    return clip
+  }
+
   async function clipOfFile(packId: string, path: string, model: StageVrm) {
     const bytes = await readFile({ id: packId, path })
     const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'model/gltf-binary' }))
     try {
-      const animation = await loadVRMAnimation(url)
-      if (!animation)
-        throw new Error('no animation in the file')
-      const clip = await clipFromVRMAnimation(model, animation)
-      if (!clip)
-        throw new Error('the animation does not fit the model')
-      anchorToRest(clip, model)
-      return clip
+      return await clipOfUrl(url, model)
     }
     finally {
       URL.revokeObjectURL(url)
+    }
+  }
+
+  /** Makes the built-in clips for a model. They are the same for every pack. */
+  async function buildBuiltIn(model: StageVrm) {
+    builtIn = {}
+    for (const motion of ['fall', 'land'] as const) {
+      try {
+        const clip = await clipOfUrl(BUILT_IN_MOTIONS[motion], model)
+        if (model !== vrm)
+          return
+        const name = `lunari-built-in:${motion}`
+        if (options.stage()?.addMotionClip(name, clip, { loop: motion === 'fall', fade: motion === 'fall' ? FALL_CLIP_FADE : PACK_CLIP_FADE }))
+          builtIn[motion] = { name, duration: clip.duration }
+      }
+      catch (error) {
+        log.withError(error).warn(`could not make the built-in motion ${motion}`)
+      }
     }
   }
 
@@ -172,6 +199,7 @@ export function usePackMotions(options: PackMotionsOptions) {
     if (next === vrm)
       return
     vrm = next
+    void buildBuiltIn(next)
     void build()
   }
 
@@ -183,10 +211,13 @@ export function usePackMotions(options: PackMotionsOptions) {
     return usage === 'fall' ? FALL_CLIP_FADE : undefined
   }
 
-  /** Holds the motion of the line, else the one of the pack for the state; neither, and she keeps what she does. */
+  /**
+   * Holds the motion of the line, else the one of the pack for the state, else the built-in one of a fall; none of them,
+   * and she keeps what she does.
+   */
   function hold(usage: 'hang' | 'fall', lineMotion?: string) {
-    for (const motion of [lineMotion, options.pack.value.states[usage]]) {
-      const clip = motion && playable.get(keyOf(usage, motion))
+    const ofPack = [lineMotion, options.pack.value.states[usage]].map(motion => motion && playable.get(keyOf(usage, motion)))
+    for (const clip of [...ofPack, usage === 'fall' ? builtIn.fall : undefined]) {
       if (!clip)
         continue
       clearTimeout(onceTimer)
@@ -203,9 +234,13 @@ export function usePackMotions(options: PackMotionsOptions) {
     return hold('hang', lineMotion)
   }
 
-  /** She falls or flies: the motion of the throw line she said, else her `fall` motion, if the pack has one. */
+  /** She falls or flies: the motion of the throw line she said, else her `fall` motion, else the built-in one. */
   function fall(lineMotion?: string) {
     return hold('fall', lineMotion)
+  }
+
+  function onceMs(clip: Playable) {
+    return clip.duration ? clip.duration * 1000 : MODEL_CLIP_ONCE_MS
   }
 
   /** Plays a clip once: held, then let go by time, since a looping clip played once would become her idle. */
@@ -214,28 +249,35 @@ export function usePackMotions(options: PackMotionsOptions) {
     if (!stage?.holdMotion([clip.name], TAG_ONCE))
       return false
     clearTimeout(onceTimer)
-    onceTimer = setTimeout(() => options.stage()?.releaseMotion(TAG_ONCE), clip.duration ? clip.duration * 1000 : MODEL_CLIP_ONCE_MS)
+    onceTimer = setTimeout(() => options.stage()?.releaseMotion(TAG_ONCE), onceMs(clip))
     return true
   }
 
-  /**
-   * She landed: the motion of the line she says, else `land` of the pack, once.
-   *
-   * @returns Whether a motion plays; when none does, the look may play the model's own clip for the emotion.
-   */
-  function land(lineMotion?: string) {
-    options.stage()?.releaseMotion(TAG_HELD)
+  /** She landed and says a line with a motion: it plays once. @returns Whether it does. */
+  function landLine(lineMotion?: string) {
     const preview = previewed
     previewed = undefined
-    for (const motion of [lineMotion, options.pack.value.states.land]) {
-      if (!motion)
-        continue
-      const key = keyOf('once', motion)
-      const clip = preview?.key === key ? preview.clip : playable.get(key)
+    if (!lineMotion)
+      return false
+    const key = keyOf('once', lineMotion)
+    const clip = preview?.key === key ? preview.clip : playable.get(key)
+    return !!clip && playOnce(clip)
+  }
+
+  /**
+   * She landed: `land` of the pack, else the built-in landing, once. It takes over from the fall by itself; without one
+   * the fall is let go.
+   *
+   * @returns In how many ms another clip may follow, just before this one is let go; 0 when none plays.
+   */
+  function land() {
+    const motion = options.pack.value.states.land
+    for (const clip of [motion ? playable.get(keyOf('once', motion)) : undefined, builtIn.land]) {
       if (clip && playOnce(clip))
-        return true
+        return Math.max(0, onceMs(clip) - PACK_CLIP_FADE * 1000)
     }
-    return false
+    options.stage()?.releaseMotion(TAG_HELD)
+    return 0
   }
 
   /**
@@ -262,15 +304,20 @@ export function usePackMotions(options: PackMotionsOptions) {
     }
   }
 
-  /** Readies the motion of a line the editor plays, for `land` to play once her look has her stand. */
+  /** Readies the motion of a line the editor plays, for `landLine` to play once her look has her stand. */
   async function prepareLinePreview(packId: string, motion: string) {
     const clip = await clipForPreview(packId, 'once', motion)
     previewed = clip ? { key: keyOf('once', motion), clip } : undefined
   }
 
-  /** Shows a motion of a pack's state on her as she stands: held a while for `hang` and `fall`, once for `land`. */
-  async function previewState(packId: string, state: 'hang' | 'fall' | 'land', motion: string) {
-    const clip = await clipForPreview(packId, state === 'land' ? 'once' : state, motion)
+  /**
+   * Shows a motion of a pack's state on her as she stands: held a while for `hang` and `fall`, once for `land`. Without a
+   * motion it is the built-in one, which a hold has none of.
+   */
+  async function previewState(packId: string, state: 'hang' | 'fall' | 'land', motion?: string) {
+    const clip = motion
+      ? await clipForPreview(packId, state === 'land' ? 'once' : state, motion)
+      : state === 'hang' ? undefined : builtIn[state]
     const stage = options.stage()
     if (!clip || !stage)
       return false
@@ -293,5 +340,5 @@ export function usePackMotions(options: PackMotionsOptions) {
     builds++
   }
 
-  return { setVrm, hang, fall, land, rest, prepareLinePreview, previewState, dispose }
+  return { setVrm, hang, fall, landLine, land, rest, prepareLinePreview, previewState, dispose }
 }

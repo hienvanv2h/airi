@@ -227,8 +227,8 @@ export function usePackEditor(options: PackEditorOptions) {
     })
   }
 
-  /** Shows a body motion of the pack open on her, for one of its states. */
-  function previewMotion(state: 'hang' | 'fall' | 'land', motion: string) {
+  /** Shows a body motion of the pack open on her, for one of its states; without one, the built-in motion. */
+  function previewMotion(state: 'hang' | 'fall' | 'land', motion?: string) {
     post({ type: 'preview-motion', packId: editingId.value, state, motion })
   }
 

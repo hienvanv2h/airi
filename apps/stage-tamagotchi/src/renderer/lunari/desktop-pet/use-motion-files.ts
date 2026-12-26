@@ -13,6 +13,7 @@ import { loadVRMAnimation } from '@proj-airi/stage-ui-three/composables/vrm'
 import { computed, ref, watch } from 'vue'
 
 import {
+  DEFAULT_PACK_ID,
   desktopPetPacksListFiles,
   desktopPetPacksRemoveFile,
   desktopPetPacksWriteFile,
@@ -67,10 +68,13 @@ export function useMotionFiles(options: MotionFilesOptions) {
 
   async function refresh() {
     const id = options.packId.value
-    const list = await listFiles({ id, folder: 'motions' }).catch((error) => {
-      log.withError(error).warn(`could not list the motions of pack ${id}`)
-      return []
-    })
+    // The built-in pack has no folder on disk.
+    const list = id === DEFAULT_PACK_ID
+      ? []
+      : await listFiles({ id, folder: 'motions' }).catch((error) => {
+          log.withError(error).warn(`could not list the motions of pack ${id}`)
+          return []
+        })
     if (id === options.packId.value)
       files.value = list
   }

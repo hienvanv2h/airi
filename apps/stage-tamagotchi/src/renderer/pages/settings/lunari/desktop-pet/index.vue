@@ -7,6 +7,8 @@ import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ModelExport from '../../../../lunari/desktop-pet/ModelExport.vue'
+
 import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../../shared/lunari/desktop-pet-pack'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
@@ -65,73 +67,78 @@ function formatMultiplier(value: number) {
       {{ t('lunari.desktop-pet.hint') }}
     </p>
 
-    <div :class="['flex flex-col gap-6', enabled ? '' : 'pointer-events-none opacity-50']">
-      <FieldRange
-        v-model="scale"
-        as="div"
-        :min="0.5"
-        :max="2"
-        :step="0.05"
-        :default-value="1"
-        :format-value="formatPercent"
-        :label="t('lunari.desktop-pet.scale.title')"
-        :description="t('lunari.desktop-pet.scale.description')"
-      />
-      <FieldRange
-        v-model="footSink"
-        as="div"
-        :min="0"
-        :max="8"
-        :step="0.5"
-        :default-value="4.5"
-        :format-value="formatCentimeters"
-        :label="t('lunari.desktop-pet.foot-sink.title')"
-        :description="t('lunari.desktop-pet.foot-sink.description')"
-      />
-      <FieldCheckbox
-        v-model="gravity"
-        :label="t('lunari.desktop-pet.gravity.title')"
-        :description="t('lunari.desktop-pet.gravity.description')"
-      />
-      <FieldRange
-        v-model="throwStrength"
-        as="div"
-        :min="0"
-        :max="2"
-        :step="0.1"
-        :default-value="1"
-        :format-value="formatMultiplier"
-        :label="t('lunari.desktop-pet.throw-strength.title')"
-        :description="t('lunari.desktop-pet.throw-strength.description')"
-      />
-      <FieldRange
-        v-model="swayStrength"
-        as="div"
-        :min="0"
-        :max="2"
-        :step="0.1"
-        :default-value="1"
-        :format-value="formatMultiplier"
-        :label="t('lunari.desktop-pet.sway-strength.title')"
-        :description="t('lunari.desktop-pet.sway-strength.description')"
-      />
-      <FieldCheckbox
-        v-model="speechBubble"
-        :label="t('lunari.desktop-pet.speech-bubble.title')"
-        :description="t('lunari.desktop-pet.speech-bubble.description')"
-      />
-      <div :class="['flex flex-col gap-6', speechBubble ? '' : 'pointer-events-none opacity-50']">
+    <div :inert="!enabled" :class="['flex flex-col gap-10', enabled ? '' : 'opacity-50']">
+      <section :class="['flex flex-col gap-6']">
+        <h2 :class="['text-lg font-medium']">
+          {{ t('lunari.desktop-pet.sections.size') }}
+        </h2>
         <FieldRange
-          v-model="reactionVolume"
+          v-model="scale"
+          as="div"
+          :min="0.5"
+          :max="2"
+          :step="0.05"
+          :default-value="1"
+          :format-value="formatPercent"
+          :label="t('lunari.desktop-pet.scale.title')"
+          :description="t('lunari.desktop-pet.scale.description')"
+        />
+        <FieldRange
+          v-model="footSink"
           as="div"
           :min="0"
-          :max="1"
-          :step="0.05"
-          :default-value="0.8"
-          :format-value="formatPercent"
-          :label="t('lunari.desktop-pet.reaction-volume.title')"
-          :description="t('lunari.desktop-pet.reaction-volume.description')"
+          :max="8"
+          :step="0.5"
+          :default-value="4.5"
+          :format-value="formatCentimeters"
+          :label="t('lunari.desktop-pet.foot-sink.title')"
+          :description="t('lunari.desktop-pet.foot-sink.description')"
         />
+      </section>
+      <section :class="['flex flex-col gap-6']">
+        <h2 :class="['text-lg font-medium']">
+          {{ t('lunari.desktop-pet.sections.handling') }}
+        </h2>
+        <FieldCheckbox
+          v-model="gravity"
+          :label="t('lunari.desktop-pet.gravity.title')"
+          :description="t('lunari.desktop-pet.gravity.description')"
+        />
+        <!-- Without the fall there is no throw either. -->
+        <div :inert="!gravity" :class="['flex flex-col gap-6', gravity ? '' : 'opacity-50']">
+          <FieldRange
+            v-model="throwStrength"
+            as="div"
+            :min="0"
+            :max="2"
+            :step="0.1"
+            :default-value="1"
+            :format-value="formatMultiplier"
+            :label="t('lunari.desktop-pet.throw-strength.title')"
+            :description="t('lunari.desktop-pet.throw-strength.description')"
+          />
+        </div>
+        <FieldRange
+          v-model="swayStrength"
+          as="div"
+          :min="0"
+          :max="2"
+          :step="0.1"
+          :default-value="1"
+          :format-value="formatMultiplier"
+          :label="t('lunari.desktop-pet.sway-strength.title')"
+          :description="t('lunari.desktop-pet.sway-strength.description')"
+        />
+        <FieldCheckbox
+          v-model="showZones"
+          :label="t('lunari.desktop-pet.show-zones.title')"
+          :description="t('lunari.desktop-pet.show-zones.description')"
+        />
+      </section>
+      <section :class="['flex flex-col gap-6']">
+        <h2 :class="['text-lg font-medium']">
+          {{ t('lunari.desktop-pet.sections.reactions') }}
+        </h2>
         <FieldSelect
           v-model="activePack"
           :label="t('lunari.desktop-pet.pack.title')"
@@ -156,18 +163,38 @@ function formatMultiplier(value: number) {
           :description="usesBuiltInPack ? t('lunari.desktop-pet.line-language.description') : t('lunari.desktop-pet.line-language.follows-pack')"
           :options="lineLanguageOptions"
         />
-        <FieldCheckbox
-          v-model="bubbleAiReplies"
-          :label="t('lunari.desktop-pet.bubble-ai-replies.title')"
-          :description="t('lunari.desktop-pet.bubble-ai-replies.description')"
+        <FieldRange
+          v-model="reactionVolume"
+          as="div"
+          :min="0"
+          :max="1"
+          :step="0.05"
+          :default-value="0.8"
+          :format-value="formatPercent"
+          :label="t('lunari.desktop-pet.reaction-volume.title')"
+          :description="t('lunari.desktop-pet.reaction-volume.description')"
         />
-      </div>
-      <FieldCheckbox
-        v-model="showZones"
-        :label="t('lunari.desktop-pet.show-zones.title')"
-        :description="t('lunari.desktop-pet.show-zones.description')"
-      />
+      </section>
+      <section :class="['flex flex-col gap-6']">
+        <h2 :class="['text-lg font-medium']">
+          {{ t('lunari.desktop-pet.sections.bubble') }}
+        </h2>
+        <FieldCheckbox
+          v-model="speechBubble"
+          :label="t('lunari.desktop-pet.speech-bubble.title')"
+          :description="t('lunari.desktop-pet.speech-bubble.description')"
+        />
+        <div :inert="!speechBubble" :class="['flex flex-col gap-6', speechBubble ? '' : 'opacity-50']">
+          <FieldCheckbox
+            v-model="bubbleAiReplies"
+            :label="t('lunari.desktop-pet.bubble-ai-replies.title')"
+            :description="t('lunari.desktop-pet.bubble-ai-replies.description')"
+          />
+        </div>
+      </section>
     </div>
+
+    <ModelExport />
 
     <div :class="['flex items-center justify-between gap-4', 'border-t border-neutral-200 pt-6 dark:border-neutral-800']">
       <div :class="['flex flex-col gap-1']">

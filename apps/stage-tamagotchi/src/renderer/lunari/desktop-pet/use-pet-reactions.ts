@@ -23,14 +23,25 @@ export interface SaidLine {
   motion?: string
 }
 
+/** What a landing shows on her. */
+interface Landing {
+  look?: PackLook
+  /** The motion of the line she said. */
+  motion?: string
+  /** The throw slammed her. */
+  hurt?: boolean
+}
+
 /** The body motions of the pack, by moment. */
 export interface ReactionMotions {
   /** Holds the motion of the grab line, else the pack's. */
   hang: (lineMotion?: string) => void
   /** Holds the motion of the throw line, else the pack's. */
   fall: (lineMotion?: string) => void
-  /** Plays the motion of the landing line, else the pack's; false when none plays. */
-  land: (lineMotion?: string) => boolean
+  /** Plays the motion of the landing line; false when it has none. */
+  landLine: (lineMotion?: string) => boolean
+  /** Plays the landing of the pack, else the built-in one; returns how long, in ms, a clip after it has to wait. */
+  land: () => number
   rest: () => void
 }
 
@@ -53,11 +64,14 @@ export function usePetReactions(options: PetReactionsOptions) {
   let grab: ReactionTrigger | undefined
   let lastGrab: ReactionTrigger | undefined
   let landed = false
+  /** When the landing under way is over, so the clip of a look may follow it. */
+  let clipAt = 0
   /** What she does once she stands, held back while a hard landing bounces her up. */
-  let afterBounce: { look?: PackLook, motion?: string } | undefined
+  let afterBounce: Landing | undefined
   let startleTimer: ReturnType<typeof setTimeout> | undefined
   let previewTimer: ReturnType<typeof setTimeout> | undefined
   let motionTimer: ReturnType<typeof setTimeout> | undefined
+  let clipTimer: ReturnType<typeof setTimeout> | undefined
 
   function variantOf(stage: Stage, face: PackFace) {
     const has = stage.expressionVariants[face.emotion] ?? []
@@ -79,27 +93,50 @@ export function usePetReactions(options: PetReactionsOptions) {
     startleTimer = undefined
     clearTimeout(previewTimer)
     previewTimer = undefined
+    clearTimeout(clipTimer)
+    clipTimer = undefined
     if (held)
       options.stage()?.releaseExpression(held, 0)
     held = undefined
   }
 
-  /** The look once she stands. `bodyMoves` says a motion of the pack plays already, so the model's own clip waits. */
-  function showAfter(look: PackLook | undefined, bodyMoves = false) {
+  /** Plays the model's own clip for an emotion. @returns Whether it has one. */
+  function playClipOf(emotion: string) {
+    const motion = options.stage()?.playEmotionMotion(emotion)
+    clearTimeout(motionTimer)
+    // A looping clip stays held under the tag of the stage until someone lets it go.
+    if (motion?.held)
+      motionTimer = setTimeout(() => options.stage()?.releaseMotion('emotion'), AFTER_MOTION_MS)
+    return !!motion
+  }
+
+  /**
+   * The look once she stands.
+   *
+   * @param look - The look to show.
+   * @param bodyMoves - Another motion plays already, in place of the model's own clip for the emotion.
+   * @param waitMs - How long that clip waits for the landing; the face shows at once.
+   */
+  function showAfter(look: PackLook | undefined, bodyMoves = false, waitMs = 0) {
     letGo()
     const stage = options.stage()
     const after = look?.after
     if (!stage || !after || !stage.supportsExpression(after.emotion))
       return
     // The stage shows it for a few seconds, then her resting face again.
-    stage.setExpression(after.emotion, 1, variantOf(stage, after))
+    const variant = variantOf(stage, after)
+    stage.setExpression(after.emotion, 1, variant)
     if (!after.motion || bodyMoves)
       return
-    const motion = stage.playEmotionMotion(after.emotion)
-    clearTimeout(motionTimer)
-    // A looping clip stays held under the tag of the stage until someone lets it go.
-    if (motion?.held)
-      motionTimer = setTimeout(() => options.stage()?.releaseMotion('emotion'), AFTER_MOTION_MS)
+    if (waitMs <= 0) {
+      playClipOf(after.emotion)
+      return
+    }
+    clipTimer = setTimeout(() => {
+      // The same face again, so it does not go before the clip that came late.
+      if (playClipOf(after.emotion))
+        options.stage()?.setExpression(after.emotion, 1, variant)
+    }, waitMs)
   }
 
   /** Tells the caller of a reaction; the line it says may bring a face of its own into the look. */
@@ -110,11 +147,19 @@ export function usePetReactions(options: PetReactionsOptions) {
     return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), motion: said?.motion }
   }
 
-  /** She stands on the floor: her motion, then the look she has once she stands. */
-  function stand(look: PackLook | undefined, motion: string | undefined) {
-    const bodyMoves = options.motions?.land(motion) ?? false
+  /**
+   * She stands on the floor: the motion of the line, else the landing and then the clip of her look. A throw that hurts
+   * goes straight to that clip, as she took the fall and did not land on her feet. Only a throw gives the landing a look;
+   * else the one of the grab shows as she comes to rest.
+   */
+  function stand({ look, motion, hurt }: Landing) {
+    const lineMoves = options.motions?.landLine(motion) ?? false
+    const after = look?.after
+    const clipOnly = !lineMoves && hurt && !!after?.motion && !!options.stage()?.supportsExpression(after.emotion) && playClipOf(after.emotion)
+    const waitMs = lineMoves || clipOnly ? 0 : options.motions?.land() ?? 0
+    clipAt = performance.now() + waitMs
     if (look)
-      showAfter(look, bodyMoves)
+      showAfter(look, lineMoves || clipOnly, waitMs)
   }
 
   /**
@@ -126,6 +171,7 @@ export function usePetReactions(options: PetReactionsOptions) {
   function onGrab(zone: DesktopPetZone, again = false) {
     letGo()
     landed = false
+    clipAt = 0
     afterBounce = undefined
     if (again) {
       options.motions?.hang()
@@ -161,17 +207,18 @@ export function usePetReactions(options: PetReactionsOptions) {
       const emitted = emit(chooser.react({ kind: 'landing', hurt: change.hurt === true }, now))
       if (emitted)
         landed = true
+      const landing: Landing = { look: emitted?.look, motion: emitted?.motion, hurt: emitted?.reaction.trigger === 'land-hard' }
       if (change.landing === 'hard')
-        afterBounce = { look: emitted?.look, motion: emitted?.motion }
+        afterBounce = landing
       else
-        stand(emitted?.look, emitted?.motion)
+        stand(landing)
       return
     }
     if (change.state === 'falling' && change.touchdown) {
       const after = afterBounce
       afterBounce = undefined
       if (after)
-        stand(after.look, after.motion)
+        stand(after)
       return
     }
     if (change.state === 'falling' && previous !== 'grabbed')
@@ -189,15 +236,16 @@ export function usePetReactions(options: PetReactionsOptions) {
       if (afterBounce) {
         const after = afterBounce
         afterBounce = undefined
-        stand(after.look, after.motion)
+        stand(after)
       }
       options.motions?.rest()
       // Gravity off lets her stand where she was let go: that is a release too.
       if (previous === 'grabbed')
         chooser.react({ kind: 'release', thrown: false }, now)
       if (!landed)
-        showAfter(grab ? options.lookOf(grab) : undefined)
+        showAfter(grab ? options.lookOf(grab) : undefined, false, clipAt - performance.now())
       grab = undefined
+      clipAt = 0
       landed = false
     }
   }
@@ -221,7 +269,7 @@ export function usePetReactions(options: PetReactionsOptions) {
       const step = steps[index]
       if (!step) {
         previewTimer = undefined
-        showAfter(look, lineMotion ? options.motions?.land(lineMotion) : bodyMoves)
+        showAfter(look, lineMotion ? options.motions?.landLine(lineMotion) : bodyMoves)
         return
       }
       hold(step.face)

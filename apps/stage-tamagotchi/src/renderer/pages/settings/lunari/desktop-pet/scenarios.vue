@@ -60,6 +60,12 @@ const packOptions = computed(() => {
 })
 const languageOptions = PACK_LANGUAGES.map(language => ({ label: language.label, value: language.value as string }))
 const inUse = computed(() => activePack.value === editingId.value)
+/** The pack she plays, named while another one is open here: edits to that one do not show on her. */
+const otherInUse = computed(() => {
+  if (inUse.value || !draft.value)
+    return undefined
+  return packOptions.value.find(option => option.value === activePack.value)?.label ?? activePack.value
+})
 
 const busy = ref(false)
 /** Runs a pack action once at a time; a failure leaves the editor as it was. */
@@ -395,6 +401,9 @@ const saveText = computed(() => {
         :options="packOptions"
         :disabled="busy"
       />
+      <p v-if="otherInUse" :class="['text-sm text-amber-600 dark:text-amber-400']">
+        {{ t('lunari.desktop-pet.scenarios.other-in-use', { name: otherInUse }) }}
+      </p>
       <div :class="['flex flex-wrap items-center gap-2']">
         <Button
           v-if="!inUse"
@@ -522,8 +531,8 @@ const saveText = computed(() => {
             <IconButton
               icon="i-solar:play-bold"
               :title="t('lunari.desktop-pet.scenarios.preview')"
-              :disabled="!draft.states[state]"
-              @click="editor.previewMotion(state, draft.states[state]!)"
+              :disabled="state === 'hang' && !draft.states.hang"
+              @click="editor.previewMotion(state, draft.states[state])"
             />
           </MotionSelect>
         </div>
