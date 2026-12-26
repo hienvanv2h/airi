@@ -226,5 +226,32 @@ describe('useVRMMotion', () => {
     expect(motion.currentClip.value).toBe('breathing')
     expect(motion.mode.value).toBe('base')
   })
+
+  it('lets go of a replaced clip once it has faded out, not before', () => {
+    const mixer = new AnimationMixer(new Object3D())
+    const motion = useVRMMotion(mixer, new Map(), clip('idle', 4), { fade: 0.5, random: () => 0 })
+    const step = (seconds: number) => {
+      for (let t = 0; t < seconds - 1e-9; t += 0.1) {
+        motion.update(0.1)
+        mixer.update(0.1)
+      }
+    }
+    const made = Array.from({ length: 5 }, () => clip('lunari-preview', 2))
+    for (const next of made) {
+      const shown = made[made.indexOf(next) - 1]
+      motion.addClip('lunari-preview', next, { loop: true, fade: 0.2 })
+      step(0.1)
+      // The clip before is still the one on the model.
+      if (shown)
+        expect(mixer.existingAction(shown)?.getEffectiveWeight()).toBeGreaterThan(0)
+      motion.hold(['lunari-preview'], 'lunari')
+      step(1)
+      expect(mixer.existingAction(next)?.getEffectiveWeight()).toBe(1)
+      if (shown)
+        expect(mixer.existingAction(shown)).toBeNull()
+    }
+    // The idle and the last clip are all that is left.
+    expect(mixer.stats.actions.total).toBe(2)
+  })
   // #endregion lunari:desktop-pet
 })

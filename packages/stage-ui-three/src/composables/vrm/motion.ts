@@ -231,6 +231,7 @@ export function useVRMMotion(
   }
 
   function update(delta: number) {
+    dropReplaced() // lunari:desktop-pet
     if (pending) {
       pendingIn -= delta
       if (pendingIn <= 0) {
@@ -269,11 +270,30 @@ export function useVRMMotion(
   }
 
   // #region lunari:desktop-pet — clips loaded at run time, such as a VRMA file of lunari, beside the model's own
+  /** Clips that gave their name to a newer one; the mixer keeps each until it no longer shows on the model. */
+  let replaced: AnimationClip[] = []
+
+  function dropReplaced() {
+    if (replaced.length === 0)
+      return
+    replaced = replaced.filter((clip) => {
+      const action = mixer.existingAction(clip)
+      // The mixer disables an action once it has faded out. Dropped any sooner, the pose would jump.
+      if (action && (action === current || action.enabled))
+        return true
+      mixer.uncacheClip(clip)
+      return false
+    })
+  }
+
   /**
    * Adds a clip by name, or replaces one, so play and hold can use it. A `fade` of its own, in seconds, makes it start
    * at once from any clip and leave with that fade, as a clip with a fade in the metadata does.
    */
   function addClip(name: string, clip: AnimationClip, options: { loop?: boolean, fade?: number } = {}) {
+    const old = named.get(name)
+    if (old && old !== clip)
+      replaced.push(old)
     named.set(name, clip)
     if (options.loop)
       loops.add(name)

@@ -304,7 +304,7 @@ export function usePackMotions(options: PackMotionsOptions) {
     }
   }
 
-  /** Readies the motion of a line the editor plays, for `land` to play once her look has her stand. */
+  /** Readies the motion of a line the editor plays, for `landLine` to play once her look has her stand. */
   async function prepareLinePreview(packId: string, motion: string) {
     const clip = await clipForPreview(packId, 'once', motion)
     previewed = clip ? { key: keyOf('once', motion), clip } : undefined
