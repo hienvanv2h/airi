@@ -51,6 +51,7 @@ export function usePetReactions(options: PetReactionsOptions) {
   let held: string | undefined
   // The grab whose `after` look shows when she stands again, unless a landing showed its own.
   let grab: ReactionTrigger | undefined
+  let lastGrab: ReactionTrigger | undefined
   let landed = false
   /** What she does once she stands, held back while a hard landing bounces her up. */
   let afterBounce: { look?: PackLook, motion?: string } | undefined
@@ -116,16 +117,29 @@ export function usePetReactions(options: PetReactionsOptions) {
       showAfter(look, bodyMoves)
   }
 
-  /** She was grabbed by a zone: a drag has started. */
-  function onGrab(zone: DesktopPetZone) {
+  /**
+   * She was grabbed by a zone: a drag has started.
+   *
+   * @param zone - The part of her that is held.
+   * @param again - The same hold lifts her once more after it set her down: she reacted to it already.
+   */
+  function onGrab(zone: DesktopPetZone, again = false) {
     letGo()
     landed = false
     afterBounce = undefined
+    if (again) {
+      options.motions?.hang()
+      grab = lastGrab
+      if (grab)
+        hold(options.lookOf(grab).held)
+      return
+    }
+    lastGrab = undefined
     const emitted = emit(chooser.react({ kind: 'grab', zone }, performance.now()))
     options.motions?.hang(emitted?.motion)
     if (!emitted)
       return
-    grab = emitted.reaction.trigger
+    grab = lastGrab = emitted.reaction.trigger
     const { look } = emitted
     if (look.startle) {
       hold(look.startle)
@@ -144,7 +158,7 @@ export function usePetReactions(options: PetReactionsOptions) {
     const now = performance.now()
     if (change.state === 'falling' && change.landing) {
       // She says her line as she hits the floor; a hard landing bounces her up, so she stands only as she comes down.
-      const emitted = emit(chooser.react({ kind: 'landing', landing: change.landing }, now))
+      const emitted = emit(chooser.react({ kind: 'landing', hurt: change.hurt === true }, now))
       if (emitted)
         landed = true
       if (change.landing === 'hard')

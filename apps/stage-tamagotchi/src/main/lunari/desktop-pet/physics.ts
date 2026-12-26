@@ -15,6 +15,8 @@ export interface PetBody {
   grounded: boolean
   /** She already bounced once since the release, so the next floor contact lands. */
   bounced: boolean
+  /** She was slammed into a side, the ceiling or the floor by a throw, so the landing hurts. */
+  hurt: boolean
 }
 
 /**
@@ -48,9 +50,14 @@ export const PET_PHYSICS = {
   /** A release slower than this drops her straight down, so a slow hand does not nudge her aside. */
   minThrowSpeed: 150,
   /** A release faster than this counts as a throw, for her reaction. */
-  throwReactionSpeed: 900,
-  /** A landing faster than this hurts, and she bounces once. */
+  throwReactionSpeed: 1400,
+  /** A landing faster than this is hard, and she bounces once. A fall from half a screen is that fast. */
   hardLandingSpeed: 1500,
+  /**
+   * Flung into a side or the ceiling faster than this, or at the floor by the hand, she is hurt. The fall itself never
+   * hurts: on a tall screen any quick tug upward ends in a hard landing.
+   */
+  hurtSpeed: 1200,
   bounceRestitution: 0.28,
   wallRestitution: 0.5,
   /** How fast a slide on the floor slows down, per second. */
@@ -75,7 +82,7 @@ export function releaseBody(x: number, y: number, handVelocity: { x: number, y: 
     vx *= scale
     vy *= scale
   }
-  return { x, y, vx, vy, grounded: false, bounced: false }
+  return { x, y, vx, vy, grounded: false, bounced: false, hurt: vy >= PET_PHYSICS.hurtSpeed }
 }
 
 /** Whether a release with this hand speed counts as a throw. */
@@ -85,6 +92,9 @@ export function isThrow(handVelocity: { x: number, y: number }, throwStrength: n
 
 /** Keeps her between the sides and under the ceiling. Each sends her back at a part of her speed. */
 function clampToArena(body: PetBody, arena: PetArena) {
+  const speed = Math.max(body.y < arena.ceiling ? -body.vy : 0, body.x < arena.left ? -body.vx : 0, body.x > arena.right ? body.vx : 0)
+  if (!body.grounded && speed >= PET_PHYSICS.hurtSpeed)
+    body.hurt = true
   if (!body.grounded && body.y < arena.ceiling) {
     body.y = arena.ceiling
     if (body.vy < 0)

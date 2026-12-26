@@ -12,7 +12,7 @@ export type { ReactionTrigger }
 export type ReactionEvent
   = | { kind: 'grab', zone: DesktopPetZone }
     | { kind: 'release', thrown: boolean }
-    | { kind: 'landing', landing: 'soft' | 'hard' }
+    | { kind: 'landing', hurt: boolean }
 
 export interface Reaction {
   trigger: ReactionTrigger
@@ -91,7 +91,7 @@ export function createReactionChooser(
         thrown = false
         if (!afterThrow)
           return undefined
-        return event.landing === 'hard' ? 'land-hard' : 'land-soft'
+        return event.hurt ? 'land-hard' : 'land-soft'
       }
     }
   }

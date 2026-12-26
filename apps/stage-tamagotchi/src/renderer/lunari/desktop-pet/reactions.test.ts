@@ -49,13 +49,13 @@ describe('createReactionChooser', () => {
     const chooser = createReactionChooser()
     chooser.react({ kind: 'grab', zone: 'hand' }, 0)
     expect(chooser.react({ kind: 'release', thrown: false }, SECOND)).toBeUndefined()
-    expect(chooser.react({ kind: 'landing', landing: 'hard' }, 2 * SECOND)).toBeUndefined()
+    expect(chooser.react({ kind: 'landing', hurt: true }, 2 * SECOND)).toBeUndefined()
 
     chooser.react({ kind: 'grab', zone: 'hand' }, 10 * SECOND)
     expect(chooser.react({ kind: 'release', thrown: true }, 11 * SECOND)?.trigger).toBe('throw')
-    expect(chooser.react({ kind: 'landing', landing: 'hard' }, 12 * SECOND)?.trigger).toBe('land-hard')
+    expect(chooser.react({ kind: 'landing', hurt: true }, 12 * SECOND)?.trigger).toBe('land-hard')
     // One landing per throw.
-    expect(chooser.react({ kind: 'landing', landing: 'soft' }, 13 * SECOND)).toBeUndefined()
+    expect(chooser.react({ kind: 'landing', hurt: false }, 13 * SECOND)).toBeUndefined()
   })
 
   it('keeps a trigger quiet while it cools down, but still reacts', () => {

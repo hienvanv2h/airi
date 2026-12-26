@@ -1,10 +1,11 @@
 import type { BrowserWindow, Display, Rectangle } from 'electron'
 
-import type { DesktopPetBodyBounds, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
 
 import { screen } from 'electron'
 
+import { leadAlong, liftsHer } from './arm-lead'
 import { createVelocityTracker, isThrow, releaseBody, stepBody } from './physics'
 
 const TICK_MS = 16
@@ -20,7 +21,7 @@ const EDGE_ON_FLOOR = 8
  * Moves one window while the user drags the character in it, and while she falls after the release.
  *
  * The main process owns the position of the window here. It reads the cursor on each tick, so the renderer sends no
- * IPC per frame, and a hand that leaves the window fast still drags her. The loop runs only while she moves.
+ * IPC per frame while she only follows it, and a hand that leaves the window fast still drags her. The loop runs only while she moves.
  */
 export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void) {
   let bodyBounds: DesktopPetBodyBounds | undefined
@@ -31,8 +32,14 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   let size = { width: 0, height: 0 }
   /** What the window reports after a move with `size`. While it still reports that, the user has not resized it. */
   let movedSize: { width: number, height: number } | undefined
-  /** The cursor relative to the window corner when the drag began. */
-  let grabOffset = { x: 0, y: 0 }
+  /** The point she is held by, in the window. Until the renderer says where it is, the cursor as the drag began. */
+  let grabPoint: DesktopPetGrabPoint = { x: 0, y: 0 }
+  /** The arm she is held by, if she is held by one. */
+  let arm: DesktopPetArm | undefined
+  /** She is held by the arm and stands: the state stays `idle` until the pointer lifts her. */
+  let led = false
+  /** The screen y she stands on away from any floor, as where she was let go with gravity off, until she is lifted. */
+  let ledge: number | undefined
   let body: PetBody | undefined
   /** The screen y of the floor she landed on, while she still stands there. */
   let standingOn: number | undefined
@@ -111,6 +118,42 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     timer = setInterval(tick, TICK_MS)
   }
 
+  /** The top of the window when she stands on the floor under her, or on her ledge. */
+  function standingTop(bounds: Rectangle) {
+    const feet = feetInWindow()
+    const { workArea: area } = screen.getDisplayNearestPoint({ x: Math.round(bounds.x + feet.x), y: Math.round(bounds.y + feet.y) })
+    return (ledge ?? area.y + area.height) - feet.y
+  }
+
+  /** Moves her with the cursor: by the point she is held by, or, by an arm, along the floor until it lifts her. */
+  function holdAt(cursor: { x: number, y: number }) {
+    if (!arm) {
+      moveTo(cursor.x - grabPoint.x, cursor.y - grabPoint.y)
+      return
+    }
+    const bounds = window.getBounds()
+    const top = standingTop(bounds)
+    if (liftsHer(cursor.y, top, arm, !led)) {
+      if (led) {
+        led = false
+        ledge = undefined
+        grabPoint = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }
+        setState({ state: 'grabbed' })
+      }
+      // Her feet never go through the floor on the way up or down.
+      moveTo(cursor.x - grabPoint.x, Math.min(top, cursor.y - grabPoint.y))
+      return
+    }
+    if (!led) {
+      led = true
+      setState({ state: 'idle' })
+    }
+    const x = leadAlong(cursor, bounds.x, top, arm)
+    // The window reports its place rounded to device pixels: moved only when it must, it never creeps.
+    if (Math.abs(x - bounds.x) >= 1 || Math.abs(top - bounds.y) > 1)
+      moveTo(x, top)
+  }
+
   function tick() {
     if (window.isDestroyed()) {
       stopLoop()
@@ -120,10 +163,10 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     const dt = (now - lastTick) / 1000
     lastTick = now
 
-    if (state === 'grabbed') {
+    if (state === 'grabbed' || led) {
       const cursor = screen.getCursorScreenPoint()
       hand.add(now, cursor.x, cursor.y)
-      moveTo(cursor.x - grabOffset.x, cursor.y - grabOffset.y)
+      holdAt(cursor)
       return
     }
 
@@ -133,7 +176,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       const local = feetInWindow()
       moveTo(body.x - local.x, body.y - local.y)
       if (result.landed)
-        emit({ state: 'falling', landing: result.landed })
+        emit({ state: 'falling', landing: result.landed, hurt: body.hurt })
       else if (result.grounded)
         emit({ state: 'falling', touchdown: true })
       if (result.settled) {
@@ -170,7 +213,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
 
   /** Keeps her ground on the floor she landed on when it moves in the window, as a new scale does. */
   function keepStanding() {
-    if (state !== 'idle' || !bodyBounds || window.isDestroyed())
+    if (state !== 'idle' || led || !bodyBounds || window.isDestroyed())
       return
     const bounds = window.getBounds()
     if (standingOn === undefined) {
@@ -216,6 +259,9 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
      */
     stop() {
       stopLoop()
+      led = false
+      arm = undefined
+      ledge = undefined
       body = undefined
       standingOn = undefined
       workArea = undefined
@@ -226,7 +272,13 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         setState({ state: 'idle' })
     },
 
-    grabStart(): boolean {
+    /**
+     * Starts a drag.
+     *
+     * @param heldArm - The arm she is held by. If she stands, she stays on her feet until the pointer is out of its reach.
+     * @returns Whether it started.
+     */
+    grabStart(heldArm?: DesktopPetArm): boolean {
       if (window.isDestroyed())
         return false
       const bounds = window.getBounds()
@@ -237,15 +289,40 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       standingOn = undefined
       rememberSize(bounds)
       const cursor = screen.getCursorScreenPoint()
-      grabOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }
+      grabPoint = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }
+      const usable = heldArm && [heldArm.x, heldArm.y, heldArm.reach, heldArm.across].every(Number.isFinite) && heldArm.reach > 0
+      arm = usable ? heldArm : undefined
+      led = arm !== undefined && state === 'idle'
+      const ground = bounds.y + feetInWindow().y
+      ledge = undefined
+      ledge = led && Math.abs(standingTop(bounds) - bounds.y) > STANDING_REACH ? ground : undefined
       hand.clear()
       hand.add(performance.now(), cursor.x, cursor.y)
-      setState({ state: 'grabbed' })
+      if (!led)
+        setState({ state: 'grabbed' })
       startLoop()
       return true
     },
 
+    /** Her pose moved the point she is held by. The window makes up for it at once, as the frame that shows it is due. */
+    moveGrab(point: DesktopPetGrabPoint) {
+      if (state !== 'grabbed' || !Number.isFinite(point.x) || !Number.isFinite(point.y))
+        return
+      grabPoint = point
+      holdAt(screen.getCursorScreenPoint())
+    },
+
     grabEnd(release: DesktopPetRelease) {
+      arm = undefined
+      if (led) {
+        // She stood all along: she keeps standing where she was led.
+        led = false
+        stopLoop()
+        hand.clear()
+        standingOn = ledge === undefined && !window.isDestroyed() ? window.getBounds().y + feetInWindow().y : undefined
+        ledge = undefined
+        return
+      }
       if (state !== 'grabbed')
         return
       const velocity = hand.velocity()

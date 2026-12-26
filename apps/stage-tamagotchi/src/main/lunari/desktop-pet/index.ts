@@ -11,7 +11,7 @@ import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { app, BrowserWindow, dialog } from 'electron'
 
-import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import {
   desktopPetPacksCreate,
   desktopPetPacksDuplicate,
@@ -106,9 +106,12 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     motions.get(requireMainFrameSender(options).id)?.stop()
     await companion.exit(window)
   })
-  defineInvokeHandler(context, desktopPetGrabStart, ({ zone }, options) => {
-    const started = motionOf(options)?.grabStart() ?? false
+  defineInvokeHandler(context, desktopPetGrabStart, ({ zone, arm }, options) => {
+    const started = motionOf(options)?.grabStart(arm) ?? false
     log.debug(`grab ${zone}: ${started ? 'started' : 'refused'}`)
+  })
+  defineInvokeHandler(context, desktopPetMoveGrab, (point, options) => {
+    motionOf(options)?.moveGrab(point)
   })
   defineInvokeHandler(context, desktopPetGrabEnd, (release, options) => {
     motionOf(options)?.grabEnd(release)

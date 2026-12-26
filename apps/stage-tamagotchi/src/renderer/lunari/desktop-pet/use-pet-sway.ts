@@ -1,5 +1,6 @@
 /**
- * Swings her body while she hangs from the pointer, around the point she is held by.
+ * Swings her body while she hangs from the pointer, around the point she is held by, and turns it towards the way she
+ * is dragged.
  *
  * The frame hook of lunari runs after the animation mixer and before the humanoid rig copies the normalized bones to
  * the model, so turning the normalized hips here turns her whole body, and her hair and skirt follow by their spring
@@ -14,7 +15,8 @@ import type { StageVrm as VRM } from './vrm-types'
 
 import { Matrix4, Vector3 } from 'three'
 
-import { createPendulum } from './sway'
+import { COMPANION_SWING } from './companion-frame'
+import { createDragTurn, createPendulum, createSpring } from './sway'
 
 /** How far each hold lets her swing: from a hand she hangs loose, from the head she barely swings. */
 const ZONE_SWING: Record<DesktopPetZone, number> = { hand: 1, body: 1, hips: 0.7, head: 0.5 }
@@ -24,12 +26,24 @@ const RELEASE_FADE = 0.12
 const STILL_ANGLE = 1e-3
 /** The widest swing at any strength, in radians: 50°, so a strong setting never turns her over. */
 const MAX_SWING = 50 * Math.PI / 180
+/** The same for a hold by an arm, which has her whole length under it: 30°, as wide as the window of the companion. */
+const MAX_ARM_SWING = COMPANION_SWING
+/** The widest turn at any strength, in radians: 60°, so she never shows her back. */
+const MAX_TURN = 60 * Math.PI / 180
+/** Her legs follow the swing on their own, and trail her body by no more than this, in radians: 22°. */
+const MAX_LEG_LAG = 22 * Math.PI / 180
+const LEG_FREQUENCY = 8
+const LEG_DAMPING = 0.3
 /** Pixels per meter of the model when the frame has not measured her yet. */
 const FALLBACK_PIXELS_PER_METER = 190
 
 interface Written {
   position: Vector3
   quaternion: Quaternion
+}
+
+function within(value: number, limit: number) {
+  return Math.min(limit, Math.max(-limit, value))
 }
 
 export interface PetSwayOptions {
@@ -39,9 +53,13 @@ export interface PetSwayOptions {
 
 export function usePetSway(options: PetSwayOptions) {
   const pendulum = createPendulum()
+  const dragTurn = createDragTurn()
+  const legs = createSpring(LEG_FREQUENCY, LEG_DAMPING)
   let grab: PetGrabPoint | undefined
   let held = false
   let angle = 0
+  let facing = 0
+  let legLag = 0
   let pointerX = 0
   let pointerY = 0
   let pixelsPerMeter = FALLBACK_PIXELS_PER_METER
@@ -56,8 +74,10 @@ export function usePetSway(options: PetSwayOptions) {
   const pivot = new Vector3()
   const hipsWorld = new Vector3()
   const axis = new Vector3()
+  const up = new Vector3(0, 1, 0)
   const scale = new Vector3()
   const turn = new Matrix4()
+  const face = new Matrix4()
   const move = new Matrix4()
   const matrix = new Matrix4()
 
@@ -88,8 +108,9 @@ export function usePetSway(options: PetSwayOptions) {
    * move the hips and leave their turn alone, or the other way round, so each is checked apart: a part left as the
    * swing wrote it would take the swing again on top, frame after frame.
    */
-  function undoLastSwing(hips: { position: Vector3, quaternion: Quaternion }) {
-    if (base && written) {
+  function restore(vrm: VRM) {
+    const hips = vrm.humanoid?.getNormalizedBoneNode('hips')
+    if (hips && base && written) {
       if (hips.position.equals(written.position))
         hips.position.copy(base.position)
       if (hips.quaternion.equals(written.quaternion))
@@ -100,21 +121,24 @@ export function usePetSway(options: PetSwayOptions) {
   }
 
   /**
-   * Runs one frame of the swing and turns her hips. Call it from the frame hook.
+   * Runs one frame of the swing and turns her hips. Call it from the frame hook, after `restore`.
    *
    * @param vrm - The model of the frame.
    * @param camera - The camera of the stage, whose line of sight she swings around.
    * @param measuredPixelsPerMeter - How many pixels one meter of the model takes on the screen, if known.
+   * @returns The point she is held by, in the space of the stage, while she is held. The swing leaves it in place, so it
+   * moves only as her pose does.
    */
-  function onFrame(vrm: VRM, camera: Camera, measuredPixelsPerMeter?: number) {
+  function onFrame(vrm: VRM, camera: Camera, measuredPixelsPerMeter?: number): Vector3 | undefined {
     const hips = vrm.humanoid?.getNormalizedBoneNode('hips')
     if (!hips?.parent)
-      return
-    undoLastSwing(hips)
-    if (!grab || (!held && Math.abs(angle) < STILL_ANGLE)) {
+      return undefined
+    if (!grab || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE)) {
       angle = 0
+      facing = 0
+      legLag = 0
       grab = held ? grab : undefined
-      return
+      return undefined
     }
 
     const now = performance.now()
@@ -133,19 +157,30 @@ export function usePetSway(options: PetSwayOptions) {
 
     if (pendingStart) {
       pendulum.start(x, y, pivot.distanceTo(hipsWorld) / stageScale)
+      dragTurn.start(x)
+      legs.reset()
       pendingStart = false
     }
     if (held) {
-      const swing = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone] * Math.max(0, options.strength.value)
-      angle = Math.min(MAX_SWING, Math.max(-MAX_SWING, swing))
+      const strength = Math.max(0, options.strength.value)
+      pendulum.setLength(pivot.distanceTo(hipsWorld) / stageScale)
+      const swing = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone] * strength
+      // An arm slows the swing towards its end, rather than stop it dead there.
+      angle = grab.zone === 'hand' ? MAX_ARM_SWING * Math.tanh(swing / MAX_ARM_SWING) : within(swing, MAX_SWING)
+      facing = within(dragTurn.step(x, dt) * strength, MAX_TURN)
+      legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG)
     }
     else {
-      angle *= Math.exp(-dt / RELEASE_FADE)
+      const keep = Math.exp(-dt / RELEASE_FADE)
+      angle *= keep
+      facing *= keep
+      legLag *= keep
     }
 
     // Turn the hips about the pivot, around the line of sight: a positive angle swings her to the right of the screen.
     camera.getWorldDirection(axis).negate()
-    turn.makeRotationAxis(axis, angle)
+    // Before that she turns about the line she hangs on: a positive turn faces her to the right of the screen.
+    turn.makeRotationAxis(axis, angle).multiply(face.makeRotationAxis(up, facing))
     matrix.makeTranslation(pivot.x, pivot.y, pivot.z)
       .multiply(turn)
       .multiply(move.makeTranslation(-pivot.x, -pivot.y, -pivot.z))
@@ -155,7 +190,21 @@ export function usePetSway(options: PetSwayOptions) {
     base = { position: hips.position.clone(), quaternion: hips.quaternion.clone() }
     matrix.decompose(hips.position, hips.quaternion, scale)
     written = { position: hips.position.clone(), quaternion: hips.quaternion.clone() }
+    return held ? pivot : undefined
   }
 
-  return { start, moveTo, release, onFrame }
+  return {
+    start,
+    moveTo,
+    release,
+    restore,
+    onFrame,
+    /** How far she is turned from the camera, and how far her legs trail the swing, as of the last frame, in radians. */
+    get facing() {
+      return facing
+    },
+    get legLag() {
+      return legLag
+    },
+  }
 }

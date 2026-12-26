@@ -1,14 +1,21 @@
 import type { BrowserWindow, Rectangle } from 'electron'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPetMotion } from './motion'
 
+const cursor = { x: 200, y: 500 }
 const workArea = { x: 0, y: 0, width: 1536, height: 816 }
 
 // NOTICE: Vitest runs outside Electron, whose module has no `screen` there.
 vi.mock('electron', () => ({
-  screen: { getDisplayMatching: vi.fn(() => ({ workArea })), off: vi.fn(), on: vi.fn() },
+  screen: {
+    getCursorScreenPoint: vi.fn(() => cursor),
+    getDisplayMatching: vi.fn(() => ({ bounds: { ...workArea, height: 864 }, workArea })),
+    getDisplayNearestPoint: vi.fn(() => ({ workArea })),
+    off: vi.fn(),
+    on: vi.fn(),
+  },
 }))
 
 describe('createPetMotion', () => {
@@ -16,12 +23,12 @@ describe('createPetMotion', () => {
   /** Her feet are 15 above the bottom edge of the window. */
   const body = { left: 100, top: 40, right: 260, bottom: 464, ground: 464 }
 
-  function motion() {
+  function motion(emit = vi.fn()) {
     return createPetMotion({
       getBounds: () => bounds,
       isDestroyed: () => false,
       setBounds: (next: Rectangle) => { bounds = next },
-    } as unknown as BrowserWindow, vi.fn())
+    } as unknown as BrowserWindow, emit)
   }
 
   beforeEach(() => {
@@ -43,5 +50,102 @@ describe('createPetMotion', () => {
     bounds.y = 300
     motion().setBodyBounds(body)
     expect(bounds.y).toBe(300)
+  })
+
+  it('keeps the point she is held by under the cursor as her pose moves it', () => {
+    const pet = motion()
+    pet.moveGrab({ x: 210, y: 13 })
+    expect(bounds).toEqual({ x: 0, y: 337, width: 360, height: 479 })
+    pet.grabStart()
+    pet.moveGrab({ x: 210, y: 13 })
+    expect(bounds).toEqual({ x: -10, y: 487, width: 360, height: 479 })
+    pet.moveGrab({ x: Number.NaN, y: 0 })
+    expect(bounds.y).toBe(487)
+    pet.dispose()
+  })
+
+  describe('held by an arm', () => {
+    /** Her shoulder stands at 210, 484 on the screen, and she reaches 100 far. */
+    const arm = { x: 210, y: 132, reach: 100, across: -68, upper: false }
+    const emit = vi.fn()
+    let pet: ReturnType<typeof createPetMotion>
+
+    function pointer(x: number, y: number) {
+      Object.assign(cursor, { x, y })
+      vi.advanceTimersByTime(32)
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      emit.mockClear()
+      bounds = { x: 0, y: 352, width: 360, height: 479 }
+      Object.assign(cursor, { x: 240, y: 570 })
+      pet = motion(emit)
+      pet.setBodyBounds(body)
+      pet.grabStart(arm)
+    })
+
+    afterEach(() => {
+      pet.dispose()
+      vi.useRealTimers()
+      Object.assign(cursor, { x: 200, y: 500 })
+    })
+
+    it('stands still while the pointer is within her reach', () => {
+      for (const [x, y] of [[240, 560], [235, 484], [215, 400], [190, 392]])
+        pointer(x, y)
+      expect(bounds).toEqual({ x: 0, y: 352, width: 360, height: 479 })
+      expect(emit).not.toHaveBeenCalled()
+    })
+
+    it('comes along on the floor when pulled sideways past it', () => {
+      pointer(400, 484)
+      expect(bounds).toEqual({ x: 90, y: 352, width: 360, height: 479 })
+      expect(emit).not.toHaveBeenCalled()
+      pet.grabEnd({ gravity: true, throwStrength: 1 })
+      expect(pet.state).toBe('idle')
+      expect(bounds.y).toBe(352)
+    })
+
+    it('comes along sooner when pulled across her body', () => {
+      pointer(120, 484)
+      expect(bounds.x).toBeLessThan(0)
+      expect(bounds.x).toBeGreaterThan(-90)
+      expect(bounds.y).toBe(352)
+    })
+
+    it('comes along soon when pulled across her by the upper arm', () => {
+      pet.grabEnd({ gravity: true, throwStrength: 1 })
+      Object.assign(cursor, { x: 240, y: 570 })
+      pet.grabStart({ ...arm, upper: true })
+      // Out from her shoulder, the arm alone follows.
+      pointer(290, 500)
+      expect(bounds.x).toBe(0)
+      // Hanging, the arm swings a little to the inside first.
+      pointer(206, 570)
+      expect(bounds.x).toBe(0)
+      pointer(200, 570)
+      expect(bounds.x).toBe(-5)
+      // At the height of her shoulder it has to stay 25 out.
+      pointer(210, 484)
+      expect(bounds).toEqual({ x: -25, y: 352, width: 360, height: 479 })
+      pointer(110, 484)
+      expect(bounds.x).toBe(-125)
+    })
+
+    it('is lifted once the pointer goes higher than she reaches, and set down on her feet again', () => {
+      pointer(210, 380)
+      expect(emit).toHaveBeenLastCalledWith({ state: 'grabbed' })
+      pet.moveGrab({ x: 210, y: 28 })
+      pointer(210, 300)
+      expect(bounds.y).toBe(272)
+      // Never through the floor on the way down.
+      pointer(210, 391)
+      expect(bounds.y).toBe(352)
+      expect(pet.state).toBe('grabbed')
+      pointer(210, 420)
+      expect(bounds.y).toBe(352)
+      expect(emit).toHaveBeenLastCalledWith({ state: 'idle' })
+    })
   })
 })
