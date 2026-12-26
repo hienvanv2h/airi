@@ -48,7 +48,8 @@ describe('releaseBody', () => {
 describe('isThrow', () => {
   it('counts only a fast hand as a throw', () => {
     expect(isThrow({ x: 400, y: 0 }, 1)).toBe(false)
-    expect(isThrow({ x: 1200, y: 0 }, 1)).toBe(true)
+    expect(isThrow({ x: 1200, y: 0 }, 1)).toBe(false)
+    expect(isThrow({ x: 1600, y: 0 }, 1)).toBe(true)
   })
 })
 
@@ -92,6 +93,19 @@ describe('stepBody', () => {
     expect(result.body.y).toBe(arena.ceiling)
     expect(result.body.vy).toBeGreaterThan(0)
     expect(result.body.vy).toBeLessThan(1000)
+  })
+
+  it('is not hurt by the fall alone, however high she was tugged', () => {
+    const { body, landings } = simulate(releaseBody(800, 600, { x: 0, y: -1100 }, 1))
+    expect(landings).toEqual(['hard'])
+    expect(body.hurt).toBe(false)
+  })
+
+  it('is hurt when a throw slams her into a side, the ceiling or the floor', () => {
+    expect(simulate(releaseBody(1700, 700, { x: 2500, y: 0 }, 1)).body.hurt).toBe(true)
+    expect(simulate(releaseBody(800, 400, { x: 0, y: -2500 }, 1)).body.hurt).toBe(true)
+    expect(simulate(releaseBody(800, 900, { x: 0, y: 2000 }, 1)).body.hurt).toBe(true)
+    expect(simulate(releaseBody(1700, 700, { x: 700, y: 0 }, 1)).body.hurt).toBe(false)
   })
 
   it('never leaves the arena, whatever the throw', () => {

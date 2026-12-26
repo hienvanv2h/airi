@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPendulum, SWAY_RULES } from './sway'
+import { createDragTurn, createPendulum, SWAY_RULES, TURN_RULES } from './sway'
 
 const FRAME = 1 / 60
 
@@ -48,5 +48,35 @@ describe('createPendulum', () => {
     const pendulum = createPendulum()
     pendulum.start(0, 0, 0.8)
     expect(Number.isFinite(pendulum.step(0.5, 0, 2))).toBe(true)
+  })
+})
+
+describe('createDragTurn', () => {
+  /** Runs a turn with the pivot at x(t), and returns the angles. */
+  function turned(x: (t: number) => number, seconds: number) {
+    const turn = createDragTurn()
+    turn.start(x(0))
+    const angles: number[] = []
+    for (let t = FRAME; t <= seconds + 1e-9; t += FRAME)
+      angles.push(turn.step(x(t), FRAME))
+    return angles
+  }
+
+  it('faces the way she is dragged, the same to both sides', () => {
+    const right = turned(t => 3 * t, 1.5)
+    const left = turned(t => -3 * t, 1.5)
+    expect(right.at(-1)).toBeGreaterThan(0.4)
+    expect(left.at(-1)).toBeCloseTo(-right.at(-1)!, 9)
+  })
+
+  it('swings past the front as the drag stops, then faces the user', () => {
+    const angles = turned(t => 3 * Math.min(t, 1), 4).slice(60)
+    expect(Math.min(...angles)).toBeLessThan(-0.05)
+    expect(Math.abs(angles.at(-1)!)).toBeLessThan(0.01)
+  })
+
+  it('hardly turns on a slow move, and never past its limit', () => {
+    expect(Math.max(...turned(t => 0.1 * t, 2))).toBeLessThan(0.05)
+    expect(Math.max(...turned(t => 4 * Math.sin(t * 9), 4).map(Math.abs))).toBeLessThanOrEqual(TURN_RULES.maxAngle)
   })
 })

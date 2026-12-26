@@ -14,6 +14,10 @@ const COMPANION_FOV = 30
 const FRAME_MARGIN = 0.05
 /** Room below the soles, in meters. The toes stand nearer to the camera than the ankles, so they show a little lower. */
 const FLOOR_MARGIN = 0.06
+/** The window holds her swinging this far to a side under a raised arm, in radians: 30°. */
+export const COMPANION_SWING = 30 * Math.PI / 180
+/** From the line of her swing to the outside of her body, in meters. */
+const SWING_BODY = 0.25
 /** The narrowest window, in DIP, so the speech bubble has room beside a small character. Clicks pass the empty part. */
 const MIN_FRAME_WIDTH = 360
 
@@ -21,7 +25,7 @@ const MIN_FRAME_WIDTH = 360
  * How far the model reaches, in meters of the model, measured once on its bones at rest.
  *
  * The frame of companion mode stands on her soles and holds her arms raised straight up and spread to a T, so a pose
- * that hangs her from a hand stays inside the window.
+ * that hangs her from a hand stays inside the window. The window is wide enough for her to swing from it too.
  */
 export interface CompanionReach {
   /** From the ground to the top of the mesh as drawn, hair included. Scale works on this real height. */
@@ -96,8 +100,9 @@ export function framePixelsPerMeter(reach: CompanionReach, canvasHeight: number)
 /** The window for a reach at a scale, in DIP. */
 export function frameFor(reach: CompanionReach, scale: number): CompanionFrame {
   const pixels = PIXELS_PER_METER * scale
+  const halfWidth = Math.max(reach.halfSpan, reach.top * Math.sin(COMPANION_SWING) + SWING_BODY)
   return {
-    width: Math.max(MIN_FRAME_WIDTH, Math.ceil(reach.halfSpan * 2 * (1 + FRAME_MARGIN) * pixels)),
+    width: Math.max(MIN_FRAME_WIDTH, Math.ceil(halfWidth * 2 * (1 + FRAME_MARGIN) * pixels)),
     height: Math.ceil(frameMeters(reach) * pixels),
   }
 }

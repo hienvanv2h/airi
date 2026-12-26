@@ -8,11 +8,12 @@
  * `use-companion-mode`.
  */
 import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
-import type { PerspectiveCamera } from 'three'
+import type { Camera, PerspectiveCamera } from 'three'
 
-import type { DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
+import type { HangPose } from './hang-pose'
 import type { PetChannelMessage } from './pet-channel'
 import type { ReactionTrigger } from './reactions'
 import type { CompanionIsland } from './use-companion-mode'
@@ -23,14 +24,17 @@ import type { StageVrm as VRM } from './vrm-types'
 import { useLogg } from '@guiiai/logg'
 import { useElectronEventaContext, useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { useBroadcastChannel, useEventListener } from '@vueuse/core'
+import { Vector3 } from 'three'
 import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SpeechBubble from './SpeechBubble.vue'
 
-import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
+import { attachBodyClearance } from './body-clearance'
 import { createPetColliders } from './colliders'
+import { createHangPose } from './hang-pose'
 import { PET_CHANNEL } from './pet-channel'
 import { pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
@@ -56,6 +60,12 @@ const BOUNDS_INTERVAL_IDLE_MS = 100
 const BOUNDS_INTERVAL_MOVING_MS = 33
 /** Changes smaller than this, in pixels, are not sent. */
 const BOUNDS_MIN_CHANGE = 1
+/** The point she is held by may drift this far from the pointer, in pixels, before the window makes up for it. */
+const GRAB_MIN_SHIFT = 0.5
+/** The gap between the pointer and that point as the drag began closes with this time constant, in seconds. */
+const GRAB_GAP_FADE = 0.12
+/** How far before her an arm passes that is led across her, in meters. */
+const ARM_ROUND_BODY = 0.36
 /** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
 const MODEL_ALPHA = 10
 
@@ -63,6 +73,7 @@ const log = useLogg('lunari:desktop-pet').useGlobalConfig()
 const settings = useDesktopPetSettings()
 const grabStart = useElectronEventaInvoke(desktopPetGrabStart)
 const grabEnd = useElectronEventaInvoke(desktopPetGrabEnd)
+const moveGrab = useElectronEventaInvoke(desktopPetMoveGrab)
 const setBodyBounds = useElectronEventaInvoke(desktopPetSetBodyBounds)
 const eventa = useElectronEventaContext()
 
@@ -124,12 +135,37 @@ function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
 }
 
 const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
+let hangPose: HangPose | undefined
+/** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
+let hangsLimp = false
+/** The motions for the reactions. A clip that starts may keep the pose it finds, so the hang pose steps aside first. */
+const reactionMotions = {
+  hang(lineMotion?: string) {
+    hangPose?.restore()
+    const moves = packMotions.hang(lineMotion)
+    hangsLimp = !moves
+    return moves
+  },
+  fall(lineMotion?: string) {
+    hangPose?.restore()
+    return packMotions.fall(lineMotion)
+  },
+  land(lineMotion?: string) {
+    hangPose?.restore()
+    return packMotions.land(lineMotion)
+  },
+  rest() {
+    hangPose?.restore()
+    hangsLimp = false
+    packMotions.rest()
+  },
+}
 
 const reactions = usePetReactions({
   stage: () => viewer.value,
   cooldownOf: trigger => scenario.cooldownOf(trigger),
   lookOf: trigger => scenario.lookOf(trigger),
-  motions: packMotions,
+  motions: reactionMotions,
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
     if (reaction.speak)
@@ -215,6 +251,8 @@ watch(petMessage, async (message) => {
 // === Hitboxes and body box, from the frame hook ===
 
 let currentVrm: VRM | undefined
+/** The model the hang pose is made for. */
+let posedVrm: VRM | undefined
 let colliders: PetColliderSet | undefined
 let lastBounds: (DesktopPetBodyBounds & { at: number }) | undefined
 
@@ -273,15 +311,109 @@ function trackHead() {
     headBox.value = box
 }
 
+/** The press on the canvas now. */
+interface Hold {
+  pointerId: number
+  /** Undefined for a press beside the zones. It still turns no camera, and a click with it shows the islands. */
+  zone?: DesktopPetZone
+  /** Where on the zone she is held, which she swings around. */
+  grab?: PetGrabPoint
+  /** She is held by an arm: it follows the pointer first, and she is grabbed once the main process lifts her. */
+  byArm?: 'left' | 'right'
+  screenX: number
+  screenY: number
+  /** The pointer in the window as it last moved. */
+  clientX: number
+  clientY: number
+  dragging: boolean
+  /** She reacted to this hold already. Led by an arm, one hold may lift her many times. */
+  reacted: boolean
+}
+
+let hold: Hold | undefined
+
 const sway = usePetSway({ strength: settings.swayStrength })
+let lastFrame: number | undefined
+/** How far the pointer was from the point she is held by as she was grabbed. It fades, so she never jumps to it. */
+let grabGap: { x: number, y: number } | undefined
+/** Where the main process has that point in the window. */
+let sentPoint: { x: number, y: number } | undefined
+
+/**
+ * Keeps the point she is held by under the pointer: her pose moves it in the window, as when a hanging hand is pulled
+ * up over her head, and the main process moves the window the other way.
+ */
+function keepUnderPointer(point: Vector3 | undefined, canvas: HTMLElement, camera: Camera, dt: number) {
+  if (!point || !hold?.dragging) {
+    grabGap = undefined
+    sentPoint = undefined
+    return
+  }
+  const rect = canvas.getBoundingClientRect()
+  const { x, y } = point.clone().project(camera)
+  const at = { x: rect.left + (x + 1) / 2 * rect.width, y: rect.top + (1 - y) / 2 * rect.height }
+  grabGap ??= { x: hold.clientX - at.x, y: hold.clientY - at.y }
+  const next = { x: at.x + grabGap.x, y: at.y + grabGap.y }
+  const keep = Math.exp(-dt / GRAB_GAP_FADE)
+  grabGap.x *= keep
+  grabGap.y *= keep
+  if (sentPoint && Math.hypot(next.x - sentPoint.x, next.y - sentPoint.y) < GRAB_MIN_SHIFT)
+    return
+  sentPoint = next
+  void moveGrab(next).catch(error => log.withError(error).warn('could not keep her hand under the pointer'))
+}
+
+/** What leads her arm while she is held by it and still stands: the pointer, in the view of the camera. */
+function armLead(camera: Camera | undefined, canvas: HTMLElement | undefined) {
+  if (!hold?.dragging || !hold.byArm || !hold.grab || motionState !== 'idle' || !camera || !canvas)
+    return undefined
+  const rect = canvas.getBoundingClientRect()
+  const pointer = { x: (hold.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (hold.clientY - rect.top) / rect.height * 2 }
+  return { box: hold.grab.box, local: hold.grab.local, pointer, camera }
+}
+
+/** Her shoulder in the window and the reach of the arm she is held by, for the main process to tell when it lifts her. */
+function heldArm(): DesktopPetArm | undefined {
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  const shoulder = hold?.byArm && posedVrm?.humanoid?.getNormalizedBoneNode(`${hold.byArm}UpperArm`)
+  if (!hold?.byArm || !hold.grab || !hangPose || !shoulder || !camera || !canvas)
+    return undefined
+  const rect = canvas.getBoundingClientRect()
+  const pixelsPerMeter = companion.pixelsPerMeter(rect.height)
+  if (!pixelsPerMeter)
+    return undefined
+  const at = shoulder.getWorldPosition(new Vector3()).project(camera)
+  return {
+    x: rect.left + (at.x + 1) / 2 * rect.width,
+    y: rect.top + (1 - at.y) / 2 * rect.height,
+    reach: hangPose.reachOf(hold.byArm, hold.grab) * pixelsPerMeter,
+    // She faces the viewer, so her left arm is to the right of her.
+    across: (hold.byArm === 'left' ? -1 : 1) * ARM_ROUND_BODY * pixelsPerMeter,
+    upper: hangPose.holdsUpperArm(hold.byArm, hold.grab),
+  }
+}
 
 function onFrame(vrm: VRM) {
-  // The camera comes first: the boxes project through it.
+  const now = performance.now()
+  const dt = lastFrame === undefined ? 0 : (now - lastFrame) / 1000
+  lastFrame = now
+  if (vrm !== posedVrm) {
+    posedVrm = vrm
+    hangPose = createHangPose(vrm)
+  }
+  // Her own turn goes off first: the camera stands in front of the hips as the clip has them, and would follow it.
+  sway.restore(vrm)
+  hangPose?.restore()
+  // The camera comes before the boxes, which project through it.
   companion.onFrame(vrm)
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
-  if (camera)
-    sway.onFrame(vrm, camera, canvas && companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
+  hangPose?.apply({ hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas) }, dt, sway.legLag, sway.facing)
+  if (camera && canvas) {
+    const point = sway.onFrame(vrm, camera, companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
+    keepUnderPointer(point, canvas, camera, dt)
+  }
   voice.onFrame()
   packMotions.setVrm(vrm)
   if (vrm !== currentVrm) {
@@ -292,6 +424,8 @@ function onFrame(vrm: VRM) {
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
     if (attachSkirtCloth(vrm))
       log.log('her skirt is cloth')
+    if (attachBodyClearance(vrm, side => vrm === posedVrm ? hangPose?.shownOn(side) ?? 0 : 0))
+      log.log('her arms stay out of her body')
   }
   reportBodyBounds()
   trackHead()
@@ -307,19 +441,6 @@ watch(viewer, (next, previous) => {
 watch(settings.showZones, visible => colliders?.setVisible(visible))
 
 // === Grab, and the lock of the camera ===
-
-interface Hold {
-  pointerId: number
-  /** Undefined for a press beside the zones. It still turns no camera, and a click with it shows the islands. */
-  zone?: DesktopPetZone
-  /** Where on the zone she is held, which she swings around. */
-  grab?: PetGrabPoint
-  screenX: number
-  screenY: number
-  dragging: boolean
-}
-
-let hold: Hold | undefined
 
 function canvasOf(event: Event): HTMLCanvasElement | undefined {
   const canvas = viewer.value?.canvasElement()
@@ -349,6 +470,15 @@ function release(dragged: boolean, clientX?: number, clientY?: number) {
     .catch(error => log.withError(error).warn('could not end the grab'))
 }
 
+/** She hangs from the pointer now: she reacts, and starts to swing. */
+function takeHold() {
+  if (!hold?.zone || !hold.grab)
+    return
+  reactions.onGrab(hold.zone, hold.reacted)
+  hold.reacted = true
+  sway.start(hold.grab, hold.screenX, hold.screenY)
+}
+
 // NOTICE:
 // These run in the capture phase of `window`, before the canvas. Upstream turns a canvas drag into a camera orbit and
 // a press into a touch reaction. A press still reaches upstream, so a click keeps its reaction; its moves stop here.
@@ -361,7 +491,18 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
     return
   // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
   const grab = talking.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
-  hold = { pointerId: event.pointerId, zone: grab?.zone, grab, screenX: event.screenX, screenY: event.screenY, dragging: false }
+  hold = {
+    pointerId: event.pointerId,
+    zone: grab?.zone,
+    grab,
+    byArm: grab && hangPose?.armOf(grab.box),
+    screenX: event.screenX,
+    screenY: event.screenY,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    dragging: false,
+    reacted: false,
+  }
   lunariPointerHeld.value = true
   // The window moves under the pointer during the drag. Capture keeps the release here if the pointer outruns it.
   canvas.setPointerCapture(event.pointerId)
@@ -371,20 +512,26 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
   if (!hold || event.pointerId !== hold.pointerId)
     return
   event.stopPropagation()
+  hold.clientX = event.clientX
+  hold.clientY = event.clientY
   if (hold.dragging) {
+    hold.screenX = event.screenX
+    hold.screenY = event.screenY
     sway.moveTo(event.screenX, event.screenY)
     return
   }
   if (Math.hypot(event.screenX - hold.screenX, event.screenY - hold.screenY) <= DRAG_DISTANCE)
     return
+  hold.screenX = event.screenX
+  hold.screenY = event.screenY
   hold.dragging = true
   if (!hold.zone)
     return
   log.debug(`grabbed by the ${hold.zone}`)
-  void grabStart({ zone: hold.zone }).catch(error => log.withError(error).warn('could not start the grab'))
-  reactions.onGrab(hold.zone)
-  if (hold.grab)
-    sway.start(hold.grab, event.screenX, event.screenY)
+  void grabStart({ zone: hold.zone, arm: heldArm() }).catch(error => log.withError(error).warn('could not start the grab'))
+  // Held by an arm she may still stand: the main process says when she is lifted.
+  if (!hold.byArm)
+    takeHold()
 }, { capture: true })
 
 useEventListener(window, 'pointerup', (event: PointerEvent) => {
@@ -424,6 +571,11 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
   const previous = motionState
   motionState = change.state
   reactions.onStateChanged(change, previous)
+  if (hold?.dragging && hold.byArm && change.state === 'grabbed')
+    takeHold()
+  // Set down on her feet by the arm: it follows the pointer again.
+  if (hold?.byArm && change.state === 'idle')
+    sway.release()
   log.debug(`state ${change.state}${change.thrown ? ' (thrown)' : ''}${change.landing ? ` (landing ${change.landing})` : ''}`)
 })
 

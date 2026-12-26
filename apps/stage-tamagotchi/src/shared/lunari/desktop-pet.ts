@@ -10,8 +10,48 @@ export type DesktopPetZone = 'hand' | 'body' | 'head' | 'hips'
 /** What moves the window: the user's hand, gravity, or nothing. */
 export type DesktopPetMotionState = 'idle' | 'grabbed' | 'falling'
 
+/** The arm she is held by, in DIP in the window, as she stands. */
+export interface DesktopPetArm {
+  /** Her shoulder. */
+  x: number
+  y: number
+  /** From her shoulder to the point she is held by, with the arm stretched. */
+  reach: number
+  /** How far before her the arm passes when led across her; negative when the rest of her lies to the left of it. */
+  across: number
+  /** Held by the upper arm, which goes only a little across her: she comes along on the floor instead. */
+  upper: boolean
+}
+
+/** Hanging down, the upper arm may swing this far to the inside of her shoulder, as a part of its length. */
+const UPPER_ARM_INSIDE = 0.05
+/**
+ * At the height of the shoulder it stays out by this part less that one. Her shoulder comes along as she turns after the
+ * arm, which then points about 57° to the front at most.
+ */
+const UPPER_ARM_SEEN = 0.3
+
+/**
+ * How far out from her shoulder the point on her upper arm stays that she is held by, below 0 to the inside of it. Any
+ * farther in, and the arm would point at the viewer, or go through her chest.
+ *
+ * @param up - How far over her shoulder the point is.
+ * @param reach - How far it is from her shoulder, in the same unit.
+ */
+export function upperArmOut(up: number, reach: number) {
+  return Math.sqrt(Math.max(0, (UPPER_ARM_SEEN * reach) ** 2 - up ** 2)) - UPPER_ARM_INSIDE * reach
+}
+
 export interface DesktopPetGrabStart {
   zone: DesktopPetZone
+  /** Set when she is held by an arm: while she stands, the pointer moves the arm first, and lifts her past its reach. */
+  arm?: DesktopPetArm
+}
+
+/** Where in the window the point she is held by is, in DIP. */
+export interface DesktopPetGrabPoint {
+  x: number
+  y: number
 }
 
 export interface DesktopPetRelease {
@@ -51,11 +91,15 @@ export interface DesktopPetStateChange {
   thrown?: boolean
   /** Set when she reaches the floor: how hard, by her speed downward. A hard landing bounces her up once. */
   landing?: 'soft' | 'hard'
+  /** Set with `landing` when the throw slammed her into an edge of the screen or the floor. */
+  hurt?: boolean
   /** Set when she comes down at the end of the bounce of a hard landing, and stays on the floor. */
   touchdown?: boolean
 }
 
 export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>('eventa:invoke:lunari:desktop-pet:grab-start')
+/** Keeps the point she is held by under the pointer as her pose moves it in the window. */
+export const desktopPetMoveGrab = defineInvokeEventa<void, DesktopPetGrabPoint>('eventa:invoke:lunari:desktop-pet:grab-move')
 export const desktopPetGrabEnd = defineInvokeEventa<void, DesktopPetRelease>('eventa:invoke:lunari:desktop-pet:grab-end')
 export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBounds>('eventa:invoke:lunari:desktop-pet:body-bounds')
 /** Resizes the window for companion mode, and remembers its size and place from before, once. */
