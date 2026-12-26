@@ -7,6 +7,8 @@ import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ModelExport from '../../../../lunari/desktop-pet/ModelExport.vue'
+
 import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../../shared/lunari/desktop-pet-pack'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
@@ -168,6 +170,8 @@ function formatMultiplier(value: number) {
         :description="t('lunari.desktop-pet.show-zones.description')"
       />
     </div>
+
+    <ModelExport />
 
     <div :class="['flex items-center justify-between gap-4', 'border-t border-neutral-200 pt-6 dark:border-neutral-800']">
       <div :class="['flex flex-col gap-1']">
