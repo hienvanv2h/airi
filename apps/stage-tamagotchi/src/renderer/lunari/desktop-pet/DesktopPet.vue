@@ -33,7 +33,9 @@ import SpeechBubble from './SpeechBubble.vue'
 import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { attachBodyClearance } from './body-clearance'
+import { carryZoneOf, turnsBackBy } from './carry-pose'
 import { createPetColliders } from './colliders'
+import { attachHairFall } from './hair-fall'
 import { createHangPose } from './hang-pose'
 import { PET_CHANNEL } from './pet-channel'
 import { pickLine } from './reactions'
@@ -326,6 +328,8 @@ interface Hold {
   byArm?: 'left' | 'right'
   screenX: number
   screenY: number
+  /** Where the press was on the screen, across. */
+  pressX: number
   /** The pointer in the window as it last moved. */
   clientX: number
   clientY: number
@@ -413,7 +417,7 @@ function onFrame(vrm: VRM) {
   companion.onFrame(vrm)
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
-  hangPose?.apply({ hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas) }, dt, sway.legLag, sway.facing)
+  hangPose?.apply({ hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas), carry: carryZoneOf(hold?.zone) }, dt, sway.legLag, sway.facing)
   if (camera && canvas) {
     const point = sway.onFrame(vrm, camera, companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
     keepUnderPointer(point, canvas, camera, dt)
@@ -428,6 +432,8 @@ function onFrame(vrm: VRM) {
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
     if (attachSkirtCloth(vrm))
       log.log('her skirt is cloth')
+    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? hangPose?.carried() ?? 0 : 0, held: vrm === posedVrm && hold?.dragging === true })))
+      log.log('her hair falls when she is bent over')
     if (attachBodyClearance(vrm, side => vrm === posedVrm ? hangPose?.shownOn(side) ?? 0 : 0))
       log.log('her arms stay out of her body')
   }
@@ -474,13 +480,22 @@ function release(dragged: boolean, clientX?: number, clientY?: number) {
     .catch(error => log.withError(error).warn('could not end the grab'))
 }
 
+/** The side of the screen with more room beside a point of it: 1 is right. */
+function towardsMiddle(screenX: number) {
+  const { availLeft = 0, availWidth } = window.screen as Screen & { availLeft?: number }
+  return screenX < availLeft + availWidth / 2 ? 1 : -1
+}
+
 /** She hangs from the pointer now: she reacts, and starts to swing. */
 function takeHold() {
   if (!hold?.zone || !hold.grab)
     return
   reactions.onGrab(hold.zone, hold.reacted)
   hold.reacted = true
-  sway.start(hold.grab, hold.screenX, hold.screenY)
+  const zone = carryZoneOf(hold.zone)
+  sway.start(hold.grab, hold.screenX, hold.screenY, zone && hangPose && hangsLimp
+    ? { local: hangPose.carriedBy(zone, hold.grab), moved: hold.screenX - hold.pressX, fallback: towardsMiddle(hold.screenX), turnsBack: turnsBackBy(zone, settings.turnBack.value) }
+    : undefined)
 }
 
 // NOTICE:
@@ -502,6 +517,7 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
     byArm: grab && hangPose?.armOf(grab.box),
     screenX: event.screenX,
     screenY: event.screenY,
+    pressX: event.screenX,
     clientX: event.clientX,
     clientY: event.clientY,
     dragging: false,

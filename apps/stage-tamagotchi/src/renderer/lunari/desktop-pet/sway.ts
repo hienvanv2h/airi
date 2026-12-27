@@ -105,8 +105,8 @@ export function createSpring(frequency: number, damping: number, maxStep = 1 / 3
   let value = 0
   let speed = 0
   return {
-    reset() {
-      value = 0
+    reset(to = 0) {
+      value = to
       speed = 0
     },
     step(target: number, dt: number) {
@@ -144,6 +144,71 @@ export function createDragTurn(rules: { readonly [K in keyof typeof TURN_RULES]:
       }
       const turned = spring.step(rules.maxAngle * Math.tanh(speed / rules.speed), dt)
       return Math.min(rules.maxAngle, Math.max(-rules.maxAngle, turned))
+    },
+  }
+}
+
+export const CARRY_RULES = {
+  /** How far she is turned to a side, in radians: 50°, so her face still shows. */
+  angle: 50 * Math.PI / 180,
+  /** She turns to the side of the pointer once it has moved this far, in meters of the model, */
+  decide: 0.05,
+  /** or after this long to the side given, as when she is lifted straight up. In seconds. */
+  decideAfter: 0.18,
+  /** Dragged back this far from the farthest point, she turns round, in meters: a shake does not flip her. */
+  turnBack: 0.5,
+  /** She turns round no sooner than this after the last time, in seconds. */
+  turnEvery: 0.45,
+  frequency: 6.5,
+  damping: 0.72,
+  maxStep: 1 / 30,
+} as const
+
+/** The turn of her body while she is carried by the body or the hips: her head to the side she is dragged to. */
+export function createCarryTurn(rules: { readonly [K in keyof typeof CARRY_RULES]: number } = CARRY_RULES) {
+  const spring = createSpring(rules.frequency, rules.damping, rules.maxStep)
+  let side = 0
+  let from = 0
+  let farthest = 0
+  let since = 0
+  let otherwise = 1
+  let turnsBack = true
+  return {
+    /**
+     * @param x - Where the pivot is, in meters.
+     * @param moved - How far it came since the press, in meters.
+     * @param fallback - The side to turn to when she is not moved across, 1 for +x.
+     * @param facing - How far she is turned already, in radians.
+     * @param mayTurnBack - Whether she turns round when she is dragged back, or keeps the side of the start.
+     */
+    start(x: number, moved: number, fallback: number, facing = 0, mayTurnBack = true) {
+      turnsBack = mayTurnBack
+      side = 0
+      from = x - moved
+      farthest = x
+      since = 0
+      otherwise = fallback < 0 ? -1 : 1
+      spring.reset(facing)
+    },
+    /** Runs one frame with the pivot at `x`. @returns Her turn, in radians: positive when she faces +x. */
+    step(x: number, dt: number) {
+      since += dt
+      if (side === 0) {
+        if (Math.abs(x - from) >= rules.decide)
+          side = Math.sign(x - from)
+        else if (since >= rules.decideAfter)
+          side = otherwise
+        farthest = x
+      }
+      else {
+        farthest = side > 0 ? Math.max(farthest, x) : Math.min(farthest, x)
+        if (turnsBack && (farthest - x) * side >= rules.turnBack && since >= rules.turnEvery) {
+          side = -side
+          farthest = x
+          since = 0
+        }
+      }
+      return spring.step(side * rules.angle, dt)
     },
   }
 }

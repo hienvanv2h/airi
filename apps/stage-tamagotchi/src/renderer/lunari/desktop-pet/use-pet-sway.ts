@@ -16,12 +16,16 @@ import type { StageVrm as VRM } from './vrm-types'
 import { Matrix4, Vector3 } from 'three'
 
 import { COMPANION_SWING } from './companion-frame'
-import { createDragTurn, createPendulum, createSpring } from './sway'
+import { createCarryTurn, createDragTurn, createPendulum, createSpring } from './sway'
 
 /** How far each hold lets her swing: from a hand she hangs loose, from the head she barely swings. */
 const ZONE_SWING: Record<DesktopPetZone, number> = { hand: 1, body: 1, hips: 0.7, head: 0.5 }
 /** After a release the swing fades with this time constant, in seconds: nearly gone after half a second. */
 const RELEASE_FADE = 0.12
+/** Carried by the body or the hips she has farther to turn back. */
+const CARRY_FADE = 0.16
+/** How long the hold takes to move from her front to her back, in seconds. */
+const CARRY_SHIFT = 0.35
 /** A swing smaller than this, in radians, is over. */
 const STILL_ANGLE = 1e-3
 /** The widest swing at any strength, in radians: 50°, so a strong setting never turns her over. */
@@ -46,6 +50,18 @@ function within(value: number, limit: number) {
   return Math.min(limit, Math.max(-limit, value))
 }
 
+/** She is carried by the body or the hips: turned to a side, and held at another point than the one that was hit. */
+export interface PetCarry {
+  /** The point she hangs from, in the space of the box that was hit. */
+  local: Vector3
+  /** How far the pointer came across the screen since the press, in pixels. */
+  moved: number
+  /** The side she turns to when the pointer does not move across: 1 is right. */
+  fallback: number
+  /** She turns round when she is dragged back far enough; else she keeps the side she was picked up with. */
+  turnsBack: boolean
+}
+
 export interface PetSwayOptions {
   /** How much she swings: 1 as measured, 0 not at all. */
   strength: Ref<number>
@@ -54,8 +70,12 @@ export interface PetSwayOptions {
 export function usePetSway(options: PetSwayOptions) {
   const pendulum = createPendulum()
   const dragTurn = createDragTurn()
+  const carryTurn = createCarryTurn()
   const legs = createSpring(LEG_FREQUENCY, LEG_DAMPING)
   let grab: PetGrabPoint | undefined
+  let carry: PetCarry | undefined
+  /** How far the hold has moved to the point she is carried by, 0 to 1. */
+  let shifted = 0
   let held = false
   let angle = 0
   let facing = 0
@@ -82,8 +102,10 @@ export function usePetSway(options: PetSwayOptions) {
   const matrix = new Matrix4()
 
   /** Starts a swing from a grabbed point, with the pointer at a point of the screen. */
-  function start(point: PetGrabPoint, screenX: number, screenY: number) {
+  function start(point: PetGrabPoint, screenX: number, screenY: number, carried?: PetCarry) {
     grab = point
+    carry = carried
+    shifted = 0
     held = true
     pointerX = screenX
     pointerY = screenY
@@ -148,7 +170,12 @@ export function usePetSway(options: PetSwayOptions) {
       pixelsPerMeter = measuredPixelsPerMeter
 
     grab.box.updateWorldMatrix(true, false)
-    pivot.copy(grab.local).applyMatrix4(grab.box.matrixWorld)
+    pivot.copy(grab.local)
+    if (carry) {
+      shifted = Math.min(1, shifted + dt / CARRY_SHIFT)
+      pivot.lerp(carry.local, shifted * shifted * (3 - 2 * shifted))
+    }
+    pivot.applyMatrix4(grab.box.matrixWorld)
     hips.getWorldPosition(hipsWorld)
     // The pendulum runs in meters of the model, the stage scale taken out; the screen is y down, the pendulum y up.
     const stageScale = vrm.scene.getWorldScale(scale).y || 1
@@ -158,6 +185,8 @@ export function usePetSway(options: PetSwayOptions) {
     if (pendingStart) {
       pendulum.start(x, y, pivot.distanceTo(hipsWorld) / stageScale)
       dragTurn.start(x)
+      if (carry)
+        carryTurn.start(x, carry.moved / pixelsPerMeter, carry.fallback, facing, carry.turnsBack)
       legs.reset()
       pendingStart = false
     }
@@ -167,11 +196,12 @@ export function usePetSway(options: PetSwayOptions) {
       const swing = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone] * strength
       // An arm slows the swing towards its end, rather than stop it dead there.
       angle = grab.zone === 'hand' ? MAX_ARM_SWING * Math.tanh(swing / MAX_ARM_SWING) : within(swing, MAX_SWING)
-      facing = within(dragTurn.step(x, dt) * strength, MAX_TURN)
+      // The strength is of the swing: being carried is a pose, whatever she swings.
+      facing = carry ? carryTurn.step(x, dt) : within(dragTurn.step(x, dt) * strength, MAX_TURN)
       legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG)
     }
     else {
-      const keep = Math.exp(-dt / RELEASE_FADE)
+      const keep = Math.exp(-dt / (carry ? CARRY_FADE : RELEASE_FADE))
       angle *= keep
       facing *= keep
       legLag *= keep

@@ -47,6 +47,13 @@ export default {
       title: '搖擺強度',
       description: '被拎起時搖擺以及朝拉動方向轉身的幅度。0 表示不搖擺。',
     },
+    'turn-back': {
+      title: '往回拖時轉向',
+      description: '抓住身體或腰部拎起她時，往回拖得夠遠，她的頭會轉到另一側。關閉後保持剛拎起時的朝向。',
+      never: '關閉',
+      body: '僅抓住身體時',
+      both: '抓住身體和腰部時',
+    },
     'speech-bubble': {
       title: '對話氣泡',
       description: '在頭頂的氣泡中顯示她說的話。',

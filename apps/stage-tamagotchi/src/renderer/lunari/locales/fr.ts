@@ -47,6 +47,13 @@ export default {
       title: 'Force du balancement',
       description: 'À quel point elle se balance et se tourne dans le sens où vous tirez. 0 la garde immobile.',
     },
+    'turn-back': {
+      title: 'Se retourner quand on la tire en arrière',
+      description: 'Quand vous la portez par le corps ou les hanches, elle tourne la tête de l’autre côté si vous la tirez assez loin en sens inverse. Désactivé, elle garde le côté du départ.',
+      never: 'Désactivé',
+      body: 'Par le corps seulement',
+      both: 'Par le corps et les hanches',
+    },
     'speech-bubble': {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',

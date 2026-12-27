@@ -32,6 +32,8 @@ interface Part {
   bone: Object3D
   /** The skirt lies on the hips, and has a collision of its own. */
   hips: boolean
+  /** The head and the neck. */
+  head: boolean
   /** The axis, in the space of the bone. */
   x: number
   z: number
@@ -54,6 +56,11 @@ export class TrunkSurface {
   private readonly probe = new Vector3()
 
   constructor(private readonly parts: readonly Part[]) {}
+
+  /** The same surface from the hips to the neck, for the hair, which grows out of the head. */
+  withoutHead() {
+    return new TrunkSurface(this.parts.filter(part => !part.head))
+  }
 
   /** Follows the pose of the frame. */
   update() {
@@ -300,7 +307,7 @@ export function measureTrunk(vrm: VRM): TrunkSurface | undefined {
     table.close(6, 2)
     if (index > 0)
       makeRoomForArms(vrm, table, middle.clone().add(origin), bottom, hips, hipsAt)
-    parts.push({ bone, hips: names.includes('hips'), x: middle.x, z: middle.z, bottom, table, inverse: new Matrix4() })
+    parts.push({ bone, hips: names.includes('hips'), head: index === 0, x: middle.x, z: middle.z, bottom, table, inverse: new Matrix4() })
   })
   return parts.length > 0 ? new TrunkSurface(parts) : undefined
 }

@@ -1,3 +1,4 @@
+import type { TurnBackSetting } from './carry-pose'
 import type { LineLanguageSetting } from './default-pack'
 
 import { useLocalStorage } from '@vueuse/core'
@@ -12,6 +13,7 @@ export const DESKTOP_PET_DEFAULTS = {
   scale: 1,
   footSink: 4.5,
   swayStrength: 1,
+  turnBack: 'body' as TurnBackSetting,
   speechBubble: true,
   reactionVolume: 0.8,
   activePack: DEFAULT_PACK_ID as string,
@@ -36,6 +38,8 @@ export function useDesktopPetSettings() {
     footSink: useLocalStorage(key('foot-sink'), defaults.footSink),
     /** How much she swings while held: 1 as measured, 0 not at all. */
     swayStrength: useLocalStorage(key('sway-strength'), defaults.swayStrength),
+    /** Whether she turns round when she is dragged back while carried by the body or the hips. */
+    turnBack: useLocalStorage<TurnBackSetting>(key('turn-back'), defaults.turnBack),
     /** Shows what she says in a speech bubble over her head. */
     speechBubble: useLocalStorage(key('speech-bubble'), defaults.speechBubble),
     /** The volume of the voices of her reaction lines, 0 to 1, apart from the voice of the AI. */

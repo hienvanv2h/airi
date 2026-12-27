@@ -47,6 +47,13 @@ export default {
       title: 'Độ lắc',
       description: 'Mức lắc lư và xoay người theo hướng kéo khi bị xách. 0 là đứng yên không lắc.',
     },
+    'turn-back': {
+      title: 'Đổi hướng khi kéo ngược lại',
+      description: 'Khi bị xách bằng thân hoặc hông, nhân vật xoay đầu sang phía kia nếu bị kéo ngược lại đủ xa. Tắt thì giữ nguyên hướng lúc mới bị xách.',
+      never: 'Tắt',
+      body: 'Chỉ khi nắm thân',
+      both: 'Khi nắm thân và nắm hông',
+    },
     'speech-bubble': {
       title: 'Bong bóng thoại',
       description: 'Hiện lời nhân vật nói trong bong bóng trên đầu.',

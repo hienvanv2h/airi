@@ -47,6 +47,13 @@ export default {
       title: 'Fuerza del balanceo',
       description: 'Cuánto se balancea y gira hacia donde tiras mientras la sostienes. 0 la mantiene quieta.',
     },
+    'turn-back': {
+      title: 'Darse la vuelta al arrastrarla hacia atrás',
+      description: 'Mientras la llevas por el cuerpo o la cadera, gira la cabeza hacia el otro lado si la arrastras lo bastante en sentido contrario. Desactivado, mantiene el lado con el que la levantaste.',
+      never: 'Desactivado',
+      body: 'Solo por el cuerpo',
+      both: 'Por el cuerpo y la cadera',
+    },
     'speech-bubble': {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',

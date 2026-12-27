@@ -50,6 +50,13 @@ export default {
       title: 'Sway strength',
       description: 'How much she swings and turns with the pull while you hold her. 0 keeps her still.',
     },
+    'turn-back': {
+      title: 'Turn round when dragged back',
+      description: 'While you carry her by the body or the hips, she turns her head to the other side once you drag her back far enough. Off, she keeps the side she was picked up with.',
+      never: 'Off',
+      body: 'By the body only',
+      both: 'By the body and the hips',
+    },
     'speech-bubble': {
       title: 'Speech bubble',
       description: 'Shows what she says in a bubble over her head.',
