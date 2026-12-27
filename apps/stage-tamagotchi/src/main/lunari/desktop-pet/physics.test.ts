@@ -2,7 +2,7 @@ import type { PetArena, PetBody, PetStepResult } from './physics'
 
 import { describe, expect, it } from 'vitest'
 
-import { createVelocityTracker, isThrow, PET_PHYSICS, releaseBody, stepBody } from './physics'
+import { createVelocityTracker, isThrow, PET_PHYSICS, releaseBody, stepBody, timeToFloor } from './physics'
 
 const arena: PetArena = { left: 0, right: 1920, ceiling: 300, floor: 1032 }
 
@@ -80,19 +80,49 @@ describe('stepBody', () => {
     expect(firstContact / 60).toBeLessThan(1)
   })
 
-  it('bounces her back from a side at half speed', () => {
-    const start = releaseBody(1900, 500, { x: 2000, y: 0 }, 1)
+  it('bounces her back from a side at half speed when she was only let go in motion', () => {
+    const start = releaseBody(1910, 500, { x: 1000, y: 0 }, 1)
     const result = stepBody(start, 1 / 60, arena)
     expect(result.body.x).toBe(arena.right)
-    expect(result.body.vx).toBeCloseTo(-1000)
+    expect(result.body.vx).toBeCloseTo(-500)
+    expect(result.hit).toBe('side')
   })
 
-  it('bounces her down from the ceiling at half speed', () => {
+  it('keeps more of the speed of a throw off a side, and goes up a little', () => {
+    const start = releaseBody(1900, 500, { x: 2000, y: 0 }, 1)
+    const result = stepBody(start, 1 / 60, arena)
+    expect(result.body.vx).toBeCloseTo(-2000 * PET_PHYSICS.flightSideRestitution)
+    expect(result.body.vy).toBeLessThan(0)
+  })
+
+  it('bounces her down from the ceiling slowly', () => {
     const start = releaseBody(800, 310, { x: 0, y: -2000 }, 1)
     const result = stepBody(start, 1 / 60, arena)
     expect(result.body.y).toBe(arena.ceiling)
+    expect(result.hit).toBe('top')
     expect(result.body.vy).toBeGreaterThan(0)
     expect(result.body.vy).toBeLessThan(1000)
+  })
+
+  it('takes a throw up into a corner from the ceiling to the side before the floor', () => {
+    const { steps } = simulate(releaseBody(1100, 700, { x: 2000, y: -1700 }, 1))
+    const landed = steps.findIndex(step => step.landed)
+    expect(steps.slice(0, landed).flatMap(step => step.hit ? [step.hit] : [])).toEqual(['top', 'side'])
+  })
+
+  it('flies only after a throw, and until she reaches the floor', () => {
+    expect(releaseBody(800, 500, { x: 1000, y: 0 }, 1).flies).toBe(false)
+    const { steps } = simulate(releaseBody(800, 500, { x: 1800, y: -500 }, 1))
+    const landed = steps.findIndex(step => step.landed)
+    expect(steps.slice(0, landed).every(step => step.body.flies)).toBe(true)
+    expect(steps.slice(landed).some(step => step.body.flies)).toBe(false)
+  })
+
+  it('knows in how long she reaches the floor', () => {
+    const start = releaseBody(300, 500, { x: 1400, y: -300 }, 1)
+    const { steps } = simulate(start)
+    expect(Math.abs(steps.findIndex(step => step.landed) / 60 - timeToFloor(start, arena))).toBeLessThan(0.04)
+    expect(timeToFloor({ ...start, y: arena.floor + 20, vy: 100 }, arena)).toBe(0)
   })
 
   it('is not hurt by the fall alone, however high she was tugged', () => {

@@ -49,6 +49,8 @@ const ALONG = [0.5, 1] as const
 const TILT = [12 * Math.PI / 180, 35 * Math.PI / 180] as const
 /** It comes and goes in no less than so long, in seconds. */
 const TURN = 0.15
+/** Blown about in a flight, her hair comes down on her for so long after it, in seconds, before it goes back to its shape. */
+const COMES_DOWN = 0.6
 /**
  * As she straightens up, strands that hung down past her neck would be caught before it for good. One that has her body
  * this deep in its way back, in meters of the model, collides with nothing until each of its joints points to within
@@ -288,8 +290,12 @@ function fallOf(length: number) {
 const UP = new Vector3(0, 1, 0)
 
 export interface HairHold {
+  /** How far she is bent over by a hold, or stretched out in a flight, 0 to 1. */
   bent: number
+  /** Whether she hangs from the pointer, by any part. */
   held: boolean
+  /** In a flight, which way the air blows her hair in the world, and how hard. It takes the place of her weight. */
+  wind?: Vector3
 }
 
 export function createHairFall(vrm: StageVrm) {
@@ -303,10 +309,13 @@ export function createHairFall(vrm: StageVrm) {
       joints.push(joint)
   }
   /** The gravity of the model, and how much more each strand gets. */
-  const kept = new Map(joints.map(joint => [joint.settings, { gravity: joint.settings.gravityPower, share: fallOf(strandLength(joint, head!)) }]))
+  const kept = new Map(joints.map(joint => [joint.settings, { gravity: joint.settings.gravityPower, dir: joint.settings.gravityDir.clone(), share: fallOf(strandLength(joint, head!)) }]))
   const torso = trunkOf(vrm)?.withoutHead()
   const body = torso && createBody(vrm, torso)
   let amount = 0
+  let blown = false
+  /** How long her hair still comes down after a flight, in seconds. */
+  let comesDown = 0
   /** The time of this frame, in seconds. */
   let step = 0
 
@@ -396,11 +405,10 @@ export function createHairFall(vrm: StageVrm) {
      * Runs right before the springs.
      *
      * @param hold - What is done to her.
-     * @param hold.bent - How far she is bent over by a hold, 0 to 1.
-     * @param hold.held - Whether she hangs from the pointer, by any part.
      * @param dt - The time since the last frame, in seconds.
      */
-    update({ bent, held }: HairHold, dt: number) {
+    update(hold: HairHold, dt: number) {
+      const { bent, held, wind } = hold
       step = dt
       // Caught again while her hair is still in disorder, what it was like before the first hold counts.
       if (held && !wasHeld && watching === 0)
@@ -409,13 +417,21 @@ export function createHairFall(vrm: StageVrm) {
       watching = held ? WATCH : Math.max(0, watching - dt)
 
       // Swinging by the head or an arm, her hair is thrown outward along her body, so the tilt says nothing then.
-      const wanted = held ? bent : Math.max(bent, tilt())
+      const blows = !!wind && wind.lengthSq() > 1e-6
+      comesDown = blows ? COMES_DOWN : Math.max(0, comesDown - dt)
+      const wanted = held ? bent : comesDown > 0 ? 1 : Math.max(bent, tilt())
       const next = amount + Math.min(dt / TURN, Math.max(-dt / TURN, wanted - amount))
       const straightens = next < amount || next === 0
       if (next !== amount) {
         amount = next
         for (const [settings, { gravity, share }] of kept)
           settings.gravityPower = gravity + Math.max(0, settings.stiffness * FALL * share - gravity) * amount
+      }
+      // In the air nothing pulls her hair down: it trails the way she came.
+      if (blows || blown) {
+        blown = blows
+        for (const [settings, { dir }] of kept)
+          settings.gravityDir.copy(blows ? wind : dir)
       }
       if (amount > 0 || strands.some(strand => strand.state === 'laid'))
         body?.update()

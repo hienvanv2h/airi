@@ -30,11 +30,12 @@ import { useI18n } from 'vue-i18n'
 
 import SpeechBubble from './SpeechBubble.vue'
 
-import { desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { attachBodyClearance } from './body-clearance'
 import { carryZoneOf, turnsBackBy } from './carry-pose'
 import { createPetColliders } from './colliders'
+import { createFlight } from './flight'
 import { attachHairFall } from './hair-fall'
 import { createHangPose } from './hang-pose'
 import { PET_CHANNEL } from './pet-channel'
@@ -140,6 +141,8 @@ const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.p
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
 let hangsLimp = false
+/** She falls in the built-in motion, so a throw may stretch her out in flight. */
+let fallsFreely = true
 /** The motions for the reactions. A clip that starts may keep the pose it finds, so the hang pose steps aside first. */
 const reactionMotions = {
   hang(lineMotion?: string) {
@@ -150,6 +153,7 @@ const reactionMotions = {
   },
   fall(lineMotion?: string) {
     hangPose?.restore()
+    fallsFreely = !packMotions.hasFall(lineMotion)
     return packMotions.fall(lineMotion)
   },
   landLine(lineMotion?: string) {
@@ -340,7 +344,8 @@ interface Hold {
 
 let hold: Hold | undefined
 
-const sway = usePetSway({ strength: settings.swayStrength })
+const flight = createFlight()
+const sway = usePetSway({ strength: settings.swayStrength, flight })
 let lastFrame: number | undefined
 /** How far the pointer was from the point she is held by as she was grabbed. It fades, so she never jumps to it. */
 let grabGap: { x: number, y: number } | undefined
@@ -402,6 +407,19 @@ function heldArm(): DesktopPetArm | undefined {
   }
 }
 
+const wind = new Vector3()
+const upView = new Vector3()
+
+/** Which way the air blows her hair in a flight, in the space of the stage. */
+function airOnHair() {
+  const camera = viewer.value?.camera()
+  const { x, y } = flight.wind
+  if (!camera || !flight.flies)
+    return undefined
+  wind.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(x)
+  return wind.addScaledVector(upView.setFromMatrixColumn(camera.matrixWorld, 1), y)
+}
+
 function onFrame(vrm: VRM) {
   const now = performance.now()
   const dt = lastFrame === undefined ? 0 : (now - lastFrame) / 1000
@@ -417,7 +435,10 @@ function onFrame(vrm: VRM) {
   companion.onFrame(vrm)
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
-  hangPose?.apply({ hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas), carry: carryZoneOf(hold?.zone) }, dt, sway.legLag, sway.facing)
+  const poses = flight.poses && motionState === 'falling'
+  hangPose?.apply(poses
+    ? { hangs: true, arm: undefined, carry: 'flight', curl: flight.curl }
+    : { hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas), carry: carryZoneOf(hold?.zone) }, dt, sway.legLag, sway.facing)
   if (camera && canvas) {
     const point = sway.onFrame(vrm, camera, companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
     keepUnderPointer(point, canvas, camera, dt)
@@ -432,7 +453,7 @@ function onFrame(vrm: VRM) {
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
     if (attachSkirtCloth(vrm))
       log.log('her skirt is cloth')
-    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? hangPose?.carried() ?? 0 : 0, held: vrm === posedVrm && hold?.dragging === true })))
+    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined })))
       log.log('her hair falls when she is bent over')
     if (attachBodyClearance(vrm, side => vrm === posedVrm ? hangPose?.shownOn(side) ?? 0 : 0))
       log.log('her arms stay out of her body')
@@ -590,6 +611,8 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
     return
   const previous = motionState
   motionState = change.state
+  // A flight ends on the floor or in a hand; its first step comes after the state.
+  flight.end()
   reactions.onStateChanged(change, previous)
   if (hold?.dragging && hold.byArm && change.state === 'grabbed')
     takeHold()
@@ -599,8 +622,15 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
   log.debug(`state ${change.state}${change.thrown ? ' (thrown)' : ''}${change.landing ? ` (landing ${change.landing})` : ''}`)
 })
 
+const stopFlightEvents = eventa.value.on(desktopPetFlies, (event) => {
+  // A pack with a motion for the fall, or one for the line, moves her itself.
+  if (event?.body && motionState === 'falling' && fallsFreely)
+    flight.fly(event.body)
+})
+
 onUnmounted(() => {
   stopStateEvents?.()
+  stopFlightEvents?.()
   reactions.dispose()
   packMotions.dispose()
   viewer.value?.setVrmFrameHook(undefined)

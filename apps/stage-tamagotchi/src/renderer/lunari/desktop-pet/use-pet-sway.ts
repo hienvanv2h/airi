@@ -11,6 +11,7 @@ import type { Ref } from 'vue'
 
 import type { DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { PetGrabPoint } from './colliders'
+import type { Flight } from './flight'
 import type { StageVrm as VRM } from './vrm-types'
 
 import { Matrix4, Vector3 } from 'three'
@@ -24,6 +25,8 @@ const ZONE_SWING: Record<DesktopPetZone, number> = { hand: 1, body: 1, hips: 0.7
 const RELEASE_FADE = 0.12
 /** Carried by the body or the hips she has farther to turn back. */
 const CARRY_FADE = 0.16
+/** Thrown, she turns about the point she was held by at first, and about her own middle after so long, in seconds. */
+const FLIGHT_SHIFT = 0.25
 /** How long the hold takes to move from her front to her back, in seconds. */
 const CARRY_SHIFT = 0.35
 /** A swing smaller than this, in radians, is over. */
@@ -65,6 +68,8 @@ export interface PetCarry {
 export interface PetSwayOptions {
   /** How much she swings: 1 as measured, 0 not at all. */
   strength: Ref<number>
+  /** How she flies after a throw. */
+  flight?: Flight
 }
 
 export function usePetSway(options: PetSwayOptions) {
@@ -77,6 +82,13 @@ export function usePetSway(options: PetSwayOptions) {
   /** How far the hold has moved to the point she is carried by, 0 to 1. */
   let shifted = 0
   let held = false
+  /** She flies, or has just landed from a flight. */
+  let flew = false
+  /** How far the point she turns about has moved to her middle, 0 to 1. */
+  let loosened = 0
+  /** Caught in the air, how far she still leans and is turned from the flight. */
+  let leftAngle = 0
+  let leftFacing = 0
   let angle = 0
   let facing = 0
   let legLag = 0
@@ -107,6 +119,9 @@ export function usePetSway(options: PetSwayOptions) {
     carry = carried
     shifted = 0
     held = true
+    leftAngle = flew ? angle : 0
+    leftFacing = flew && !carried ? facing : 0
+    flew = false
     pointerX = screenX
     pointerY = screenY
     pendingStart = true
@@ -155,10 +170,12 @@ export function usePetSway(options: PetSwayOptions) {
     const hips = vrm.humanoid?.getNormalizedBoneNode('hips')
     if (!hips?.parent)
       return undefined
-    if (!grab || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE)) {
+    const flies = !held && !!options.flight?.flies
+    if (!flies && ((!grab && !flew) || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE))) {
       angle = 0
       facing = 0
       legLag = 0
+      flew = false
       grab = held ? grab : undefined
       return undefined
     }
@@ -169,20 +186,34 @@ export function usePetSway(options: PetSwayOptions) {
     if (measuredPixelsPerMeter && measuredPixelsPerMeter > 0)
       pixelsPerMeter = measuredPixelsPerMeter
 
-    grab.box.updateWorldMatrix(true, false)
-    pivot.copy(grab.local)
-    if (carry) {
-      shifted = Math.min(1, shifted + dt / CARRY_SHIFT)
-      pivot.lerp(carry.local, shifted * shifted * (3 - 2 * shifted))
+    if (flies && !flew) {
+      flew = true
+      loosened = 0
+      options.flight!.start(-angle, facing)
     }
-    pivot.applyMatrix4(grab.box.matrixWorld)
     hips.getWorldPosition(hipsWorld)
+    if (grab) {
+      grab.box.updateWorldMatrix(true, false)
+      pivot.copy(grab.local)
+      if (carry) {
+        shifted = Math.min(1, shifted + dt / CARRY_SHIFT)
+        pivot.lerp(carry.local, shifted * shifted * (3 - 2 * shifted))
+      }
+      pivot.applyMatrix4(grab.box.matrixWorld)
+    }
+    else {
+      pivot.copy(hipsWorld)
+    }
+    if (flew) {
+      loosened = Math.min(1, loosened + dt / FLIGHT_SHIFT)
+      pivot.lerp(hipsWorld, loosened * loosened * (3 - 2 * loosened))
+    }
     // The pendulum runs in meters of the model, the stage scale taken out; the screen is y down, the pendulum y up.
     const stageScale = vrm.scene.getWorldScale(scale).y || 1
     const x = pointerX / pixelsPerMeter
     const y = -pointerY / pixelsPerMeter
 
-    if (pendingStart) {
+    if (pendingStart && grab) {
       pendulum.start(x, y, pivot.distanceTo(hipsWorld) / stageScale)
       dragTurn.start(x)
       if (carry)
@@ -190,7 +221,7 @@ export function usePetSway(options: PetSwayOptions) {
       legs.reset()
       pendingStart = false
     }
-    if (held) {
+    if (held && grab) {
       const strength = Math.max(0, options.strength.value)
       pendulum.setLength(pivot.distanceTo(hipsWorld) / stageScale)
       const swing = pendulum.step(x, y, dt) * ZONE_SWING[grab.zone] * strength
@@ -198,10 +229,21 @@ export function usePetSway(options: PetSwayOptions) {
       angle = grab.zone === 'hand' ? MAX_ARM_SWING * Math.tanh(swing / MAX_ARM_SWING) : within(swing, MAX_SWING)
       // The strength is of the swing: being carried is a pose, whatever she swings.
       facing = carry ? carryTurn.step(x, dt) : within(dragTurn.step(x, dt) * strength, MAX_TURN)
+      const keep = Math.exp(-dt / CARRY_FADE)
+      leftAngle *= keep
+      leftFacing *= keep
+      angle += leftAngle
+      facing += leftFacing
+      legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG)
+    }
+    else if (flies) {
+      options.flight!.step(dt)
+      angle = -options.flight!.lean
+      facing = options.flight!.turn
       legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG)
     }
     else {
-      const keep = Math.exp(-dt / (carry ? CARRY_FADE : RELEASE_FADE))
+      const keep = Math.exp(-dt / (carry || flew ? CARRY_FADE : RELEASE_FADE))
       angle *= keep
       facing *= keep
       legLag *= keep

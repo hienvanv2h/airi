@@ -234,6 +234,11 @@ export function usePackMotions(options: PackMotionsOptions) {
     return hold('hang', lineMotion)
   }
 
+  /** Whether the line or the pack brings a motion of its own for the fall. */
+  function hasFall(lineMotion?: string) {
+    return [lineMotion, options.pack.value.states.fall].some(motion => !!motion && playable.has(keyOf('fall', motion)))
+  }
+
   /** She falls or flies: the motion of the throw line she said, else her `fall` motion, else the built-in one. */
   function fall(lineMotion?: string) {
     return hold('fall', lineMotion)
@@ -340,5 +345,5 @@ export function usePackMotions(options: PackMotionsOptions) {
     builds++
   }
 
-  return { setVrm, hang, fall, landLine, land, rest, prepareLinePreview, previewState, dispose }
+  return { setVrm, hang, hasFall, fall, landLine, land, rest, prepareLinePreview, previewState, dispose }
 }
