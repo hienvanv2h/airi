@@ -5,6 +5,8 @@
  * to 4 cm inside its cloth. Between them thighs and hands go straight through: in 29 % of the frames of the motion
  * library a leg did, measured with `vroid-stuffs\scripts\qa\skirt-sim\lab.mjs` on 2026-12-25, and in 3 % with this.
  */
+import type { Plane } from 'three'
+
 import type { StageVrm } from '../vrm-types'
 
 import { createArmClearance } from './arms'
@@ -21,9 +23,11 @@ const known = new WeakSet<StageVrm>()
  * NOTICE: the cloth must move after everything that poses the body, and the stage has no hook there. The spring bones
  * are the last step of its frame, so the cloth goes right behind them, on the manager of this one model.
  *
+ * @param vrm - The model.
+ * @param groundOf - The floor in the world while she is down on it, so that the skirt lies on it too.
  * @returns Whether the skirt is cloth now.
  */
-export function attachSkirtCloth(vrm: StageVrm): boolean {
+export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefined): boolean {
   if (known.has(vrm))
     return false
   known.add(vrm)
@@ -42,7 +46,7 @@ export function attachSkirtCloth(vrm: StageVrm): boolean {
   if (!rig || !body)
     return false
   const arms = createArmClearance(vrm, rig, body)
-  const cloth = createSkirtCloth(rig, body)
+  const cloth = createSkirtCloth(rig, body, groundOf)
 
   for (const joint of rig.joints)
     manager.deleteJoint(joint)

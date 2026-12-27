@@ -12,11 +12,14 @@ import type { Ref } from 'vue'
 import type { DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { PetGrabPoint } from './colliders'
 import type { Flight } from './flight'
+import type { FloorContact } from './floor-contact'
 import type { StageVrm as VRM } from './vrm-types'
 
 import { Matrix4, Vector3 } from 'three'
 
 import { COMPANION_SWING } from './companion-frame'
+import { measureFloor } from './floor'
+import { createFloorContact } from './floor-contact'
 import { createCarryTurn, createDragTurn, createPendulum, createSpring } from './sway'
 
 /** How far each hold lets her swing: from a hand she hangs loose, from the head she barely swings. */
@@ -103,6 +106,9 @@ export function usePetSway(options: PetSwayOptions) {
   let base: Written | undefined
   let written: Written | undefined
 
+  let measured: VRM | undefined
+  let contact: FloorContact | undefined
+
   const pivot = new Vector3()
   const hipsWorld = new Vector3()
   const axis = new Vector3()
@@ -146,6 +152,7 @@ export function usePetSway(options: PetSwayOptions) {
    * swing wrote it would take the swing again on top, frame after frame.
    */
   function restore(vrm: VRM) {
+    contact?.restore()
     const hips = vrm.humanoid?.getNormalizedBoneNode('hips')
     if (hips && base && written) {
       if (hips.position.equals(written.position))
@@ -170,7 +177,12 @@ export function usePetSway(options: PetSwayOptions) {
     const hips = vrm.humanoid?.getNormalizedBoneNode('hips')
     if (!hips?.parent)
       return undefined
-    const flies = !held && !!options.flight?.flies
+    // Once per model, as it comes on stage rather than on the first grab.
+    if (vrm !== measured) {
+      measured = vrm
+      contact = options.flight && createFloorContact(vrm, measureFloor(vrm))
+    }
+    const flies = !held && !!options.flight && (options.flight.flies || options.flight.isDown)
     if (!flies && ((!grab && !flew) || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE))) {
       angle = 0
       facing = 0
@@ -240,7 +252,8 @@ export function usePetSway(options: PetSwayOptions) {
       options.flight!.step(dt)
       angle = -options.flight!.lean
       facing = options.flight!.turn
-      legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG)
+      // On the floor her legs lie still.
+      legLag = within(legs.step(angle, dt) - angle, MAX_LEG_LAG) * (1 - options.flight!.laid)
     }
     else {
       const keep = Math.exp(-dt / (carry || flew ? CARRY_FADE : RELEASE_FADE))
@@ -261,6 +274,12 @@ export function usePetSway(options: PetSwayOptions) {
 
     base = { position: hips.position.clone(), quaternion: hips.quaternion.clone() }
     matrix.decompose(hips.position, hips.quaternion, scale)
+    const laid = flies ? options.flight!.laid : 0
+    const pose = laid > 0 ? options.flight!.pose : undefined
+    if (contact && pose) {
+      hips.updateWorldMatrix(false, true)
+      contact.apply(pose, laid, dt, camera)
+    }
     written = { position: hips.position.clone(), quaternion: hips.quaternion.clone() }
     return held ? pivot : undefined
   }
@@ -277,6 +296,10 @@ export function usePetSway(options: PetSwayOptions) {
     },
     get legLag() {
       return legLag
+    },
+    /** The floor, in the world, while she is down on it after a fall. Hair and skirt lie on it too. */
+    get floor() {
+      return options.flight?.isDown ? contact?.ground : undefined
     },
   }
 }

@@ -104,6 +104,8 @@ export interface DesktopPetFlight {
   vy: number
   /** In how many seconds she reaches the floor. */
   floorIn: number
+  /** The throw slammed her into an edge already, or slams her into the floor: she will not land on her feet. */
+  hurt: boolean
   /** Set on the step in which an edge of the screen sent her back. */
   hit?: 'side' | 'top'
 }

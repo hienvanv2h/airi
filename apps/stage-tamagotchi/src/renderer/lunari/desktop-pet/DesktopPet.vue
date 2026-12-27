@@ -138,6 +138,7 @@ function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
 }
 
 const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
+const flight = createFlight()
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
 let hangsLimp = false
@@ -164,6 +165,7 @@ const reactionMotions = {
     hangPose?.restore()
     return packMotions.land()
   },
+  getsUpIn: () => flight.isDown ? flight.land() : 0,
   rest() {
     hangPose?.restore()
     hangsLimp = false
@@ -344,7 +346,6 @@ interface Hold {
 
 let hold: Hold | undefined
 
-const flight = createFlight()
 const sway = usePetSway({ strength: settings.swayStrength, flight })
 let lastFrame: number | undefined
 /** How far the pointer was from the point she is held by as she was grabbed. It fades, so she never jumps to it. */
@@ -435,9 +436,10 @@ function onFrame(vrm: VRM) {
   companion.onFrame(vrm)
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
-  const poses = flight.poses && motionState === 'falling'
-  hangPose?.apply(poses
-    ? { hangs: true, arm: undefined, carry: 'flight', curl: flight.curl }
+  // A press that took no hold of her, as during a fall, leaves the pose alone.
+  const side = hold?.dragging && hold.zone ? undefined : flight.pose
+  hangPose?.apply(side
+    ? { hangs: true, arm: undefined, side }
     : { hangs: hangsLimp && hold?.dragging === true, arm: hold?.byArm, grip: hold?.grab, lead: armLead(camera, canvas), carry: carryZoneOf(hold?.zone) }, dt, sway.legLag, sway.facing)
   if (camera && canvas) {
     const point = sway.onFrame(vrm, camera, companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
@@ -451,9 +453,9 @@ function onFrame(vrm: VRM) {
     colliders = createPetColliders(vrm)
     colliders.setVisible(settings.showZones.value)
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
-    if (attachSkirtCloth(vrm))
+    if (attachSkirtCloth(vrm, () => vrm === posedVrm ? sway.floor : undefined))
       log.log('her skirt is cloth')
-    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined })))
+    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined, floor: vrm === posedVrm ? sway.floor : undefined })))
       log.log('her hair falls when she is bent over')
     if (attachBodyClearance(vrm, side => vrm === posedVrm ? hangPose?.shownOn(side) ?? 0 : 0))
       log.log('her arms stay out of her body')
@@ -529,8 +531,8 @@ useEventListener(window, 'pointerdown', (event: PointerEvent) => {
   const camera = viewer.value?.camera()
   if (!canvas || !camera)
     return
-  // While she talks, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
-  const grab = talking.value ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
+  // While she talks or gets up after a fall, a press on her moves nothing, so her words are never cut off. A click still reaches upstream.
+  const grab = talking.value || flight.isDown ? undefined : colliders?.pick(event.clientX, event.clientY, canvas, camera)
   hold = {
     pointerId: event.pointerId,
     zone: grab?.zone,
@@ -566,6 +568,9 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
   hold.screenX = event.screenX
   hold.screenY = event.screenY
   hold.dragging = true
+  // Pressed while she flew, but she hit the floor before the pointer moved.
+  if (flight.isDown)
+    hold.zone = hold.grab = hold.byArm = undefined
   if (!hold.zone)
     return
   log.debug(`grabbed by the ${hold.zone}`)
@@ -611,8 +616,11 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
     return
   const previous = motionState
   motionState = change.state
-  // A flight ends on the floor or in a hand; its first step comes after the state.
-  flight.end()
+  // A flight ends on the floor or in a hand; its first step comes after the state. A fall goes on until she has got up.
+  if (change.landing)
+    flight.land()
+  else if (change.state === 'grabbed' || (change.state === 'falling' && previous !== 'falling'))
+    flight.end()
   reactions.onStateChanged(change, previous)
   if (hold?.dragging && hold.byArm && change.state === 'grabbed')
     takeHold()

@@ -6,7 +6,7 @@
  * are placed for a body that stands, and it would go through her back. So it also collides with her clothes as they
  * are measured for the arms, and with the arms.
  */
-import type { Object3D, SkinnedMesh } from 'three'
+import type { Object3D, Plane, SkinnedMesh } from 'three'
 
 import type { ArmShape, TrunkSurface } from './trunk-surface'
 import type { StageVrm } from './vrm-types'
@@ -32,8 +32,25 @@ const RUB = 0.2
 const RUB_NEAR = 0.03
 /** Strands are thicker than the line of their bones: they stay this far over her clothes, in meters of the model. */
 const STRAND = 0.022
-/** As the pose comes in, the strands that lay inside her clothes come out over this much, rather than at once. */
-const COME_OUT = 0.06
+/**
+ * Standing, her hair keeps the place it was drawn in: where a strand is drawn into her clothes, it may lie as deep and
+ * this much deeper, in meters of the model. Bent over, it comes out of them all the way.
+ */
+const AS_DRAWN = 0.004
+/** Standing, only a strand that was pressed against her in so long rubs, in seconds: the others swing as freely as ever. */
+const PRESSED_FOR = 0.5
+/** It rubs less there: it follows its springs this slowly, in seconds. */
+const STANDING_RUB = 0.05
+/**
+ * Standing, her clothes hold a joint this far out of the shape it is drawn in, in radians, for no longer than so many
+ * seconds: the short joints of a tip would fold back on themselves and stay so. After that it gives way this fast, in
+ * radians a second.
+ */
+const MOST_BENT = 25 * Math.PI / 180
+const BENT_FOR = 1.5
+const UNBENDS = 90 * Math.PI / 180
+/** After a hold it rubs only once it is back, this much farther from its pull than before, in radians, or it would stick on its way. */
+const SETTLED = 6 * Math.PI / 180
 /** The edges of a lock stay this far over her clothes, and count from this far out of the bone, in meters of the model. */
 const EDGE = 0.005
 const EDGE_FAR = 0.02
@@ -53,16 +70,22 @@ const TURN = 0.15
 const COMES_DOWN = 0.6
 /**
  * As she straightens up, strands that hung down past her neck would be caught before it for good. One that has her body
- * this deep in its way back, in meters of the model, collides with nothing until each of its joints points to within
- * `BACK` of where its own springs pull it, in radians. A fixed time is not enough: some strands take longer.
+ * this deep in its way back, in meters of the model, is tossed over her shoulder: something pulls it up, out and back,
+ * so much harder than its stiffness, for so long at most, in seconds.
  */
 const IN_THE_WAY = 0.03
+const TOSS = 1.2
+const TOSS_FOR = 0.35
+/**
+ * If that was not enough it collides with nothing until each of its joints points to within `BACK` of where its own
+ * springs pull it, in radians. A fixed time is not enough: some strands take longer.
+ */
 const BACK = 12 * Math.PI / 180
 /**
- * The colliders of the model alone can catch a strand too, on the wrong side of her neck after a shake by the head. One
- * that stays this much farther from its pull than before the hold, in radians, for so long is let go in the same way.
+ * Standing, a strand can be caught too, on the wrong side of her neck or before her shoulder. One that stays this much
+ * farther from its pull than before the hold, in radians, for so long is tossed back in the same way.
  */
-const CAUGHT = 45 * Math.PI / 180
+const CAUGHT = 28 * Math.PI / 180
 const CAUGHT_FOR = 1
 /** It is looked for only so long after a hold: in many motions a lock lies on her shoulder, far from its pull. */
 const WATCH = 5
@@ -100,23 +123,31 @@ function createBody(vrm: StageVrm, torso: TrunkSurface) {
   const beside = new Vector3()
   const probe = new Vector3()
   let scale = 1
+  let floor: Plane | undefined
   const chest = vrm.humanoid.getRawBoneNode('chest') ?? vrm.humanoid.getRawBoneNode('spine') ?? vrm.scene
   const inverse = new Matrix4()
 
-  /** How far a point of the world is from her, in meters of the model; negative inside. */
-  function gap(at: Vector3) {
-    let nearest = torso.gap(at)
+  /**
+   * How far a point of the world is from her, in meters of the model; negative inside.
+   *
+   * @param at - The point.
+   * @param inTrunk - How deep it may be in her trunk and her neck.
+   * @param inSleeves - And in her sleeves.
+   */
+  function gap(at: Vector3, inTrunk = 0, inSleeves = 0) {
+    let nearest = Math.min(torso.gap(at) + inTrunk, floor ? floor.distanceToPoint(at) / scale : Infinity)
     for (const { start, along, shape } of sleeves) {
       const way = Math.min(1, Math.max(0, beside.subVectors(at, start).dot(along) / along.lengthSq()))
-      nearest = Math.min(nearest, beside.addScaledVector(along, -way).length() / scale - thickness(shape, way))
+      nearest = Math.min(nearest, beside.addScaledVector(along, -way).length() / scale - thickness(shape, way) + (shape === NECK ? inTrunk : inSleeves))
     }
     return nearest
   }
 
   return {
     gap,
-    /** Follows the pose of the frame. */
-    update() {
+    /** Follows the pose of the frame. `ground` is the floor when it is in the way of her hair too. */
+    update(ground?: Plane) {
+      floor = ground
       torso.update()
       chest.updateWorldMatrix(true, false)
       inverse.copy(chest.matrixWorld).invert()
@@ -129,9 +160,9 @@ function createBody(vrm: StageVrm, torso: TrunkSurface) {
       }
     },
     /** The way out of her, into `out`. */
-    outward(at: Vector3, out: Vector3) {
+    outward(at: Vector3, out: Vector3, inTrunk = 0, inSleeves = 0) {
       const slope = (x: number, y: number, z: number) =>
-        gap(probe.set(x, y, z).multiplyScalar(STEP).add(at)) - gap(probe.set(x, y, z).multiplyScalar(-STEP).add(at))
+        gap(probe.set(x, y, z).multiplyScalar(STEP).add(at), inTrunk, inSleeves) - gap(probe.set(x, y, z).multiplyScalar(-STEP).add(at), inTrunk, inSleeves)
       out.set(slope(1, 0, 0), slope(0, 1, 0), slope(0, 0, 1))
       return out.lengthSq() > 1e-12 ? out.normalize() : out.set(0, 1, 0)
     },
@@ -207,6 +238,12 @@ function strandLength(joint: Joint, head: Object3D) {
   return length
 }
 
+/**
+ * What a strand collides with: her body as it is dressed, with the colliders of the model (`own`) or, bent over, those
+ * of its head alone (`laid`), also while it is tossed over her shoulder. On its last way back, nothing.
+ */
+type StrandState = 'own' | 'laid' | 'tossed' | 'free'
+
 /** The joints of her hair by the strand they are part of, which gets its colliders back as one. */
 function strandsOf(joints: Joint[], head: Object3D) {
   const byRoot = new Map<Object3D, Joint[]>()
@@ -233,14 +270,16 @@ function strandsOf(joints: Joint[], head: Object3D) {
     /** How far it lay from its pull before the hold. */
     let usual = 0
     return {
-      /** What it collides with: the colliders of the model, her body as it is dressed, or nothing on its way back. */
-      state: 'own' as 'own' | 'laid' | 'free',
+      state: 'own' as StrandState,
+      /** Since the last hold. If it is caught again after that, a toss does not help it. */
+      wasTossed: false,
       joints: members,
-      turn(state: 'own' | 'laid' | 'free', groups: (own: ColliderGroup[], joint: Joint) => ColliderGroup[]) {
+      turn(state: StrandState, groups: (own: ColliderGroup[], joint: Joint) => ColliderGroup[]) {
         this.state = state
+        this.wasTossed ||= state === 'tossed'
         waited = 0
         for (const { joint, own } of parts)
-          joint.colliderGroups = state === 'free' ? [] : state === 'own' ? own : groups(own, joint)
+          joint.colliderGroups = state === 'free' ? [] : groups(own, joint)
       },
       /** Right before a hold. */
       remember() {
@@ -271,15 +310,25 @@ function strandsOf(joints: Joint[], head: Object3D) {
         })
       },
       /** Whether it was so for a while, frame after frame. */
-      stays(so: boolean, dt: number) {
+      stays(so: boolean, dt: number, long = CAUGHT_FOR) {
         waited = so ? waited + dt : 0
-        return waited >= CAUGHT_FOR
+        return waited >= long
       },
       isCaught() {
         return this.away() > usual + CAUGHT
       },
+      isSettled() {
+        return this.away() < usual + SETTLED
+      },
     }
   })
+}
+
+/** How far along the line between two ways, `angle` apart, the one lies that is `turn` from the first. */
+function slerpShare(angle: number, turn: number) {
+  const rest = Math.sin(angle - turn)
+  const share = Math.sin(turn)
+  return share / Math.max(1e-6, share + rest)
 }
 
 function fallOf(length: number) {
@@ -296,6 +345,8 @@ export interface HairHold {
   held: boolean
   /** In a flight, which way the air blows her hair in the world, and how hard. It takes the place of her weight. */
   wind?: Vector3
+  /** The floor in the world, while she lies on it or gets up from it. */
+  floor?: Plane
 }
 
 export function createHairFall(vrm: StageVrm) {
@@ -313,7 +364,6 @@ export function createHairFall(vrm: StageVrm) {
   const torso = trunkOf(vrm)?.withoutHead()
   const body = torso && createBody(vrm, torso)
   let amount = 0
-  let blown = false
   /** How long her hair still comes down after a flight, in seconds. */
   let comesDown = 0
   /** The time of this frame, in seconds. */
@@ -321,8 +371,11 @@ export function createHairFall(vrm: StageVrm) {
 
   // NOTICE: a joint asks each of its colliders for the distance to it and the way out, so a collider of any shape is
   // one object with these two fields. The class of three-vrm is not at hand here, see `vrm-types.ts`.
+  // It also sorts the joints after the bones their colliders hang on, up to the root, so a collider needs a `parent`.
   const start = new Vector3()
   const point = new Vector3()
+  const drawn = new Vector3()
+  const turn = new Quaternion()
   const edges = strandEdges(vrm, new Set(joints.map(joint => joint.bone)))
   function colliderOf({ bone }: Joint) {
     const edge = edges.get(bone as Object3D) ?? []
@@ -330,36 +383,64 @@ export function createHairFall(vrm: StageVrm) {
       at: new Vector3(),
       /** Where the tail was in the last frame, in the space of her chest. */
       last: undefined as Vector3 | undefined,
+      /** Whether it was pressed against her lately, 0 to 1. */
+      pressed: 0,
+      settled: true,
+      /** How far it is from the shape it is drawn in, in radians, and for how long it was too far. */
+      bent: 0,
+      bentFor: 0,
+      rest: new Quaternion(),
+      child: new Vector3(),
+      /** How deep each point of it is drawn into her: along it, then its edges. */
+      drawn: [] as number[],
       calculateCollision(_: Matrix4, tail: Vector3, __: number, out: Vector3) {
         if (!body)
           return 1
         start.setFromMatrixPosition(bone.matrixWorld)
         let worst = Infinity
+        let inTrunk = 0
         /** Where it is worst. */
         const at = this.at
-        for (const way of ALONG) {
-          const over = (body.gap(point.lerpVectors(start, tail, way)) - STRAND + COME_OUT * (1 - amount)) / way
+        const stands = 1 - amount
+        for (let i = 0; i < ALONG.length + edge.length; i++) {
+          const way = ALONG[i] ?? 1
+          const thick = i < ALONG.length ? STRAND : EDGE
+          // The edges stand as the strand did in the last frame.
+          if (i < ALONG.length)
+            point.lerpVectors(start, tail, way)
+          else
+            point.copy(edge[i - ALONG.length]).applyMatrix4(bone.matrixWorld)
+          const deep = (this.drawn[i] ?? 0) * stands
+          const over = (body.gap(point, deep, thick * stands) - thick) / way
           if (over < worst) {
             worst = over
-            at.copy(point)
-          }
-        }
-        // The edges stand as the strand did in the last frame.
-        for (const local of edge) {
-          const over = body.gap(point.copy(local).applyMatrix4(bone.matrixWorld)) - EDGE + COME_OUT * (1 - amount)
-          if (over < worst) {
-            worst = over
+            inTrunk = deep
             at.copy(point)
           }
         }
         const length = start.distanceTo(tail)
         if (worst < 0)
-          body.outward(at, out)
+          body.outward(at, out, inTrunk)
         point.copy(tail).addScaledVector(out, Math.max(0, -worst) * body.scale)
+        this.pressed = worst < 0 ? 1 : Math.max(0, this.pressed - step / PRESSED_FOR)
         const near = Math.min(1, Math.max(0, 1 - worst / RUB_NEAR))
-        if (this.last && near > 0)
-          point.lerp(body.toWorld(at, this.last), Math.exp(-step / RUB) * near)
-        point.sub(start).setLength(length).add(start)
+        const rubs = near * Math.max(Math.exp(-step / RUB) * amount, this.settled ? Math.exp(-step / STANDING_RUB) * this.pressed : 0)
+        if (this.last && rubs > 0)
+          point.lerp(body.toWorld(at, this.last), rubs)
+        point.sub(start).setLength(length)
+        if (amount > 0) {
+          this.bentFor = 0
+        }
+        else if (bone.parent && (worst < 0 || rubs > 0)) {
+          drawn.copy(this.child).applyQuaternion(bone.parent.getWorldQuaternion(turn).multiply(this.rest)).setLength(length)
+          const angle = point.angleTo(drawn)
+          this.bentFor = angle > MOST_BENT - 0.01 ? this.bentFor + step : 0
+          const most = this.bentFor > BENT_FOR ? Math.max(MOST_BENT, this.bent - UNBENDS * step) : Math.PI
+          if (angle > most)
+            point.lerpVectors(drawn, point, slerpShare(angle, most)).setLength(length)
+          this.bent = Math.min(angle, most)
+        }
+        point.add(start)
         this.last = body.toBody(this.last ?? new Vector3(), point)
         const push = out.subVectors(point, tail).length()
         out.divideScalar(push || 1)
@@ -367,7 +448,22 @@ export function createHairFall(vrm: StageVrm) {
       },
     }
     return {
-      group: { colliders: [{ colliderMatrix: new Matrix4(), shape }], name: 'lunari-body' } as unknown as ColliderGroup,
+      group: { colliders: [{ colliderMatrix: new Matrix4(), shape, parent: head }], name: 'lunari-body' } as unknown as ColliderGroup,
+      /** Whether its strand is back in its usual place, standing. */
+      settle(is: boolean) {
+        shape.settled = is
+      },
+      /** Measures how deep the strand is drawn into her. It has to be in its shape at rest. */
+      measure(child: Object3D | null) {
+        if (!body || !child)
+          return
+        shape.rest.copy(bone.quaternion)
+        shape.child.copy(child.position)
+        start.setFromMatrixPosition(bone.matrixWorld)
+        const tail = new Vector3().setFromMatrixPosition(child.matrixWorld)
+        const points = [...ALONG.map(way => start.clone().lerp(tail, way)), ...edge.map(local => local.clone().applyMatrix4(bone.matrixWorld))]
+        shape.drawn = points.map((at, i) => Math.max(0, (i < ALONG.length ? STRAND : EDGE) - body.gap(at, 0, Infinity) + AS_DRAWN))
+      },
       /** What the strand did before it was laid on her does not count. */
       forget() {
         shape.last = undefined
@@ -377,8 +473,16 @@ export function createHairFall(vrm: StageVrm) {
   const colliders = new Map(joints.map(joint => [joint, colliderOf(joint)]))
 
   const strands = strandsOf(joints, head!)
+  // The strands are in their shape at rest now.
+  head?.updateWorldMatrix(true, true)
+  body?.update()
+  for (const joint of joints)
+    colliders.get(joint)!.measure(joint.child as Object3D | null)
   type Strand = typeof strands[number]
   const chest = vrm.humanoid?.getNormalizedBoneNode('chest') ?? vrm.humanoid?.getNormalizedBoneNode('spine')
+  const [leftLeg, rightLeg] = [vrm.humanoid?.getNormalizedBoneNode('leftUpperLeg'), vrm.humanoid?.getNormalizedBoneNode('rightUpperLeg')]
+  /** Where her front is along the z of her bones. */
+  const front = leftLeg && rightLeg && leftLeg.position.x < rightLeg.position.x ? -1 : 1
   const upright = new Vector3()
   const turned = new Quaternion()
   let wasHeld = false
@@ -386,9 +490,23 @@ export function createHairFall(vrm: StageVrm) {
   let watching = 0
 
   function turnTo(strand: Strand, state: Strand['state']) {
-    if (state === 'laid')
+    if (strand.state === 'free')
       strand.joints.forEach(joint => colliders.get(joint)!.forget())
-    strand.turn(state, (own, joint) => body ? [...onHead(own, head!), colliders.get(joint)!.group] : own)
+    strand.turn(state, (own, joint) => body ? [...state === 'own' ? own : onHead(own, head!), colliders.get(joint)!.group] : own)
+  }
+  for (const strand of strands)
+    turnTo(strand, 'own')
+
+  const side = new Vector3()
+  const toss = new Vector3()
+  const away = new Vector3()
+  /** Which way a strand is tossed: up, and around the side of her it hangs on, to her back. */
+  function tossOf(strand: Strand, out: Vector3) {
+    const tip = strand.joints.at(-1)!.bone as Object3D
+    chest!.getWorldQuaternion(turned)
+    away.setFromMatrixPosition(tip.matrixWorld).sub(side.setFromMatrixPosition(chest!.matrixWorld)).applyQuaternion(turned.invert())
+    turned.invert()
+    return out.set(Math.sign(away.x), 0.8, -0.8 * front).normalize().applyQuaternion(turned)
   }
 
   /** How far she is bent over by her pose, 0 to 1. */
@@ -413,6 +531,8 @@ export function createHairFall(vrm: StageVrm) {
       // Caught again while her hair is still in disorder, what it was like before the first hold counts.
       if (held && !wasHeld && watching === 0)
         strands.forEach(strand => strand.remember())
+      if (held && !wasHeld)
+        strands.forEach(strand => strand.wasTossed = false)
       wasHeld = held
       watching = held ? WATCH : Math.max(0, watching - dt)
 
@@ -420,36 +540,40 @@ export function createHairFall(vrm: StageVrm) {
       const blows = !!wind && wind.lengthSq() > 1e-6
       comesDown = blows ? COMES_DOWN : Math.max(0, comesDown - dt)
       const wanted = held ? bent : comesDown > 0 ? 1 : Math.max(bent, tilt())
-      const next = amount + Math.min(dt / TURN, Math.max(-dt / TURN, wanted - amount))
-      const straightens = next < amount || next === 0
-      if (next !== amount) {
-        amount = next
-        for (const [settings, { gravity, share }] of kept)
-          settings.gravityPower = gravity + Math.max(0, settings.stiffness * FALL * share - gravity) * amount
-      }
-      // In the air nothing pulls her hair down: it trails the way she came.
-      if (blows || blown) {
-        blown = blows
-        for (const [settings, { dir }] of kept)
-          settings.gravityDir.copy(blows ? wind : dir)
-      }
-      if (amount > 0 || strands.some(strand => strand.state === 'laid'))
-        body?.update()
+      amount += Math.min(dt / TURN, Math.max(-dt / TURN, wanted - amount))
+      body?.update(hold.floor)
       for (const strand of strands) {
+        const settled = watching === 0 || (amount === 0 && strand.isSettled())
+        strand.joints.forEach(joint => colliders.get(joint)!.settle(settled))
         if (strand.state === 'own') {
           if (amount > 0)
             turnTo(strand, 'laid')
           else if (!held && watching > 0 && strand.stays(strand.isCaught(), dt))
-            turnTo(strand, 'free')
+            turnTo(strand, !strand.wasTossed && body && strand.isCutOff(body.gap) ? 'tossed' : 'free')
         }
         else if (strand.state === 'laid') {
-          if (amount === 0 && strand.away() < BACK)
-            turnTo(strand, 'own')
-          else if (straightens && ((body && strand.isCutOff(body.gap)) || strand.stays(amount === 0, dt)))
+          if (amount === 0)
+            turnTo(strand, body && strand.isCutOff(body.gap) && !strand.wasTossed ? 'tossed' : 'own')
+        }
+        else if (strand.state === 'tossed') {
+          if (amount > 0)
+            turnTo(strand, 'laid')
+          else if (strand.stays(true, dt, TOSS_FOR))
             turnTo(strand, 'free')
+          else if (!body || !strand.isCutOff(body.gap))
+            turnTo(strand, 'own')
         }
         else if (strand.away() < BACK) {
           turnTo(strand, amount > 0 ? 'laid' : 'own')
+        }
+        const tossed = strand.state === 'tossed' && chest
+        if (tossed)
+          tossOf(strand, toss)
+        for (const { settings } of strand.joints) {
+          const { gravity, dir, share } = kept.get(settings)!
+          settings.gravityPower = tossed ? settings.stiffness * TOSS : gravity + Math.max(0, settings.stiffness * FALL * share - gravity) * amount
+          // In the air nothing pulls her hair down: it trails the way she came.
+          settings.gravityDir.copy(tossed ? toss : blows ? wind : dir)
         }
       }
     },

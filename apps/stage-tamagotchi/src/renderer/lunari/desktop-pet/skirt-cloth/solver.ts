@@ -11,7 +11,7 @@
 import type { SkirtRig } from './rig'
 import type { BodySurface } from './surface'
 
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Matrix4, Plane, Quaternion, Vector3 } from 'three'
 
 import { ballCenter, poseReader, quadNormals, samplePoint } from './rig'
 import { PelvisSurface, placeLeg } from './surface'
@@ -99,7 +99,15 @@ function swingTurn(turn: Float64Array, ax: number, ay: number, az: number, bx: n
   turn[3] = w * tw - x * tx - y * ty - z * tz
 }
 
-export function createSkirtCloth(rig: SkirtRig, body: BodySurface) {
+/** Single pleats reach this much lower than the faces measured for the cloth, in meters. */
+const FLOOR_MARGIN = 0.012
+
+/**
+ * @param rig - The bones and the sewn shape of the skirt.
+ * @param body - What the cloth lies on.
+ * @param groundOf - The floor in the world, while she is down on it.
+ */
+export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: () => Plane | undefined) {
   const { legs, pelvis } = body
 
   const options = SKIRT_CLOTH
@@ -142,6 +150,9 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface) {
   const moved = new Matrix4()
   const hipsTurn = new Quaternion()
   const down = new Vector3()
+  /** The floor in the space of the hips. */
+  const ground = new Plane()
+  let grounded = false
   const turn = new Float64Array(4)
   const v1 = new Vector3()
   const v2 = new Vector3()
@@ -371,6 +382,20 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface) {
           x += px * out
           y += py * out
           z += pz * out
+        }
+      }
+
+      // The floor goes last: it gives way to nothing.
+      if (grounded) {
+        const { normal, constant } = ground
+        // The point is on the inner face; pleats lie centimetres outside it, and either face may be the lower one.
+        const q = quads[i]
+        const outside = (outer[i] - inner[i]) * (normals[q] * normal.x + normals[q + 1] * normal.y + normals[q + 2] * normal.z)
+        const over = x * normal.x + y * normal.y + z * normal.z + constant + Math.min(0, outside) - FLOOR_MARGIN
+        if (over < 0) {
+          x -= normal.x * over
+          y -= normal.y * over
+          z -= normal.z * over
         }
       }
 
@@ -664,6 +689,10 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface) {
     hips.matrixWorld.decompose(v1, hipsTurn, v2)
     hipsTurn.invert()
     down.set(0, -1, 0).applyQuaternion(hipsTurn)
+    const floor = groundOf?.()
+    grounded = !!floor
+    if (floor)
+      ground.copy(floor).applyMatrix4(toHips)
   }
 
   let fresh = true

@@ -42,6 +42,8 @@ export interface ReactionMotions {
   landLine: (lineMotion?: string) => boolean
   /** Plays the landing of the pack, else the built-in one; returns how long, in ms, a clip after it has to wait. */
   land: () => number
+  /** She fell flat after a throw that hurt: how long, in ms, until she stands again; 0 when she landed on her feet. */
+  getsUpIn?: () => number
   rest: () => void
 }
 
@@ -147,12 +149,30 @@ export function usePetReactions(options: PetReactionsOptions) {
     return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), motion: said?.motion }
   }
 
+  /** Fallen flat, she shows her face at once, and the motion of the line, or the clip of her look, once she stands again. */
+  function getUp({ look, motion }: Landing, waitMs: number) {
+    clipAt = performance.now() + waitMs
+    showAfter(look, !!motion, waitMs)
+    if (!motion)
+      return
+    clearTimeout(clipTimer)
+    clipTimer = setTimeout(() => {
+      if (!options.motions?.landLine(motion) && look?.after?.motion)
+        playClipOf(look.after.emotion)
+    }, waitMs)
+  }
+
   /**
    * She stands on the floor: the motion of the line, else the landing and then the clip of her look. A throw that hurts
    * goes straight to that clip, as she took the fall and did not land on her feet. Only a throw gives the landing a look;
    * else the one of the grab shows as she comes to rest.
    */
   function stand({ look, motion, hurt }: Landing) {
+    const down = hurt ? options.motions?.getsUpIn?.() ?? 0 : 0
+    if (down > 0) {
+      getUp({ look, motion }, down)
+      return
+    }
     const lineMoves = options.motions?.landLine(motion) ?? false
     const after = look?.after
     const clipOnly = !lineMoves && hurt && !!after?.motion && !!options.stage()?.supportsExpression(after.emotion) && playClipOf(after.emotion)

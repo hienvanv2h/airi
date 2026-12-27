@@ -179,7 +179,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       const result = stepBody(body, dt, arena)
       body = result.body
       if (body.flies)
-        emitFlight?.({ vx: body.vx, vy: body.vy, floorIn: timeToFloor(body, arena), hit: result.hit })
+        emitFlight?.({ vx: body.vx, vy: body.vy, floorIn: timeToFloor(body, arena), hurt: body.hurt, hit: result.hit })
       const local = feetInWindow()
       moveTo(body.x - local.x, body.y - local.y)
       if (result.landed)
