@@ -16,6 +16,14 @@ export default {
       'open': 'Abrir carpeta',
       'open-error': 'No se pudo abrir la carpeta de datos de Lunari.',
     },
+    graphics: {
+      title: 'Gráficos',
+      gpu: {
+        title: 'Usar la GPU dedicada',
+        description: 'En un equipo con dos GPU, AIRI dibuja con la más rápida, lo que consume más energía. Desactivado: el sistema elige la GPU.',
+        restart: 'Reinicia AIRI para aplicar este cambio.',
+      },
+    },
   },
   'desktop-pet': {
     'title': 'Compañera de escritorio',

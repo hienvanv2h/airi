@@ -16,6 +16,14 @@ export default {
       'open': 'Ouvrir le dossier',
       'open-error': 'Impossible d’ouvrir le dossier de données de Lunari.',
     },
+    graphics: {
+      title: 'Graphismes',
+      gpu: {
+        title: 'Utiliser le GPU dédié',
+        description: 'Sur un ordinateur à deux GPU, AIRI utilise le plus rapide, ce qui consomme plus d’énergie. Désactivé : le système choisit le GPU.',
+        restart: 'Redémarrez AIRI pour appliquer ce changement.',
+      },
+    },
   },
   'desktop-pet': {
     'title': 'Compagnon de bureau',

@@ -16,6 +16,14 @@ export default {
       'open': '打开文件夹',
       'open-error': '无法打开 Lunari 数据文件夹。',
     },
+    graphics: {
+      title: '图形',
+      gpu: {
+        title: '使用独立显卡',
+        description: '在有两个 GPU 的电脑上，AIRI 会用更快的那个来绘制，但更耗电。关闭时由系统选择 GPU。',
+        restart: '重启 AIRI 后此更改才会生效。',
+      },
+    },
   },
   'desktop-pet': {
     'title': '桌面伙伴',

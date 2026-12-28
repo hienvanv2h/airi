@@ -16,6 +16,14 @@ export default {
       'open': 'フォルダを開く',
       'open-error': 'Lunari のデータフォルダを開けませんでした。',
     },
+    graphics: {
+      title: 'グラフィックス',
+      gpu: {
+        title: '専用 GPU を使う',
+        description: 'GPU が 2 つあるパソコンでは、速いほうの GPU で描画します。そのぶん消費電力が増えます。オフの場合は、システムが GPU を選びます。',
+        restart: 'この変更を適用するには AIRI を再起動してください。',
+      },
+    },
   },
   'desktop-pet': {
     'title': 'デスクトップコンパニオン',
