@@ -16,6 +16,14 @@ export default {
       'open': 'Mở thư mục',
       'open-error': 'Không mở được thư mục dữ liệu của lunari.',
     },
+    graphics: {
+      title: 'Đồ họa',
+      gpu: {
+        title: 'Dùng GPU rời',
+        description: 'Máy có hai GPU thì AIRI vẽ bằng GPU mạnh hơn, đổi lại tốn điện hơn. Khi tắt, hệ thống tự chọn GPU.',
+        restart: 'Khởi động lại AIRI để áp dụng thay đổi này.',
+      },
+    },
   },
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',

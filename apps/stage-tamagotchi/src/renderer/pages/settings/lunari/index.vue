@@ -1,25 +1,44 @@
 <script setup lang="ts">
+import type { LunariDiscreteGpu } from '../../../../shared/lunari/core'
+
 import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { Button, FieldCheckbox } from '@proj-airi/ui'
-import { onMounted, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
-import { lunariCoreGetInfo, lunariCoreOpenDataDir } from '../../../../shared/lunari/core'
+import { lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreOpenDataDir, lunariCoreSetDiscreteGpu } from '../../../../shared/lunari/core'
 import { useLunariModuleEnabled } from '../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const getInfo = useElectronEventaInvoke(lunariCoreGetInfo)
 const openDataDir = useElectronEventaInvoke(lunariCoreOpenDataDir)
+const getDiscreteGpu = useElectronEventaInvoke(lunariCoreGetDiscreteGpu)
+const setDiscreteGpu = useElectronEventaInvoke(lunariCoreSetDiscreteGpu)
 
 // Modules are listed one by one, not from a list: settings search reads only literal translation keys.
 const desktopPetEnabled = useLunariModuleEnabled('desktop-pet')
 
 const dataDir = shallowRef<string>()
 
+/** The main process keeps this option: it needs it before any page opens. */
+const gpu = shallowRef<LunariDiscreteGpu>()
+const discreteGpu = computed({
+  get: () => gpu.value?.enabled ?? true,
+  set: async (enabled) => {
+    try {
+      gpu.value = await setDiscreteGpu({ enabled })
+    }
+    catch (error) {
+      console.error('[lunari] failed to save the GPU option', error)
+    }
+  },
+})
+
 onMounted(async () => {
   try {
     dataDir.value = (await getInfo()).dataDir
+    gpu.value = await getDiscreteGpu()
   }
   catch (error) {
     console.error('[lunari] failed to read lunari info', error)
@@ -65,6 +84,22 @@ async function handleOpenDataDir() {
           {{ t('lunari.settings.modules.configure') }}
           <div :class="['i-solar:alt-arrow-right-linear']" />
         </RouterLink>
+      </div>
+    </section>
+
+    <section :class="['flex flex-col gap-3']">
+      <h2 :class="['text-lg font-medium']">
+        {{ t('lunari.settings.graphics.title') }}
+      </h2>
+      <div :inert="!gpu" :class="['flex flex-col gap-3', 'rounded-xl p-4', 'bg-neutral-50 dark:bg-neutral-800/50']">
+        <FieldCheckbox
+          v-model="discreteGpu"
+          :label="t('lunari.settings.graphics.gpu.title')"
+          :description="t('lunari.settings.graphics.gpu.description')"
+        />
+        <p v-if="gpu?.needsRestart" :class="['text-sm text-amber-600 dark:text-amber-400']">
+          {{ t('lunari.settings.graphics.gpu.restart') }}
+        </p>
       </div>
     </section>
 

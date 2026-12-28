@@ -45,6 +45,7 @@ import { emitAppBeforeQuit, emitAppWindowAllClosed } from './libs/bootkit/lifecy
 import { getRendererRoot, setElectronMainDirname } from './libs/electron/location'
 import { createI18n } from './libs/i18n'
 import { setupLunariModules } from './lunari'
+import { createLunariStartupOptions } from './lunari/startup-options'
 import { setupAppleSpeechTranscriptionService } from './services/airi/apple-speech-transcription'
 import { setupAppleVisionService } from './services/airi/apple-vision'
 import { setupElectronAuthManager } from './services/airi/auth-manager'
@@ -108,6 +109,10 @@ const appUserDataPath = env.APP_USER_DATA_PATH?.trim()
 if (appUserDataPath) {
   app.setPath('userData', appUserDataPath)
 }
+
+// #region lunari:core — reads the user data path, and sets Chromium switches before the app is ready
+const lunariStartupOptions = createLunariStartupOptions()
+// #endregion lunari:core
 
 // The config and the error reports start after the user data path is final, because both store files under it.
 // The SDK must start before the app is ready, so that it can start the Electron crash reporter.
@@ -623,7 +628,7 @@ app.whenReady().then(async () => {
   // injeca.start() builds every registered service, so lunari needs no consumer either.
   injeca.provide('lunari:modules', {
     build: ({ on }) => {
-      const lunari = setupLunariModules()
+      const lunari = setupLunariModules(lunariStartupOptions)
       on('stop', () => lunari.dispose())
       return lunari
     },

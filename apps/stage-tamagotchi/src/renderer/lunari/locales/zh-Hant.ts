@@ -16,6 +16,14 @@ export default {
       'open': '開啟資料夾',
       'open-error': '無法開啟 Lunari 資料夾。',
     },
+    graphics: {
+      title: '圖形',
+      gpu: {
+        title: '使用獨立顯示卡',
+        description: '在有兩個 GPU 的電腦上，AIRI 會用較快的那個來繪製，但較耗電。關閉時由系統選擇 GPU。',
+        restart: '重新啟動 AIRI 後此變更才會生效。',
+      },
+    },
   },
   'desktop-pet': {
     'title': '桌面夥伴',

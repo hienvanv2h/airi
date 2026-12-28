@@ -16,6 +16,14 @@ export default {
       'open': '폴더 열기',
       'open-error': 'Lunari 데이터 폴더를 열 수 없습니다.',
     },
+    graphics: {
+      title: '그래픽',
+      gpu: {
+        title: '외장 GPU 사용',
+        description: 'GPU가 두 개인 컴퓨터에서는 더 빠른 GPU로 그립니다. 그만큼 전력을 더 사용합니다. 끄면 시스템이 GPU를 선택합니다.',
+        restart: '이 변경을 적용하려면 AIRI를 다시 시작하세요.',
+      },
+    },
   },
   'desktop-pet': {
     'title': '데스크톱 컴패니언',

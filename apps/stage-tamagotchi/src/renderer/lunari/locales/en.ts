@@ -19,6 +19,14 @@ export default {
       'open': 'Open folder',
       'open-error': 'Could not open the lunari data folder.',
     },
+    graphics: {
+      title: 'Graphics',
+      gpu: {
+        title: 'Use the discrete GPU',
+        description: 'On a computer with two GPUs, AIRI draws with the faster one. That takes more power. Off: the system picks the GPU.',
+        restart: 'Restart AIRI to apply this change.',
+      },
+    },
   },
   'desktop-pet': {
     'title': 'Desktop companion',

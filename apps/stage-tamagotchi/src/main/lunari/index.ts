@@ -1,3 +1,5 @@
+import type { LunariStartupOptions } from './startup-options'
+
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -6,7 +8,7 @@ import { defineInvokeHandler } from '@moeru/eventa'
 import { createContext } from '@moeru/eventa/adapters/electron/main'
 import { app, ipcMain, shell } from 'electron'
 
-import { lunariCoreGetInfo, lunariCoreOpenDataDir } from '../../shared/lunari/core'
+import { lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreOpenDataDir, lunariCoreSetDiscreteGpu } from '../../shared/lunari/core'
 import { setupDesktopPet } from './desktop-pet'
 
 /** The folder of lunari's own files, inside the app's user data. */
@@ -17,9 +19,10 @@ export function getLunariDataDir(): string {
 /**
  * Starts the main-process side of lunari, the custom features this fork keeps apart from upstream AIRI.
  *
- * Upstream code calls only this function. Each lunari module registers its own services here.
+ * Upstream code calls only this function, and `createLunariStartupOptions` before the app is ready. Each lunari module
+ * registers its own services here.
  */
-export function setupLunariModules() {
+export function setupLunariModules(startupOptions: LunariStartupOptions) {
   const log = useLogg('lunari').useGlobalConfig()
 
   // A context without a window hears the IPC of every window and answers the sender, so both the settings window and
@@ -35,6 +38,11 @@ export function setupLunariModules() {
     const failure = await shell.openPath(dataDir)
     if (failure)
       throw new Error(failure)
+  })
+  defineInvokeHandler(context, lunariCoreGetDiscreteGpu, () => startupOptions.getDiscreteGpu())
+  defineInvokeHandler(context, lunariCoreSetDiscreteGpu, ({ enabled }) => {
+    startupOptions.setDiscreteGpu(enabled)
+    return startupOptions.getDiscreteGpu()
   })
 
   // Modules serve their IPC whether they are on or not. A module that is off in the renderer sends nothing, so it runs
