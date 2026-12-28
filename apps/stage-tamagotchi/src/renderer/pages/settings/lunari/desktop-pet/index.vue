@@ -7,14 +7,16 @@ import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 
 import ModelExport from '../../../../lunari/desktop-pet/ModelExport.vue'
 
+import { desktopPetOpenGuide } from '../../../../../shared/lunari/desktop-pet'
 import { DEFAULT_PACK_ID, desktopPetPacksList } from '../../../../../shared/lunari/desktop-pet-pack'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
 const { gravity, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
@@ -50,6 +52,16 @@ const turnBackOptions = computed<{ label: string, value: TurnBackSetting }[]>(()
   { label: t('lunari.desktop-pet.turn-back.both'), value: 'both' },
 ])
 
+const openGuidePage = useElectronEventaInvoke(desktopPetOpenGuide)
+async function openGuide() {
+  try {
+    await openGuidePage({ language: locale.value === 'vi' ? 'vi' : 'en' })
+  }
+  catch {
+    toast.error(t('lunari.desktop-pet.guide.open-error'))
+  }
+}
+
 function formatPercent(value: number) {
   return `${Math.round(value * 100)} %`
 }
@@ -65,6 +77,23 @@ function formatMultiplier(value: number) {
 
 <template>
   <div :class="['flex flex-col gap-6', 'font-normal']">
+    <!-- The page header belongs to upstream and lies outside the scroll area: the box around both takes the button. -->
+    <Teleport defer to=":has(> #settings-scroll-container)">
+      <button
+        type="button"
+        :title="t('lunari.desktop-pet.guide.open')"
+        :aria-label="t('lunari.desktop-pet.guide.open')"
+        :class="[
+          'absolute top-10 right-3 z-100 xl:right-4', 'size-9 flex items-center justify-center rounded-lg',
+          'text-neutral-500 dark:text-neutral-400',
+          'outline-none hover:bg-neutral-100 hover:text-primary-600 focus-visible:text-primary-500',
+          'dark:hover:bg-neutral-800 dark:hover:text-primary-400',
+        ]"
+        @click="openGuide"
+      >
+        <div :class="['i-solar:question-circle-linear', 'size-6']" />
+      </button>
+    </Teleport>
     <FieldCheckbox
       v-model="enabled"
       :label="t('lunari.desktop-pet.title')"

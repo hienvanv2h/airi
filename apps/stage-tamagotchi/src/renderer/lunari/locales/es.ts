@@ -29,6 +29,10 @@ export default {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',
     'hint': 'Arrástrala por una mano, el vientre, la cabeza o la cadera; si tiras de una mano o un brazo hacia un lado, te sigue por el suelo. Haz clic en ella para mostrar los controles unos segundos.',
+    'guide': {
+      'open': 'Guía',
+      'open-error': 'No se pudo abrir la guía.',
+    },
     'sections': {
       size: 'Tamaño y posición',
       handling: 'Agarrar y lanzar',

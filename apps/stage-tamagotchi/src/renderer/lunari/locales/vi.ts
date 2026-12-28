@@ -29,6 +29,10 @@ export default {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',
     'hint': 'Nắm tay, bụng, đầu hoặc hông để kéo nhân vật; kéo ngang bàn tay hoặc cánh tay thì nhân vật đi theo trên sàn. Click vào nhân vật để hiện thanh điều khiển vài giây.',
+    'guide': {
+      'open': 'Hướng dẫn',
+      'open-error': 'Không mở được hướng dẫn.',
+    },
     'sections': {
       size: 'Kích thước và chỗ đứng',
       handling: 'Nắm và quăng',

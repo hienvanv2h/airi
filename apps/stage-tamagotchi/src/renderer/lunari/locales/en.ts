@@ -32,6 +32,10 @@ export default {
     'title': 'Desktop companion',
     'description': 'Grab the character by a hand, the body, the head or the hips, throw her, and watch her land on the taskbar.',
     'hint': 'Drag her by a hand, the body, the head or the hips; pull a hand or an arm sideways and she follows on the floor. Click her to show the controls for a few seconds.',
+    'guide': {
+      'open': 'Guide',
+      'open-error': 'Could not open the guide.',
+    },
     'sections': {
       size: 'Size and standing',
       handling: 'Grab and throw',

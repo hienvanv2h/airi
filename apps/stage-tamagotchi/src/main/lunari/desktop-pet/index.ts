@@ -9,9 +9,9 @@ import { join } from 'node:path'
 
 import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
 
-import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetOpenGuide, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import {
   desktopPetPacksCreate,
   desktopPetPacksDuplicate,
@@ -32,6 +32,7 @@ import {
 } from '../../../shared/lunari/desktop-pet-pack'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
 import { createCompanionWindow } from './companion-window'
+import { createGuide } from './guide'
 import { createPetMotion } from './motion'
 import { readArchive } from './pack-archive'
 import { createPackStore } from './packs'
@@ -119,6 +120,9 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     motionOf(options)?.grabEnd(release)
   })
 
+  const guide = createGuide(url => shell.openExternal(url))
+  defineInvokeHandler(context, desktopPetOpenGuide, ({ language }) => guide.open(language))
+
   // === Scenario packs ===
 
   const packs = createPackStore(join(dataDir, 'desktop-pet', 'packs'))
@@ -205,6 +209,7 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
 
   return {
     dispose() {
+      guide.dispose()
       for (const motion of motions.values())
         motion.dispose()
       motions.clear()
