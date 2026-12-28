@@ -110,6 +110,9 @@ export interface DesktopPetFlight {
   hit?: 'side' | 'top'
 }
 
+/** The languages of the user guide. */
+export type DesktopPetGuideLanguage = 'en' | 'vi'
+
 export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>('eventa:invoke:lunari:desktop-pet:grab-start')
 /** Keeps the point she is held by under the pointer as her pose moves it in the window. */
 export const desktopPetMoveGrab = defineInvokeEventa<void, DesktopPetGrabPoint>('eventa:invoke:lunari:desktop-pet:grab-move')
@@ -121,3 +124,5 @@ export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompa
 export const desktopPetExitCompanion = defineInvokeEventa<void>('eventa:invoke:lunari:desktop-pet:companion-exit')
 export const desktopPetFlies = defineEventa<DesktopPetFlight>('eventa:event:lunari:desktop-pet:flight')
 export const desktopPetStateChanged = defineEventa<DesktopPetStateChange>('eventa:event:lunari:desktop-pet:state')
+/** Opens the user guide in the browser. */
+export const desktopPetOpenGuide = defineInvokeEventa<void, { language: DesktopPetGuideLanguage }>('eventa:invoke:lunari:desktop-pet:open-guide')

@@ -29,6 +29,10 @@ export default {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',
     'hint': 'Faites-la glisser par une main, le ventre, la tête ou les hanches ; tirez une main ou un bras sur le côté et elle vous suit au sol. Cliquez sur elle pour afficher les commandes quelques secondes.',
+    'guide': {
+      'open': 'Guide',
+      'open-error': 'Impossible d’ouvrir le guide.',
+    },
     'sections': {
       size: 'Taille et position',
       handling: 'Attraper et lancer',
