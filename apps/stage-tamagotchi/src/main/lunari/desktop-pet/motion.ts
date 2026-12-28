@@ -1,12 +1,12 @@
 import type { BrowserWindow, Display, Rectangle } from 'electron'
 
-import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
 
 import { screen } from 'electron'
 
 import { leadAlong, liftsHer } from './arm-lead'
-import { createVelocityTracker, isThrow, releaseBody, stepBody } from './physics'
+import { createVelocityTracker, isThrow, releaseBody, stepBody, timeToFloor } from './physics'
 
 const TICK_MS = 16
 /**
@@ -22,8 +22,12 @@ const EDGE_ON_FLOOR = 8
  *
  * The main process owns the position of the window here. It reads the cursor on each tick, so the renderer sends no
  * IPC per frame while she only follows it, and a hand that leaves the window fast still drags her. The loop runs only while she moves.
+ *
+ * @param window - The window she is in.
+ * @param emit - Hears what moves her now, and her landings.
+ * @param emitFlight - Hears her speed on each step of a throw, for her pose.
  */
-export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void) {
+export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void, emitFlight?: (flight: DesktopPetFlight) => void) {
   let bodyBounds: DesktopPetBodyBounds | undefined
   let state: DesktopPetStateChange['state'] = 'idle'
   let timer: ReturnType<typeof setInterval> | undefined
@@ -171,8 +175,11 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     }
 
     if (state === 'falling' && body && workArea) {
-      const result = stepBody(body, dt, arenaOf(workArea))
+      const arena = arenaOf(workArea)
+      const result = stepBody(body, dt, arena)
       body = result.body
+      if (body.flies)
+        emitFlight?.({ vx: body.vx, vy: body.vy, floorIn: timeToFloor(body, arena), hurt: body.hurt, hit: result.hit })
       const local = feetInWindow()
       moveTo(body.x - local.x, body.y - local.y)
       if (result.landed)

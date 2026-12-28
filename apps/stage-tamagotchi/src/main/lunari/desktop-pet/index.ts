@@ -11,7 +11,7 @@ import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { app, BrowserWindow, dialog } from 'electron'
 
-import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import {
   desktopPetPacksCreate,
   desktopPetPacksDuplicate,
@@ -79,6 +79,8 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     const { context: windowContext } = createWindowContext(window)
     const motion = createPetMotion(window, (change) => {
       void windowContext.emit(desktopPetStateChanged, change)
+    }, (flight) => {
+      void windowContext.emit(desktopPetFlies, flight)
     })
     motions.set(sender.id, motion)
     window.once('closed', () => {

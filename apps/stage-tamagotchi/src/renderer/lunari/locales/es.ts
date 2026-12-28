@@ -47,6 +47,13 @@ export default {
       title: 'Fuerza del balanceo',
       description: 'Cuánto se balancea y gira hacia donde tiras mientras la sostienes. 0 la mantiene quieta.',
     },
+    'turn-back': {
+      title: 'Darse la vuelta al arrastrarla hacia atrás',
+      description: 'Mientras la llevas por el cuerpo o la cadera, gira la cabeza hacia el otro lado si la arrastras lo bastante en sentido contrario. Desactivado, mantiene el lado con el que la levantaste.',
+      never: 'Desactivado',
+      body: 'Solo por el cuerpo',
+      both: 'Por el cuerpo y la cadera',
+    },
     'speech-bubble': {
       title: 'Bocadillo de diálogo',
       description: 'Muestra lo que dice en un bocadillo sobre su cabeza.',
@@ -85,6 +92,14 @@ export default {
       'delete-line': 'Eliminar la frase',
       'add-line': 'Añadir una frase',
       'no-lines': 'Sin frases: el personaje no dice nada aquí.',
+      'situations': {
+        'title': 'Situaciones',
+        'collapse-all': 'Contraer todo',
+        'expand-all': 'Expandir todo',
+        'collapse': 'Contraer',
+        'lines': 'Frases: {count}',
+        'problems': 'Por revisar: {count}',
+      },
       'remove': { button: 'Eliminar', confirm: 'Eliminar', cancel: 'Cancelar' },
       'read-only': { title: 'El paquete integrado es de solo lectura', description: 'Duplícalo para tener un paquete propio y edita ese.' },
       'save': { saved: 'Todo guardado.', pending: 'Se guardará en breve…', saving: 'Guardando…', error: 'No se pudo guardar: {error}' },

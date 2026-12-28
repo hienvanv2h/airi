@@ -47,6 +47,13 @@ export default {
       title: '흔들림 세기',
       description: '잡고 있는 동안 얼마나 흔들리고 끄는 방향으로 몸을 돌리는지 정합니다. 0이면 흔들리지 않습니다.',
     },
+    'turn-back': {
+      title: '반대로 끌면 방향 바꾸기',
+      description: '몸이나 허리를 잡고 옮길 때 반대 방향으로 충분히 끌면 머리 방향이 반대쪽으로 바뀝니다. 끄면 처음 들어 올렸을 때의 방향을 유지합니다.',
+      never: '끄기',
+      body: '몸을 잡았을 때만',
+      both: '몸과 허리를 잡았을 때',
+    },
     'speech-bubble': {
       title: '말풍선',
       description: '캐릭터가 하는 말을 머리 위 말풍선에 표시합니다.',
@@ -85,6 +92,14 @@ export default {
       'delete-line': '대사 삭제',
       'add-line': '대사 추가',
       'no-lines': '대사 없음: 여기서는 캐릭터가 아무 말도 하지 않습니다.',
+      'situations': {
+        'title': '상황',
+        'collapse-all': '모두 접기',
+        'expand-all': '모두 펼치기',
+        'collapse': '접기',
+        'lines': '대사: {count}',
+        'problems': '확인 필요: {count}',
+      },
       'remove': { button: '삭제', confirm: '삭제', cancel: '취소' },
       'read-only': { title: '기본 팩은 읽기 전용입니다', description: '복제해서 나만의 팩을 만든 뒤 그 팩을 편집하세요.' },
       'save': { saved: '모두 저장됨.', pending: '곧 저장…', saving: '저장 중…', error: '저장하지 못했습니다: {error}' },

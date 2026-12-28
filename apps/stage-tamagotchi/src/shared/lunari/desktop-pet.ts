@@ -97,6 +97,19 @@ export interface DesktopPetStateChange {
   touchdown?: boolean
 }
 
+/** How she flies after a throw, on each step until she reaches the floor. */
+export interface DesktopPetFlight {
+  /** Her speed on the screen, in DIP per second. +y points down. */
+  vx: number
+  vy: number
+  /** In how many seconds she reaches the floor. */
+  floorIn: number
+  /** The throw slammed her into an edge already, or slams her into the floor: she will not land on her feet. */
+  hurt: boolean
+  /** Set on the step in which an edge of the screen sent her back. */
+  hit?: 'side' | 'top'
+}
+
 export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>('eventa:invoke:lunari:desktop-pet:grab-start')
 /** Keeps the point she is held by under the pointer as her pose moves it in the window. */
 export const desktopPetMoveGrab = defineInvokeEventa<void, DesktopPetGrabPoint>('eventa:invoke:lunari:desktop-pet:grab-move')
@@ -106,4 +119,5 @@ export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBo
 export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompanionSize>('eventa:invoke:lunari:desktop-pet:companion-enter')
 /** Gives the window back the size and place it had before companion mode. */
 export const desktopPetExitCompanion = defineInvokeEventa<void>('eventa:invoke:lunari:desktop-pet:companion-exit')
+export const desktopPetFlies = defineEventa<DesktopPetFlight>('eventa:event:lunari:desktop-pet:flight')
 export const desktopPetStateChanged = defineEventa<DesktopPetStateChange>('eventa:event:lunari:desktop-pet:state')

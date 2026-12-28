@@ -2,7 +2,7 @@ import type { Object3D, Quaternion } from 'three'
 
 import type { StageVrm, StageVrmBoneName } from '../vrm-types'
 
-import { Bone, BufferGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three'
+import { Bone, BufferGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Plane, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ARM_CLEARANCE, createArmClearance } from './arms'
@@ -146,6 +146,24 @@ describe('skirt cloth', () => {
       cloth.update(FRAME)
     const farthest = Math.max(...tails(joints).map((tail, i) => tail.distanceTo(sewn[i])))
     expect(farthest).toBeLessThan(0.02)
+  })
+
+  it('lies on the floor while she is down on it', () => {
+    const { vrm, joints } = model()
+    const rig = readSkirtRig(vrm)!
+    const lowest = Math.min(...tails(joints).map(tail => tail.y))
+    const height = lowest + 0.05
+    let ground: Plane | undefined
+    const cloth = createSkirtCloth(rig, measureBody(vrm, rig)!, () => ground)
+    cloth.reset()
+    ground = new Plane(new Vector3(0, 1, 0), -height)
+    for (let i = 0; i < 60; i++)
+      cloth.update(FRAME)
+    expect(Math.min(...tails(joints).map(tail => tail.y))).toBeGreaterThan(height - 0.01)
+    ground = undefined
+    for (let i = 0; i < 120; i++)
+      cloth.update(FRAME)
+    expect(Math.min(...tails(joints).map(tail => tail.y))).toBeLessThan(lowest + 0.015)
   })
 
   it('rests on a raised thigh in front, and falls back when the leg goes down', () => {

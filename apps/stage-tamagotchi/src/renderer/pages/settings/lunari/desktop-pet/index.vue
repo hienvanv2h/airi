@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PackSummary } from '../../../../../shared/lunari/desktop-pet-pack'
+import type { TurnBackSetting } from '../../../../lunari/desktop-pet/carry-pose'
 import type { LineLanguageSetting } from '../../../../lunari/desktop-pet/default-pack'
 
 import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
@@ -15,7 +16,7 @@ import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
 const { t } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, swayStrength, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 const listPacks = useElectronEventaInvoke(desktopPetPacksList)
 const packs = shallowRef<PackSummary[]>([])
@@ -41,6 +42,12 @@ const lineLanguageOptions = computed<{ label: string, value: LineLanguageSetting
   { label: t('lunari.desktop-pet.line-language.app'), value: 'app' },
   { label: 'Tiếng Việt', value: 'vi' },
   { label: 'English', value: 'en' },
+])
+
+const turnBackOptions = computed<{ label: string, value: TurnBackSetting }[]>(() => [
+  { label: t('lunari.desktop-pet.turn-back.never'), value: 'never' },
+  { label: t('lunari.desktop-pet.turn-back.body'), value: 'body' },
+  { label: t('lunari.desktop-pet.turn-back.both'), value: 'both' },
 ])
 
 function formatPercent(value: number) {
@@ -128,6 +135,12 @@ function formatMultiplier(value: number) {
           :format-value="formatMultiplier"
           :label="t('lunari.desktop-pet.sway-strength.title')"
           :description="t('lunari.desktop-pet.sway-strength.description')"
+        />
+        <FieldSelect
+          v-model="turnBack"
+          :label="t('lunari.desktop-pet.turn-back.title')"
+          :description="t('lunari.desktop-pet.turn-back.description')"
+          :options="turnBackOptions"
         />
         <FieldCheckbox
           v-model="showZones"

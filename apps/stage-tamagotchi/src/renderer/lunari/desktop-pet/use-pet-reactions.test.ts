@@ -50,9 +50,9 @@ describe('usePetReactions', () => {
   })
 
   /** A drop after a hold by the head, or a throw, with a look that has a clip of the model. */
-  function drop(options: { lineMoves?: boolean, thrown?: boolean, hurt?: boolean, hasClip?: boolean } = {}) {
-    const { lineMoves = false, thrown = false, hurt = false, hasClip = true } = options
-    const motions = { hang: vi.fn(), fall: vi.fn(), landLine: vi.fn(() => lineMoves), land: vi.fn(() => 1_000), rest: vi.fn() }
+  function drop(options: { lineMoves?: boolean, thrown?: boolean, hurt?: boolean, hasClip?: boolean, down?: number, lineMotion?: string } = {}) {
+    const { lineMoves = false, thrown = false, hurt = false, hasClip = true, down = 0, lineMotion } = options
+    const motions = { hang: vi.fn(), fall: vi.fn(), landLine: vi.fn(() => lineMoves), land: vi.fn(() => 1_000), getsUpIn: vi.fn(() => down), rest: vi.fn() }
     const stage = {
       expressionVariants: {},
       supportsExpression: () => true,
@@ -65,6 +65,7 @@ describe('usePetReactions', () => {
       stage: () => stage as unknown as ReturnType<Parameters<typeof usePetReactions>[0]['stage']>,
       lookOf: () => ({ after: { emotion: 'sad', motion: true } }),
       motions,
+      onReaction: () => ({ motion: lineMotion }),
     })
     pet.onGrab('head')
     pet.onStateChanged({ state: 'falling', thrown }, 'grabbed')
@@ -96,6 +97,24 @@ describe('usePetReactions', () => {
     expect(hurt.motions.land).not.toHaveBeenCalled()
     expect(hurt.stage.setExpression).toHaveBeenCalledTimes(1)
     expect(drop({ thrown: true, hurt: true, hasClip: false }).motions.land).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([undefined, 'motions/up.vrma'])('waits with the clip until she has got up after a fall, the face shows at once (line motion: %s)', (lineMotion) => {
+    vi.useFakeTimers()
+    try {
+      const { motions, stage } = drop({ thrown: true, hurt: true, down: 4_000, lineMotion, lineMoves: !!lineMotion })
+      const moves = lineMotion ? motions.landLine : stage.playEmotionMotion
+      expect(stage.setExpression).toHaveBeenCalledTimes(1)
+      expect(motions.land).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(3_900)
+      expect(moves).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
+      expect(moves).toHaveBeenCalledTimes(1)
+      expect(stage.playEmotionMotion).toHaveBeenCalledTimes(lineMotion ? 0 : 1)
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([false, true])('leaves the landing to the motion of the line (hurt: %s)', (hurt) => {

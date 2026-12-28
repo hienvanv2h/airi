@@ -7,12 +7,15 @@
  */
 import type { Camera, Object3D } from 'three'
 
+import type { CarriedBone, CarryZone, SideMix, SidePose } from './carry-pose'
+import type { PetGrabPoint } from './colliders'
 import type { ArmShape, TrunkSurface } from './trunk-surface'
 import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 
 import { Euler, Line3, Quaternion, Vector2, Vector3 } from 'three'
 
 import { upperArmOut } from '../../../shared/lunari/desktop-pet'
+import { CARRY_ONLY, carryDangle, carryPoint, carryTurns, headBack } from './carry-pose'
 import { createSpring } from './sway'
 import { measureArm, thickness, trunkOf } from './trunk-surface'
 
@@ -38,8 +41,12 @@ const DEG = Math.PI / 180
 /** How long the pose takes to come in, and to leave once she is let go, in seconds. */
 const EASE_IN = 0.45
 const EASE_OUT = 0.16
+/** Thrown, she is only so long in the air. */
+const EASE_FLIGHT_IN = 0.2
 /** An arm that was only led sinks back to her side at its own pace. */
 const EASE_LED_OUT = 0.6
+/** Bent over she has farther to go to stand upright again. */
+const EASE_CARRY_OUT = 0.28
 /** How fast the pose changes when she is caught again by another part before it has left. */
 const CHANGE = 0.08
 /** The same for an arm that starts to follow the pointer, and how closely it follows. */
@@ -214,6 +221,11 @@ interface Layered {
   written: Quaternion
   /** How much of the lag of the legs it takes. */
   dangle: number
+  /** While she is carried: how the bone before this one stands against the model, to swing across the view. */
+  before?: Quaternion
+  /** The same, and the turn of this bone, in the pose she is on the way to. */
+  beforeNext?: Quaternion
+  next?: Quaternion
   /** How far the pose has come in on this bone, 0 to 1. */
   shown: number
   /** How long it takes to leave, in seconds: slower for an arm that was led than for one that hung. */
@@ -241,7 +253,7 @@ export function createHangPose(vrm: VRM) {
   const turn = new Quaternion()
   const axis = new Vector3()
 
-  for (const name of ['hips', ...Object.keys(BODY), ...(['left', 'right'] as const).flatMap(side => ARM_PARTS.map(part => `${side}${part}`))] as StageVrmBoneName[]) {
+  for (const name of ['hips', ...Object.keys(BODY), ...CARRY_ONLY, ...(['left', 'right'] as const).flatMap(side => ARM_PARTS.map(part => `${side}${part}`))] as StageVrmBoneName[]) {
     const bone = node(name)
     if (!bone)
       continue
@@ -339,6 +351,29 @@ export function createHangPose(vrm: VRM) {
     layers.get('rightUpperLeg')?.target.premultiply(turn)
   }
 
+  const sideTurns = new Map<string, Map<StageVrmBoneName, CarriedBone>>()
+  function turnsOf(pose: SidePose, mirrored: boolean) {
+    const key = `${pose} ${mirrored}`
+    const turns = sideTurns.get(key) ?? carryTurns(pose, node, flip, mirrored)
+    sideTurns.set(key, turns)
+    return turns
+  }
+
+  /** Takes a pose from the side, on the way to another one, or gives the way she swings back to the hang. */
+  function setCarry(zone: SidePose | undefined, to?: SidePose, mirrored = false) {
+    const turns = zone && turnsOf(zone, mirrored)
+    const next = to && turnsOf(to, mirrored)
+    for (const [name, layer] of layers) {
+      const carried = turns?.get(name)
+      layer.before = carried?.before.clone().invert()
+      layer.next = next?.get(name)?.turn
+      layer.beforeNext = next?.get(name)?.before.clone().invert()
+      layer.dangle = zone ? carryDangle(name) : LEG_PARTS.find(([part]) => name.endsWith(part))?.[1] ?? 0
+      if (carried)
+        layer.target.copy(carried.turn)
+    }
+  }
+
   /** The lower arm that hangs loose, how loose it is by now, and how far it and the hand swing. */
   let looseArm: 'left' | 'right' | undefined
   let loose = 0
@@ -369,6 +404,17 @@ export function createHangPose(vrm: VRM) {
   let written = false
   let wanted: HeldArm
   let wantedUpper = false
+  let wantedCarry: SidePose | undefined
+  let wantedNext: SidePose | undefined
+  let wantedMirrored = false
+  /** How far she is on the way to the next pose. */
+  let wayNext = 0
+  const stand = new Quaternion()
+  /** How the bone before this one stands against the model, undone. */
+  function standsBefore({ before, beforeNext }: Layered) {
+    stand.copy(before!)
+    return beforeNext ? stand.slerp(beforeNext, wayNext) : stand
+  }
   /** How far the arm has settled since she was set down on her feet, 0 to 1. */
   let landed = 1
   setTargets(undefined)
@@ -740,30 +786,38 @@ export function createHangPose(vrm: VRM) {
    * Lays the pose over the clip for one frame.
    *
    * @param hold - What holds her: `hangs` when she is off the floor, `lead` while she stands and her arm follows the
-   * pointer. Neither, and the pose leaves. `grip` is where on that arm she is held.
+   * pointer. Neither, and the pose leaves. `grip` is where on that arm she is held. `carry` bends her over the zone she
+   * is held by; `side` is a pose of a flight or a fall instead.
    * @param dt - The time since the last frame, in seconds.
    * @param legLag - How far the legs trail the swing of her body, in radians.
    * @param facing - How far she is turned from the camera, in radians: her legs trail across the view, not her body.
    */
-  function apply(hold: { hangs: boolean, arm: HeldArm, grip?: ArmHold, lead?: ArmLead }, dt: number, legLag = 0, facing = 0) {
+  function apply(hold: { hangs: boolean, arm: HeldArm, grip?: ArmHold, lead?: ArmLead, carry?: CarryZone, side?: SideMix }, dt: number, legLag = 0, facing = 0) {
     restore()
     const { hangs, arm } = hold
     const lead = !hangs && arm ? hold.lead : undefined
     const grip = arm && hold.grip && holdsUpperArm(arm, hold.grip) ? hold.grip : undefined
-    if (hangs && (wanted !== arm || wantedUpper !== !!grip)) {
+    const side = hangs && !arm ? hold.side : undefined
+    const carry = side?.from ?? (hangs && !arm ? hold.carry : undefined)
+    if (hangs && (wanted !== arm || wantedUpper !== !!grip || wantedCarry !== carry || wantedNext !== side?.to || wantedMirrored !== !!side?.mirrored)) {
       wanted = arm
       wantedUpper = !!grip
+      wantedCarry = carry
+      wantedNext = side?.to
+      wantedMirrored = !!side?.mirrored
       setTargets(arm, grip)
+      setCarry(carry, side?.to, side?.mirrored)
     }
+    wayNext = side ? side.way : hangs ? 0 : wayNext
     swingLowerArm(hangs && grip ? arm : undefined, legLag, dt)
     landed = hangs ? 0 : lead ? Math.min(1, landed + dt / LAND_SETTLE) : 1
     for (const [name, layer] of layers) {
       const led = !!lead && !!arm && leads(name, arm, lead)
-      const hanging = hangs && (!isFinger(name) || (!!grip && !!arm && fingers[arm].has(name)))
+      const hanging = hangs && (!isFinger(name) || (!!grip && !!arm && fingers[arm].has(name))) && (!!carry || !CARRY_ONLY.includes(name))
       const fresh = layer.shown === 0
-      const ease = hanging ? dt / EASE_IN : led ? dt / EASE_LEAD : -dt / layer.leave
+      const ease = hanging ? dt / (side ? EASE_FLIGHT_IN : EASE_IN) : led ? dt / EASE_LEAD : -dt / layer.leave
       if (hanging || led)
-        layer.leave = hanging ? EASE_OUT : EASE_LED_OUT
+        layer.leave = carry ? EASE_CARRY_OUT : hanging ? EASE_OUT : EASE_LED_OUT
       layer.shown = Math.min(1, Math.max(0, layer.shown + ease))
       if (fresh && led && arm && name === `${arm}Shoulder`)
         armUp = armOut = stretch = across = 0
@@ -775,6 +829,8 @@ export function createHangPose(vrm: VRM) {
           hangByUpperArm(arm!)
         else if (!grip || (name !== `${arm}LowerArm` && name !== `${arm}Hand`))
           layer.goal.copy(layer.target)
+        if (layer.next && side)
+          layer.goal.slerp(layer.next, side.way)
       }
       else if (led && arm) {
         const mirror = arm === 'left' ? 1 : -1
@@ -794,8 +850,13 @@ export function createHangPose(vrm: VRM) {
       layer.written.copy(layer.current)
       if (layer.dangle && legLag) {
         axis.set(-Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(flip)
+        if (layer.before)
+          axis.applyQuaternion(standsBefore(layer))
         layer.written.premultiply(turn.setFromAxisAngle(axis, legLag * layer.dangle))
       }
+      const back = wantedCarry ? headBack({ from: wantedCarry, to: wantedNext ?? wantedCarry, way: wayNext }, name) : 0
+      if (back && layer.before)
+        layer.written.premultiply(turn.setFromAxisAngle(axis.set(0, 1, 0).applyQuaternion(standsBefore(layer)), -facing * back))
       // Across the view the folded elbow bends and opens, and the hand swings on about the wrist. Turned to the left
       // of the screen is more of a bend for her left arm.
       if (looseArm && name === `${looseArm}LowerArm`)
@@ -832,7 +893,17 @@ export function createHangPose(vrm: VRM) {
     return layers.get(`${side}UpperArm`)?.shown ?? 0
   }
 
-  return { apply, restore, armOf, holdsUpperArm, reachOf, shownOn }
+  /** How far she is bent over, 0 to 1, on the way out as well. */
+  function carried() {
+    return wantedCarry ? layers.get('hips')?.shown ?? 0 : 0
+  }
+
+  /** The point she hangs from when she is carried, in the space of the box that was hit. */
+  function carriedBy(zone: CarryZone, grab: PetGrabPoint) {
+    return carryPoint(zone, grab, flip)
+  }
+
+  return { apply, restore, armOf, holdsUpperArm, reachOf, shownOn, carriedBy, carried }
 }
 
 function mirrored([x, y, z]: Turn): Turn {

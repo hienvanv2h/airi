@@ -47,6 +47,13 @@ export default {
       title: '搖擺強度',
       description: '被拎起時搖擺以及朝拉動方向轉身的幅度。0 表示不搖擺。',
     },
+    'turn-back': {
+      title: '往回拖時轉向',
+      description: '抓住身體或腰部拎起她時，往回拖得夠遠，她的頭會轉到另一側。關閉後保持剛拎起時的朝向。',
+      never: '關閉',
+      body: '僅抓住身體時',
+      both: '抓住身體和腰部時',
+    },
     'speech-bubble': {
       title: '對話氣泡',
       description: '在頭頂的氣泡中顯示她說的話。',
@@ -85,6 +92,14 @@ export default {
       'delete-line': '刪除台詞',
       'add-line': '新增台詞',
       'no-lines': '沒有台詞：角色在這裡不說話。',
+      'situations': {
+        'title': '情境',
+        'collapse-all': '全部收合',
+        'expand-all': '全部展開',
+        'collapse': '收合',
+        'lines': '台詞：{count}',
+        'problems': '待檢查：{count}',
+      },
       'remove': { button: '刪除', confirm: '刪除', cancel: '取消' },
       'read-only': { title: '內建劇本包為唯讀', description: '先複製成自己的劇本包，再編輯副本。' },
       'save': { saved: '已全部儲存。', pending: '即將儲存…', saving: '正在儲存…', error: '無法儲存：{error}' },

@@ -47,6 +47,13 @@ export default {
       title: '揺れの強さ',
       description: 'つかんでいる間にどれだけ揺れ、引く方向に体を向けるか。0 で揺れません。',
     },
+    'turn-back': {
+      title: '引き戻すと向きを変える',
+      description: '体や腰をつかんで運んでいるとき、反対方向に十分引き戻すと頭の向きが反対側に変わります。オフにすると、持ち上げたときの向きのままです。',
+      never: 'オフ',
+      body: '体をつかんだときだけ',
+      both: '体と腰をつかんだとき',
+    },
     'speech-bubble': {
       title: '吹き出し',
       description: 'キャラクターのセリフを頭の上の吹き出しに表示します。',
@@ -85,6 +92,14 @@ export default {
       'delete-line': 'セリフを削除',
       'add-line': 'セリフを追加',
       'no-lines': 'セリフなし：ここではキャラクターは何も話しません。',
+      'situations': {
+        'title': 'シチュエーション',
+        'collapse-all': 'すべて折りたたむ',
+        'expand-all': 'すべて展開',
+        'collapse': '折りたたむ',
+        'lines': 'セリフ：{count}',
+        'problems': '要確認：{count}',
+      },
       'remove': { button: '削除', confirm: '削除', cancel: 'キャンセル' },
       'read-only': { title: '組み込みパックは読み取り専用です', description: '複製して自分のパックを作り、そちらを編集してください。' },
       'save': { saved: 'すべて保存済み。', pending: 'まもなく保存…', saving: '保存中…', error: '保存できませんでした：{error}' },

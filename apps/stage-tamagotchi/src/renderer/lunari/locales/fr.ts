@@ -47,6 +47,13 @@ export default {
       title: 'Force du balancement',
       description: 'À quel point elle se balance et se tourne dans le sens où vous tirez. 0 la garde immobile.',
     },
+    'turn-back': {
+      title: 'Se retourner quand on la tire en arrière',
+      description: 'Quand vous la portez par le corps ou les hanches, elle tourne la tête de l’autre côté si vous la tirez assez loin en sens inverse. Désactivé, elle garde le côté du départ.',
+      never: 'Désactivé',
+      body: 'Par le corps seulement',
+      both: 'Par le corps et les hanches',
+    },
     'speech-bubble': {
       title: 'Bulle de dialogue',
       description: 'Affiche ce qu’elle dit dans une bulle au-dessus de sa tête.',
@@ -85,6 +92,14 @@ export default {
       'delete-line': 'Supprimer la réplique',
       'add-line': 'Ajouter une réplique',
       'no-lines': 'Aucune réplique : le personnage ne dit rien ici.',
+      'situations': {
+        'title': 'Situations',
+        'collapse-all': 'Tout replier',
+        'expand-all': 'Tout déplier',
+        'collapse': 'Replier',
+        'lines': 'Répliques : {count}',
+        'problems': 'À vérifier : {count}',
+      },
       'remove': { button: 'Supprimer', confirm: 'Supprimer', cancel: 'Annuler' },
       'read-only': { title: 'Le pack intégré est en lecture seule', description: 'Dupliquez-le pour avoir votre propre pack, puis modifiez celui-ci.' },
       'save': { saved: 'Tout est enregistré.', pending: 'Enregistrement imminent…', saving: 'Enregistrement…', error: 'Échec de l’enregistrement : {error}' },

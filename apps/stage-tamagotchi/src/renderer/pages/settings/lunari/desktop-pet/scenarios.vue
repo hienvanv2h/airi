@@ -3,7 +3,8 @@ import type { PackFace, PackLine, PackLook, ReactionTrigger } from '../../../../
 
 import { errorMessageFrom } from '@moeru/std'
 import { Button, Callout, Dialog, DoubleCheckButton, FieldInput, FieldSelect, IconButton, Input } from '@proj-airi/ui'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useSessionStorage } from '@vueuse/core'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
@@ -242,6 +243,35 @@ function previewLine(trigger: ReactionTrigger, line: PackLine) {
 
 function linesOf(trigger: ReactionTrigger): PackLine[] {
   return draft.value?.triggers[trigger]?.lines ?? []
+}
+
+// === Folding ===
+
+/** The situations that are open. A pack can hold over a hundred lines, so they start folded; kept until the app closes. */
+const openTriggers = useSessionStorage<ReactionTrigger[]>('lunari/desktop-pet/scenarios/open', [])
+const allOpen = computed(() => REACTION_TRIGGERS.every(trigger => openTriggers.value.includes(trigger)))
+
+function toggleTrigger(trigger: ReactionTrigger) {
+  openTriggers.value = openTriggers.value.includes(trigger)
+    ? openTriggers.value.filter(open => open !== trigger)
+    : [...openTriggers.value, trigger]
+}
+
+function toggleAll() {
+  openTriggers.value = allOpen.value ? [] : [...REACTION_TRIGGERS]
+}
+
+/** Folds a situation from its end, and brings its title back into view, which may be far above by then. */
+async function foldFromEnd(trigger: ReactionTrigger, event: MouseEvent) {
+  const section = (event.currentTarget as HTMLElement | null)?.closest('section')
+  toggleTrigger(trigger)
+  await nextTick()
+  section?.scrollIntoView({ block: 'center' })
+}
+
+/** The lines that say why they need a look, counted on the title so that folding does not hide them. */
+function problemsOf(trigger: ReactionTrigger) {
+  return linesOf(trigger).filter(line => lineWarning(line) || voiceStateOf(line) === 'missing').length
 }
 
 function cooldownOf(trigger: ReactionTrigger) {
@@ -546,19 +576,43 @@ const saveText = computed(() => {
     </section>
 
     <template v-if="draft">
+      <div :class="['flex items-center justify-between gap-3']">
+        <span :class="['font-medium']">{{ t('lunari.desktop-pet.scenarios.situations.title') }}</span>
+        <Button
+          size="sm"
+          variant="secondary"
+          :icon="allOpen ? 'i-solar:double-alt-arrow-up-linear' : 'i-solar:double-alt-arrow-down-linear'"
+          :label="allOpen ? t('lunari.desktop-pet.scenarios.situations.collapse-all') : t('lunari.desktop-pet.scenarios.situations.expand-all')"
+          @click="toggleAll"
+        />
+      </div>
       <section
         v-for="trigger in REACTION_TRIGGERS"
         :key="trigger"
         :class="['flex flex-col gap-3', 'rounded-xl p-4', 'border border-neutral-200 dark:border-neutral-800']"
       >
         <div :class="['flex flex-wrap items-start justify-between gap-3']">
-          <div :class="['flex min-w-0 flex-col gap-1']">
-            <span :class="['font-medium']">{{ t(`lunari.desktop-pet.scenarios.triggers.${trigger}.title`) }}</span>
-            <span :class="['text-xs text-neutral-500 dark:text-neutral-400']">
-              {{ t(`lunari.desktop-pet.scenarios.triggers.${trigger}.description`) }}
+          <button
+            type="button"
+            :class="['flex min-w-0 flex-1 items-start gap-2', 'rounded-md text-left outline-none', 'focus-visible:ring-2 focus-visible:ring-primary-400']"
+            :aria-expanded="openTriggers.includes(trigger)"
+            @click="toggleTrigger(trigger)"
+          >
+            <div :class="['i-solar:alt-arrow-right-linear', 'mt-1 size-4 shrink-0 transition-transform', openTriggers.includes(trigger) ? 'rotate-90' : '']" />
+            <span :class="['flex min-w-0 flex-col gap-1']">
+              <span :class="['font-medium']">{{ t(`lunari.desktop-pet.scenarios.triggers.${trigger}.title`) }}</span>
+              <span :class="['text-xs text-neutral-500 dark:text-neutral-400']">
+                {{ t(`lunari.desktop-pet.scenarios.triggers.${trigger}.description`) }}
+              </span>
             </span>
-          </div>
-          <label :class="['flex shrink-0 items-center gap-2', 'text-xs text-neutral-500 dark:text-neutral-400']">
+            <span :class="['ml-auto flex shrink-0 flex-col items-end gap-1', 'pt-0.5 text-xs text-neutral-500 dark:text-neutral-400']">
+              <span>{{ t('lunari.desktop-pet.scenarios.situations.lines', { count: linesOf(trigger).length }) }}</span>
+              <span v-if="problemsOf(trigger)" :class="['text-amber-600 dark:text-amber-400']">
+                {{ t('lunari.desktop-pet.scenarios.situations.problems', { count: problemsOf(trigger) }) }}
+              </span>
+            </span>
+          </button>
+          <label v-if="openTriggers.includes(trigger)" :class="['flex shrink-0 items-center gap-2', 'text-xs text-neutral-500 dark:text-neutral-400']">
             <span :class="['whitespace-nowrap']">{{ t('lunari.desktop-pet.scenarios.cooldown') }}</span>
             <HelpTip :text="t('lunari.desktop-pet.scenarios.cooldown-help')" />
             <div :class="['w-24']">
@@ -573,170 +627,181 @@ const saveText = computed(() => {
           </label>
         </div>
 
-        <details :class="['group rounded-lg px-3 py-2', 'bg-neutral-50 dark:bg-neutral-800/50']">
-          <summary :class="['flex cursor-pointer list-none items-center gap-2', 'text-sm']">
-            <div :class="['i-solar:alt-arrow-right-linear', 'size-4 shrink-0 transition-transform group-open:rotate-90']" />
-            <span :class="['shrink-0 font-medium']">{{ t('lunari.desktop-pet.scenarios.look.title') }}</span>
-            <span :class="['min-w-0 truncate', 'text-neutral-500 dark:text-neutral-400']">{{ lookSummary(trigger) }}</span>
-            <span v-if="inheritsLook(trigger)" :class="['shrink-0', 'text-xs text-neutral-400 dark:text-neutral-500']">
-              · {{ t('lunari.desktop-pet.scenarios.look.inherited') }}
-            </span>
-          </summary>
-          <div :class="['flex flex-col gap-3', 'pt-3']">
-            <LookEditor
-              :model-value="lookOfTrigger(trigger)"
-              :moments="LOOK_MOMENTS[trigger]"
-              :faces="faces"
-              :read-only="readOnly"
-              @update:model-value="look => setLookOf(trigger, look)"
-            />
-            <span v-if="!faces" :class="['text-xs text-neutral-500 dark:text-neutral-400']">
-              {{ t('lunari.desktop-pet.scenarios.look.unknown') }}
-            </span>
-            <Button
-              size="sm"
-              :class="['self-start']"
-              icon="i-solar:play-bold"
-              :label="t('lunari.desktop-pet.scenarios.look.preview')"
-              @click="editor.preview(undefined, lookOfTrigger(trigger))"
-            />
-          </div>
-        </details>
-
-        <div
-          v-for="(line, index) in linesOf(trigger)"
-          :key="index"
-          :class="['flex flex-col gap-1']"
-        >
-          <div :class="['flex items-center gap-2']">
-            <div :class="['min-w-0 flex-1']">
-              <Input
-                v-model="line.text"
-                :disabled="readOnly"
-                :placeholder="t('lunari.desktop-pet.scenarios.line-placeholder')"
+        <template v-if="openTriggers.includes(trigger)">
+          <details :class="['group rounded-lg px-3 py-2', 'bg-neutral-50 dark:bg-neutral-800/50']">
+            <summary :class="['flex cursor-pointer list-none items-center gap-2', 'text-sm']">
+              <div :class="['i-solar:alt-arrow-right-linear', 'size-4 shrink-0 transition-transform group-open:rotate-90']" />
+              <span :class="['shrink-0 font-medium']">{{ t('lunari.desktop-pet.scenarios.look.title') }}</span>
+              <span :class="['min-w-0 truncate', 'text-neutral-500 dark:text-neutral-400']">{{ lookSummary(trigger) }}</span>
+              <span v-if="inheritsLook(trigger)" :class="['shrink-0', 'text-xs text-neutral-400 dark:text-neutral-500']">
+                · {{ t('lunari.desktop-pet.scenarios.look.inherited') }}
+              </span>
+            </summary>
+            <div :class="['flex flex-col gap-3', 'pt-3']">
+              <LookEditor
+                :model-value="lookOfTrigger(trigger)"
+                :moments="LOOK_MOMENTS[trigger]"
+                :faces="faces"
+                :read-only="readOnly"
+                @update:model-value="look => setLookOf(trigger, look)"
+              />
+              <span v-if="!faces" :class="['text-xs text-neutral-500 dark:text-neutral-400']">
+                {{ t('lunari.desktop-pet.scenarios.look.unknown') }}
+              </span>
+              <Button
+                size="sm"
+                :class="['self-start']"
+                icon="i-solar:play-bold"
+                :label="t('lunari.desktop-pet.scenarios.look.preview')"
+                @click="editor.preview(undefined, lookOfTrigger(trigger))"
               />
             </div>
-            <HelpTip :text="t('lunari.desktop-pet.scenarios.weight')" side="left">
-              <div :class="['w-16 shrink-0']">
+          </details>
+
+          <div
+            v-for="(line, index) in linesOf(trigger)"
+            :key="index"
+            :class="['flex flex-col gap-1', index > 0 ? 'border-t border-neutral-300 pt-4 mt-1 dark:border-neutral-700' : '']"
+          >
+            <div :class="['flex items-center gap-2']">
+              <div :class="['min-w-0 flex-1']">
                 <Input
-                  v-model="line.weight"
-                  type="number"
+                  v-model="line.text"
                   :disabled="readOnly"
+                  :placeholder="t('lunari.desktop-pet.scenarios.line-placeholder')"
                 />
               </div>
-            </HelpTip>
-            <IconButton
-              icon="i-solar:play-bold"
-              :title="t('lunari.desktop-pet.scenarios.preview')"
-              :disabled="!!lineWarning(line)"
-              @click="previewLine(trigger, line)"
-            />
-            <IconButton
-              v-if="!readOnly"
-              icon="i-solar:trash-bin-minimalistic-linear"
-              :title="t('lunari.desktop-pet.scenarios.delete-line')"
-              @click="removeLine(trigger, index)"
-            />
-          </div>
-          <FaceEditor
-            v-if="lineFaceShown(line)"
-            :class="['pl-2']"
-            :model-value="line.expression"
-            :faces="faces"
-            :none-label="t('lunari.desktop-pet.scenarios.line-face.none')"
-            :read-only="readOnly"
-            @update:model-value="face => setLineFace(line, face)"
-          >
-            <template #label>
-              <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
-                {{ t('lunari.desktop-pet.scenarios.line-face.title') }}
-              </span>
-            </template>
-          </FaceEditor>
-          <div v-if="!readOnly" :class="['flex flex-col gap-1.5', 'pl-2']">
-            <div :class="['flex items-center gap-2', 'min-h-7']">
-              <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
-                {{ t('lunari.desktop-pet.scenarios.voice.title') }}
-              </span>
-              <span
-                v-if="line.voice"
-                :class="[
-                  'flex min-w-0 items-center gap-1', 'text-xs',
-                  voiceStateOf(line) === 'missing' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-300',
-                ]"
-              >
-                <div :class="['i-solar:soundwave-linear', 'shrink-0']" />
-                <span :class="['truncate']">{{ voiceFileName(line.voice) }}</span>
-                <span v-if="voiceInfoOf(line)" :class="['shrink-0 text-neutral-500 dark:text-neutral-400']">· {{ voiceInfoOf(line)!.duration.toFixed(1) }} s</span>
-                <span v-if="voiceStateOf(line) === 'missing'" :class="['shrink-0']">· {{ t('lunari.desktop-pet.scenarios.voice.missing') }}</span>
-              </span>
-              <span v-else :class="['text-xs text-neutral-500 dark:text-neutral-400']">{{ t('lunari.desktop-pet.scenarios.voice.none') }}</span>
+              <HelpTip :text="t('lunari.desktop-pet.scenarios.weight')" side="left">
+                <div :class="['w-16 shrink-0']">
+                  <Input
+                    v-model="line.weight"
+                    type="number"
+                    :disabled="readOnly"
+                  />
+                </div>
+              </HelpTip>
               <IconButton
-                v-if="line.voice"
-                icon="i-solar:close-circle-linear"
-                :title="t('lunari.desktop-pet.scenarios.voice.remove')"
-                :disabled="lineVoices.busy.has(line)"
-                @click="lineVoices.detach(line)"
+                icon="i-solar:play-bold"
+                :title="t('lunari.desktop-pet.scenarios.preview')"
+                :disabled="!!lineWarning(line)"
+                @click="previewLine(trigger, line)"
+              />
+              <IconButton
+                v-if="!readOnly"
+                icon="i-solar:trash-bin-minimalistic-linear"
+                :title="t('lunari.desktop-pet.scenarios.delete-line')"
+                @click="removeLine(trigger, index)"
               />
             </div>
-            <div :class="['flex flex-wrap items-center gap-2', 'pl-38']">
-              <Button
-                size="sm"
-                icon="i-solar:upload-minimalistic-linear"
-                :label="t('lunari.desktop-pet.scenarios.voice.choose')"
-                :loading="lineVoices.busy.has(line) && !speaking.has(line)"
-                :disabled="lineVoices.busy.has(line)"
-                @click="pickVoiceFile(trigger, line)"
-              />
-              <Button
-                size="sm"
-                icon="i-solar:magic-stick-3-linear"
-                :label="cardVoice.voiceName.value ? t('lunari.desktop-pet.scenarios.voice.tts', { voice: cardVoice.voiceName.value }) : t('lunari.desktop-pet.scenarios.voice.tts-none')"
-                :loading="speaking.has(line)"
-                :disabled="!cardVoice.voiceName.value || !!lineWarning(line) || lineVoices.busy.has(line)"
-                @click="generateVoice(trigger, line)"
-              />
-            </div>
-            <div v-if="voiceInfoOf(line)" :class="['pl-38']">
-              <VowelStrip :track="voiceInfoOf(line)!.track" />
-            </div>
-            <MotionSelect
-              :model-value="line.motion"
-              :files="packMotionFiles"
-              :unused="unusedMotionFiles"
-              :clips="clips"
-              :none-label="t('lunari.desktop-pet.scenarios.motion.none-line')"
-              :adding="motionFiles.adding.value"
-              @update:model-value="motion => setMotion({ line }, motion)"
-              @add="addMotion({ line })"
+            <FaceEditor
+              v-if="lineFaceShown(line)"
+              :class="['pl-2']"
+              :model-value="line.expression"
+              :faces="faces"
+              :none-label="t('lunari.desktop-pet.scenarios.line-face.none')"
+              :read-only="readOnly"
+              @update:model-value="face => setLineFace(line, face)"
             >
               <template #label>
                 <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
-                  {{ t('lunari.desktop-pet.scenarios.motion.title') }}
+                  {{ t('lunari.desktop-pet.scenarios.line-face.title') }}
                 </span>
               </template>
-            </MotionSelect>
+            </FaceEditor>
+            <div v-if="!readOnly" :class="['flex flex-col gap-1.5', 'pl-2']">
+              <div :class="['flex items-center gap-2', 'min-h-7']">
+                <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                  {{ t('lunari.desktop-pet.scenarios.voice.title') }}
+                </span>
+                <span
+                  v-if="line.voice"
+                  :class="[
+                    'flex min-w-0 items-center gap-1', 'text-xs',
+                    voiceStateOf(line) === 'missing' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-300',
+                  ]"
+                >
+                  <div :class="['i-solar:soundwave-linear', 'shrink-0']" />
+                  <span :class="['truncate']">{{ voiceFileName(line.voice) }}</span>
+                  <span v-if="voiceInfoOf(line)" :class="['shrink-0 text-neutral-500 dark:text-neutral-400']">· {{ voiceInfoOf(line)!.duration.toFixed(1) }} s</span>
+                  <span v-if="voiceStateOf(line) === 'missing'" :class="['shrink-0']">· {{ t('lunari.desktop-pet.scenarios.voice.missing') }}</span>
+                </span>
+                <span v-else :class="['text-xs text-neutral-500 dark:text-neutral-400']">{{ t('lunari.desktop-pet.scenarios.voice.none') }}</span>
+                <IconButton
+                  v-if="line.voice"
+                  icon="i-solar:close-circle-linear"
+                  :title="t('lunari.desktop-pet.scenarios.voice.remove')"
+                  :disabled="lineVoices.busy.has(line)"
+                  @click="lineVoices.detach(line)"
+                />
+              </div>
+              <div :class="['flex flex-wrap items-center gap-2', 'pl-38']">
+                <Button
+                  size="sm"
+                  icon="i-solar:upload-minimalistic-linear"
+                  :label="t('lunari.desktop-pet.scenarios.voice.choose')"
+                  :loading="lineVoices.busy.has(line) && !speaking.has(line)"
+                  :disabled="lineVoices.busy.has(line)"
+                  @click="pickVoiceFile(trigger, line)"
+                />
+                <Button
+                  size="sm"
+                  icon="i-solar:magic-stick-3-linear"
+                  :label="cardVoice.voiceName.value ? t('lunari.desktop-pet.scenarios.voice.tts', { voice: cardVoice.voiceName.value }) : t('lunari.desktop-pet.scenarios.voice.tts-none')"
+                  :loading="speaking.has(line)"
+                  :disabled="!cardVoice.voiceName.value || !!lineWarning(line) || lineVoices.busy.has(line)"
+                  @click="generateVoice(trigger, line)"
+                />
+              </div>
+              <div v-if="voiceInfoOf(line)" :class="['pl-38']">
+                <VowelStrip :track="voiceInfoOf(line)!.track" />
+              </div>
+              <MotionSelect
+                :model-value="line.motion"
+                :files="packMotionFiles"
+                :unused="unusedMotionFiles"
+                :clips="clips"
+                :none-label="t('lunari.desktop-pet.scenarios.motion.none-line')"
+                :adding="motionFiles.adding.value"
+                @update:model-value="motion => setMotion({ line }, motion)"
+                @add="addMotion({ line })"
+              >
+                <template #label>
+                  <span :class="['w-36 shrink-0', 'text-xs text-neutral-500 dark:text-neutral-400']">
+                    {{ t('lunari.desktop-pet.scenarios.motion.title') }}
+                  </span>
+                </template>
+              </MotionSelect>
+            </div>
+            <span v-else-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
+              <div :class="['i-solar:soundwave-linear']" />
+              {{ voiceFileName(line.voice) }}
+            </span>
+            <span v-if="lineWarning(line)" :class="['text-xs text-amber-600 dark:text-amber-400']">
+              {{ t(`lunari.desktop-pet.scenarios.warning.${lineWarning(line)}`) }}
+            </span>
           </div>
-          <span v-else-if="line.voice" :class="['flex items-center gap-1', 'text-xs text-neutral-500 dark:text-neutral-400']">
-            <div :class="['i-solar:soundwave-linear']" />
-            {{ voiceFileName(line.voice) }}
-          </span>
-          <span v-if="lineWarning(line)" :class="['text-xs text-amber-600 dark:text-amber-400']">
-            {{ t(`lunari.desktop-pet.scenarios.warning.${lineWarning(line)}`) }}
-          </span>
-        </div>
 
-        <span v-if="linesOf(trigger).length === 0" :class="['text-xs text-neutral-500 dark:text-neutral-400']">
-          {{ t('lunari.desktop-pet.scenarios.no-lines') }}
-        </span>
-        <Button
-          v-if="!readOnly"
-          size="sm"
-          :class="['self-start']"
-          icon="i-solar:add-circle-linear"
-          :label="t('lunari.desktop-pet.scenarios.add-line')"
-          @click="addLine(trigger)"
-        />
+          <span v-if="linesOf(trigger).length === 0" :class="['text-xs text-neutral-500 dark:text-neutral-400']">
+            {{ t('lunari.desktop-pet.scenarios.no-lines') }}
+          </span>
+          <div :class="['flex flex-wrap items-center justify-between gap-2']">
+            <Button
+              v-if="!readOnly"
+              size="sm"
+              icon="i-solar:add-circle-linear"
+              :label="t('lunari.desktop-pet.scenarios.add-line')"
+              @click="addLine(trigger)"
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              :class="['ml-auto']"
+              icon="i-solar:alt-arrow-up-linear"
+              :label="t('lunari.desktop-pet.scenarios.situations.collapse')"
+              @click="(event: MouseEvent) => foldFromEnd(trigger, event)"
+            />
+          </div>
+        </template>
       </section>
     </template>
 
