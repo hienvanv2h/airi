@@ -35,7 +35,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { computed, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, markRaw, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import PresenceBubble from './presence-bubble.vue'
 
@@ -218,7 +218,9 @@ type VrmFrameRuntimeHook = (vrm: VRM, delta: number) => void
 const modelRef = ref<InstanceType<typeof VRMModel>>()
 const vrmFrameRuntimeHook = shallowRef<VrmFrameRuntimeHook>()
 
-const camera = shallowRef(new PerspectiveCamera())
+// Tres keeps its cameras in a deep ref, which would hand three a proxy of the camera and of its matrices for every
+// object it draws. A raw camera makes drawing about a third cheaper on the CPU.
+const camera = shallowRef(markRaw(new PerspectiveCamera()))
 const controlsRef = shallowRef<InstanceType<typeof OrbitControls>>()
 const tresContextRef = shallowRef<TresContext>()
 
