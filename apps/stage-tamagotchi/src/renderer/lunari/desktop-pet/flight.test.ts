@@ -167,3 +167,25 @@ describe('createFlight', () => {
     expect(flight.wind).toEqual({ x: 0, y: 0 })
   })
 })
+
+describe('sitting on a window', () => {
+  it('turns her to a side and shows the pose, until she leaves', () => {
+    const flight = createFlight()
+    flight.start(0.4, 0)
+    flight.sit(1)
+    for (let i = 0; i < 120; i++)
+      flight.step(1 / 60)
+    expect(flight.isSeated).toBe(true)
+    expect(flight.pose).toMatchObject({ from: 'perched', mirrored: true })
+    expect(flight.seat.share).toBe(1)
+    expect(flight.turn).toBeCloseTo(FLIGHT_RULES.seatTurn, 2)
+    expect(flight.lean).toBeCloseTo(0, 2)
+    // Taken off, she rises from her seat over a moment.
+    flight.end()
+    expect(flight.pose).toBeUndefined()
+    flight.step(FLIGHT_RULES.leavesIn / 2)
+    expect(flight.seat.share).toBeCloseTo(0.5)
+    flight.step(FLIGHT_RULES.leavesIn)
+    expect(flight.seat.share).toBe(0)
+  })
+})

@@ -128,6 +128,10 @@ export function useCompanionMode(options: {
     pixelsPerMeter(canvasHeight: number) {
       return reach ? framePixelsPerMeter(reach, canvasHeight) : undefined
     },
+    /** How tall the model stands, hair included, in meters, once it is measured. */
+    get modelHeight() {
+      return reach?.height
+    },
     /** Drops the measures of the model, so the next frame takes them again, as for a new model. */
     forgetModel() {
       restoreCamera?.()

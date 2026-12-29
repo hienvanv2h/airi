@@ -241,6 +241,16 @@ export function usePetReactions(options: PetReactionsOptions) {
         stand(after)
       return
     }
+    if (change.state === 'seated') {
+      // Put down on a window is a release without a throw. Her face changes, but no clip of it would show, as she sits.
+      chooser.react({ kind: 'release', thrown: false }, now)
+      options.motions?.rest()
+      showAfter(grab ? options.lookOf(grab) : undefined, true)
+      grab = undefined
+      clipAt = 0
+      landed = false
+      return
+    }
     if (change.state === 'falling' && previous !== 'grabbed')
       options.motions?.fall()
     if (change.state === 'falling' && previous === 'grabbed') {

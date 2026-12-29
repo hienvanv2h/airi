@@ -2,6 +2,7 @@ import type { createContext, ElectronMainEmitOptions } from '@moeru/eventa/adapt
 
 import type { ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetMotion } from './motion'
+import type { WindowEdges } from './window-edges'
 
 import { randomUUID } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
@@ -31,11 +32,13 @@ import {
   PACK_MAX_ARCHIVE_BYTES,
 } from '../../../shared/lunari/desktop-pet-pack'
 import { createWindowContext, requireMainFrameSender } from '../../libs/electron/window-context'
+import { win32 } from '../win32'
 import { createCompanionWindow } from './companion-window'
 import { createGuide } from './guide'
 import { createPetMotion } from './motion'
 import { readArchive } from './pack-archive'
 import { createPackStore } from './packs'
+import { createWindowEdges } from './window-edges'
 import { createWorkAreaClip } from './work-area-clip'
 
 /**
@@ -78,11 +81,15 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
       return undefined
 
     const { context: windowContext } = createWindowContext(window)
+    let edges: WindowEdges | undefined
+    win32()
+      .then(system => edges = system && createWindowEdges(window, system))
+      .catch(error => log.withError(error).warn('could not read the windows of other apps: she will not sit on them'))
     const motion = createPetMotion(window, (change) => {
       void windowContext.emit(desktopPetStateChanged, change)
     }, (flight) => {
       void windowContext.emit(desktopPetFlies, flight)
-    })
+    }, () => edges)
     motions.set(sender.id, motion)
     window.once('closed', () => {
       motion.dispose()

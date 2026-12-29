@@ -46,6 +46,10 @@ export default {
       title: 'Fall when released',
       description: 'She drops onto the taskbar. Off: she stays where you let her go.',
     },
+    'sit-on-windows': {
+      title: 'Sit on windows',
+      description: 'Put her down on the top edge of a window of another app and she sits there, as long as there is room over it. Windows only.',
+    },
     'scale': {
       title: 'Scale',
       description: 'Her size against the real height of the model. At 100 %, a 1.6 m character stands 300 px tall.',

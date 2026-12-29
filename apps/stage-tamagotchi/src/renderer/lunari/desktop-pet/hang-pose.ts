@@ -15,7 +15,7 @@ import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 import { Euler, Line3, Quaternion, Vector2, Vector3 } from 'three'
 
 import { upperArmOut } from '../../../shared/lunari/desktop-pet'
-import { CARRY_ONLY, carryDangle, carryPoint, carryTurns, headBack } from './carry-pose'
+import { CARRY_ONLY, carryDangle, carryPoint, carryTurns, headBack, seatedLife } from './carry-pose'
 import { createSpring } from './sway'
 import { measureArm, thickness, trunkOf } from './trunk-surface'
 
@@ -49,6 +49,8 @@ const EASE_LED_OUT = 0.6
 const EASE_CARRY_OUT = 0.28
 /** How fast the pose changes when she is caught again by another part before it has left. */
 const CHANGE = 0.08
+/** The same as she sits down, without haste. */
+const CHANGE_TO_SEAT = 0.13
 /** The same for an arm that starts to follow the pointer, and how closely it follows. */
 const EASE_LEAD = 0.12
 const LEAD_FOLLOW = 0.025
@@ -409,6 +411,8 @@ export function createHangPose(vrm: VRM) {
   let wantedMirrored = false
   /** How far she is on the way to the next pose. */
   let wayNext = 0
+  /** How long she has sat, in seconds. */
+  let satFor = 0
   const stand = new Quaternion()
   /** How the bone before this one stands against the model, undone. */
   function standsBefore({ before, beforeNext }: Layered) {
@@ -809,13 +813,15 @@ export function createHangPose(vrm: VRM) {
       setCarry(carry, side?.to, side?.mirrored)
     }
     wayNext = side ? side.way : hangs ? 0 : wayNext
+    const sits = side?.to === 'perched'
+    satFor = sits ? satFor + dt : 0
     swingLowerArm(hangs && grip ? arm : undefined, legLag, dt)
     landed = hangs ? 0 : lead ? Math.min(1, landed + dt / LAND_SETTLE) : 1
     for (const [name, layer] of layers) {
       const led = !!lead && !!arm && leads(name, arm, lead)
       const hanging = hangs && (!isFinger(name) || (!!grip && !!arm && fingers[arm].has(name))) && (!!carry || !CARRY_ONLY.includes(name))
       const fresh = layer.shown === 0
-      const ease = hanging ? dt / (side ? EASE_FLIGHT_IN : EASE_IN) : led ? dt / EASE_LEAD : -dt / layer.leave
+      const ease = hanging ? dt / (side && !sits ? EASE_FLIGHT_IN : EASE_IN) : led ? dt / EASE_LEAD : -dt / layer.leave
       if (hanging || led)
         layer.leave = carry ? EASE_CARRY_OUT : hanging ? EASE_OUT : EASE_LED_OUT
       layer.shown = Math.min(1, Math.max(0, layer.shown + ease))
@@ -845,9 +851,12 @@ export function createHangPose(vrm: VRM) {
         else if (name === `${arm}Hand`)
           layer.goal.identity()
       }
-      const follow = fresh ? 1 : 1 - Math.exp(-dt / (led ? LEAD_FOLLOW + LAND_FOLLOW * (1 - landed) ** 2 : grip && easesUp(name) ? EASY_CHANGE : CHANGE))
+      const follow = fresh ? 1 : 1 - Math.exp(-dt / (led ? LEAD_FOLLOW + LAND_FOLLOW * (1 - landed) ** 2 : grip && easesUp(name) ? EASY_CHANGE : sits ? CHANGE_TO_SEAT : CHANGE))
       layer.current.slerp(layer.goal, follow)
       layer.written.copy(layer.current)
+      const life = sits ? seatedLife(name, satFor) : undefined
+      if (life)
+        layer.written.multiply(turn.setFromEuler(euler.set(life.nod * flip, 0, life.tilt * flip)))
       if (layer.dangle && legLag) {
         axis.set(-Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(flip)
         if (layer.before)
@@ -895,7 +904,7 @@ export function createHangPose(vrm: VRM) {
 
   /** How far she is bent over, 0 to 1, on the way out as well. */
   function carried() {
-    return wantedCarry ? layers.get('hips')?.shown ?? 0 : 0
+    return wantedCarry && wantedCarry !== 'perched' ? layers.get('hips')?.shown ?? 0 : 0
   }
 
   /** The point she hangs from when she is carried, in the space of the box that was hit. */

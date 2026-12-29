@@ -7,8 +7,8 @@ import { defineEventa, defineInvokeEventa } from '@moeru/eventa'
  */
 export type DesktopPetZone = 'hand' | 'body' | 'head' | 'hips'
 
-/** What moves the window: the user's hand, gravity, or nothing. */
-export type DesktopPetMotionState = 'idle' | 'grabbed' | 'falling'
+/** What moves the window: the user's hand, gravity, the window of another app she sits on, or nothing. */
+export type DesktopPetMotionState = 'idle' | 'grabbed' | 'falling' | 'seated'
 
 /** The arm she is held by, in DIP in the window, as she stands. */
 export interface DesktopPetArm {
@@ -59,6 +59,19 @@ export interface DesktopPetRelease {
   gravity: boolean
   /** Scales the speed of the hand at release. 0 drops her straight down. */
   throwStrength: number
+  /** Where her hips are in the window now. Put down on the top edge of a window with them near it, she sits; left out, she never does. */
+  hips?: DesktopPetGrabPoint
+}
+
+/** How she sits on an edge, in DIP in the window. It hangs on her size, not on her pose, so it is known before she sits. */
+export interface DesktopPetSeat {
+  /** The point of her that lies on the edge. */
+  x: number
+  y: number
+  /** From there to the top of her hair. */
+  headroom: number
+  /** From her middle to a side of her. */
+  halfWidth: number
 }
 
 /**
@@ -77,6 +90,7 @@ export interface DesktopPetBodyBounds {
    * foot to foot would otherwise move the window each time.
    */
   ground: number
+  seat?: DesktopPetSeat
 }
 
 /** The size of the window in companion mode, in DIP. */

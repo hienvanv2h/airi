@@ -43,6 +43,10 @@ export default {
       title: '離すと落ちる',
       description: 'タスクバーの上に落ちます。オフにすると、離した場所にとどまります。',
     },
+    'sit-on-windows': {
+      title: 'ウィンドウに座る',
+      description: '他のアプリのウィンドウの上端に置くと、上に十分な空きがあればそこに座ります。Windows のみ。',
+    },
     'scale': {
       title: 'スケール',
       description: 'モデルの実際の身長に対する大きさです。100 % では、身長 1.6 m のキャラクターが 300 px になります。',

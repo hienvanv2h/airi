@@ -15,6 +15,7 @@ import { watch } from 'vue'
 import DesktopPet from '../desktop-pet/DesktopPet.vue'
 
 import { useLunariModuleEnabled } from './settings'
+import { useStartBelow } from './use-start-below'
 
 const props = defineProps<{
   /** The stage of the page. It is undefined until the stage mounts. */
@@ -25,6 +26,8 @@ const props = defineProps<{
 
 const log = useLogg('lunari:stage-host').useGlobalConfig()
 const desktopPetEnabled = useLunariModuleEnabled('desktop-pet')
+
+useStartBelow()
 
 watch(desktopPetEnabled, enabled => log.log(`desktop-pet is ${enabled ? 'on' : 'off'}`), { immediate: true })
 

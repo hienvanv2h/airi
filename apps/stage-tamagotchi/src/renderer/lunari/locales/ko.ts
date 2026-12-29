@@ -43,6 +43,10 @@ export default {
       title: '놓으면 떨어지기',
       description: '작업 표시줄 위로 떨어집니다. 끄면 놓은 자리에 그대로 있습니다.',
     },
+    'sit-on-windows': {
+      title: '창 위에 앉기',
+      description: '다른 앱 창의 위쪽 가장자리에 내려놓으면, 위에 공간이 충분할 때 그곳에 앉습니다. Windows 전용입니다.',
+    },
     'scale': {
       title: '배율',
       description: '모델의 실제 키에 대한 크기입니다. 100 %에서 키 1.6 m인 캐릭터는 300 px가 됩니다.',

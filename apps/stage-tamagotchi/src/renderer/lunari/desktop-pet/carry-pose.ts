@@ -31,7 +31,7 @@ export function carryZoneOf(zone: PetGrabPoint['zone'] | undefined): CarryZone |
  * The poses drawn from the side: carried by a zone, in flight after a throw, curled up as she hits an edge, and those of
  * a fall that hurts, from lying on her front or her back until she stands again.
  */
-export type SidePose = CarryZone | 'flight' | 'curled' | FallPose
+export type SidePose = CarryZone | 'flight' | 'curled' | 'perched' | FallPose
 export type FallPose = 'prone' | 'onHands' | 'braces' | 'holdsHead' | 'halfKneels' | 'supine' | 'sits' | 'folds' | 'flops' | 'sore' | 'stands'
 
 const DEG = Math.PI / 180
@@ -44,6 +44,8 @@ interface CarryShape {
   lowerLeg: readonly [number, number]
   /** How far both legs roll over to her far side, so that bent ones lie on the floor. */
   legsRoll?: number
+  /** How far each leg is out to its side; below 0 the knees come together. */
+  legsApart?: number
   /** How far the toes point down, against the lower leg. */
   foot: readonly [number, number]
   upperArm: readonly [number, number]
@@ -54,7 +56,7 @@ interface CarryShape {
   shoulder: number
 }
 
-const SHAPES: Record<SidePose, CarryShape> = {
+export const SHAPES: Record<SidePose, CarryShape> = {
   body: {
     trunk: { hips: 14, spine: 22, chest: 31, upperChest: 36, neck: 42, head: 34 },
     upperLeg: [-6, 6],
@@ -93,6 +95,20 @@ const SHAPES: Record<SidePose, CarryShape> = {
     armDown: 66,
     elbow: [62, 70],
     shoulder: 14,
+  },
+  // Sitting on the edge of a window, her legs over it: upright, her knees together and her feet a little to one side.
+  perched: {
+    trunk: { hips: -4, spine: 0, chest: 4, upperChest: 5, neck: 6, head: 5 },
+    upperLeg: [-84, -84],
+    lowerLeg: [6, 14],
+    legsApart: -7,
+    legsRoll: 10,
+    foot: [22, 26],
+    // Over her lap, for as long as the skirt still falls on it; see `ON_LAP` in `floor-contact.ts`.
+    upperArm: [-26, -26],
+    armDown: 74,
+    elbow: [84, 84],
+    shoulder: 6,
   },
   // The poses of a fall, for one that faces the left of the screen: her left side is the near one. `floor-contact.ts`
   // then puts what lies on the floor down on it, and her hands where they belong. Lying and on her hands these are
@@ -227,6 +243,7 @@ export const HEAD_BACK: Partial<Record<SidePose, Partial<Record<StageVrmBoneName
   hips: { neck: 0.25, head: 0.4 },
   flight: { neck: 0.15, head: 0.3 },
   curled: { neck: 0.15, head: 0.3 },
+  perched: { neck: 0.25, head: 0.4 },
   prone: { neck: 0.3, head: 0.42 },
   onHands: { neck: 0.25, head: 0.35 },
   braces: { neck: 0.2, head: 0.3 },
@@ -271,6 +288,32 @@ export interface CarriedBone {
   before: Quaternion
 }
 
+/** She sits for long: she breathes, looks about a little, and swings her feet. In degrees, and seconds for a round. */
+const SEATED_LIFE: Partial<Record<StageVrmBoneName, { nods?: readonly [by: number, every: number], tilts?: readonly [by: number, every: number], from?: number }>> = {
+  spine: { tilts: [0.8, 7.3] },
+  chest: { nods: [0.9, 3.6] },
+  neck: { nods: [-0.5, 3.6], tilts: [1.2, 9.1] },
+  head: { nods: [1.2, 6.7], tilts: [2.2, 11.3] },
+  leftLowerLeg: { nods: [5, 2.9] },
+  rightLowerLeg: { nods: [5, 2.9], from: 0.5 },
+  leftFoot: { nods: [4, 2.9], from: 0.15 },
+  rightFoot: { nods: [4, 2.9], from: 0.65 },
+}
+
+/**
+ * How far a bone moves by itself while she sits, forward and to her side, in radians.
+ *
+ * @param name - The bone.
+ * @param time - How long she has sat, in seconds.
+ */
+export function seatedLife(name: StageVrmBoneName, time: number): { nod: number, tilt: number } | undefined {
+  const life = SEATED_LIFE[name]
+  if (!life)
+    return undefined
+  const at = ([by, every]: readonly [number, number]) => by * DEG * Math.sin((time / every + (life.from ?? 0)) * 2 * Math.PI)
+  return { nod: life.nods ? at(life.nods) : 0, tilt: life.tilts ? at(life.tilts) : 0 }
+}
+
 /**
  * The turns of all bones of the pose.
  *
@@ -312,8 +355,11 @@ export function carryTurns(kind: SidePose, node: (name: StageVrmBoneName) => Obj
     const i = mirrored && kind !== 'flight' && kind !== 'curled' ? 1 - at : at
     const mirror = side === 'left' ? 1 : -1
     const roll = turned(0, 0, (shape.legsRoll ?? 0) * (mirrored ? 1 : -1))
-    put(`${side}UpperLeg`, () => roll.clone().multiply(turned(shape.upperLeg[i], 0, LEG_APART * mirror)))
-    put(`${side}LowerLeg`, () => roll.clone().multiply(turned(shape.lowerLeg[i], 0, LEG_APART * mirror)))
+    // A thigh that points forward opens to its side by a turn about the upright, a hanging one about the way she faces.
+    const apart = (shape.legsApart ?? 0) * mirror
+    const open = shape.legsApart === undefined ? LEG_APART * mirror : 0
+    put(`${side}UpperLeg`, () => roll.clone().multiply(turned(0, apart, 0)).multiply(turned(shape.upperLeg[i], 0, open)))
+    put(`${side}LowerLeg`, () => roll.clone().multiply(turned(0, apart, 0)).multiply(turned(shape.lowerLeg[i], 0, open)))
     put(`${side}Foot`, against(shape.foot[i], 0, 0))
     put(`${side}Shoulder`, against(0, -shape.shoulder * mirror, -2 * mirror))
     const armDown = typeof shape.armDown === 'object' ? shape.armDown[i] : shape.armDown ?? ARM_DOWN

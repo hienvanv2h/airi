@@ -2,11 +2,13 @@ import type { BrowserWindow, Display, Rectangle } from 'electron'
 
 import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
+import type { EdgePoint, WindowEdges } from './window-edges'
 
 import { screen } from 'electron'
 
 import { leadAlong, liftsHer } from './arm-lead'
 import { createVelocityTracker, isThrow, releaseBody, stepBody, timeToFloor } from './physics'
+import { alongEdge, findSeat, hasRoomOver, isCovered } from './seat'
 
 const TICK_MS = 16
 /**
@@ -16,6 +18,14 @@ const TICK_MS = 16
 const STANDING_REACH = 48
 /** How far the edge of a window placed on the floor may be off it: a new window opens up to 5 DIP too tall at 125 %. */
 const EDGE_ON_FLOOR = 8
+/** She sits down only when she is put down: a hand faster than this, in DIP/s, lets her fall. */
+const PUT_DOWN_SPEED = 300
+/** The edge she is put down on crosses her between so far over her hips and her soles, as a part of her height when she sits. */
+const OVER_HIPS = 0.25
+/** How long she takes from where she was let go to the edge, in seconds. */
+const SIT_DOWN = 0.5
+/** Another window over her seat for this many checks in a row, and she falls. One that only passes by does nothing. */
+const COVERED_CHECKS = 3
 
 /**
  * Moves one window while the user drags the character in it, and while she falls after the release.
@@ -26,8 +36,9 @@ const EDGE_ON_FLOOR = 8
  * @param window - The window she is in.
  * @param emit - Hears what moves her now, and her landings.
  * @param emitFlight - Hears her speed on each step of a throw, for her pose.
+ * @param edges - The windows she can sit on, once they can be read.
  */
-export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void, emitFlight?: (flight: DesktopPetFlight) => void) {
+export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPetStateChange) => void, emitFlight?: (flight: DesktopPetFlight) => void, edges?: () => WindowEdges | undefined) {
   let bodyBounds: DesktopPetBodyBounds | undefined
   let state: DesktopPetStateChange['state'] = 'idle'
   let timer: ReturnType<typeof setInterval> | undefined
@@ -50,6 +61,11 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   /** The work area of the display she falls on, picked at the release. */
   let workArea: Rectangle | undefined
   const hand = createVelocityTracker()
+  /** The window she sits on, and how far along its top edge. */
+  let seat: { id: number, offset: number, gravity: boolean, windows: WindowEdges, unfollow: () => void } | undefined
+  /** How far off her place she still is while she sits down, and how much of the way is left, 1 to 0. */
+  let glide = { x: 0, y: 0, left: 0 }
+  let coveredChecks = 0
 
   /** The box of her body in the window. Before the renderer reports it, the whole window. */
   function bodyInWindow(): DesktopPetBodyBounds {
@@ -174,6 +190,14 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       return
     }
 
+    if (state === 'seated') {
+      glide.left = Math.max(0, glide.left - dt / SIT_DOWN)
+      if (glide.left === 0)
+        stopLoop()
+      stayOnSeat()
+      return
+    }
+
     if (state === 'falling' && body && workArea) {
       const arena = arenaOf(workArea)
       const result = stepBody(body, dt, arena)
@@ -193,6 +217,109 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         setState({ state: 'idle' })
       }
     }
+  }
+
+  // === Sitting on a window ===
+
+  function leaveSeat() {
+    seat?.unfollow()
+    seat = undefined
+    glide.left = 0
+    coveredChecks = 0
+  }
+
+  function workAreaAt(x: number, y: number) {
+    return screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) }).workArea
+  }
+
+  /**
+   * Sits her on the window she was put down on.
+   *
+   * @returns Whether there is one.
+   */
+  function sitDown(release: DesktopPetRelease): boolean {
+    const windows = edges?.()
+    const place = bodyBounds?.seat
+    if (!windows || !place || !release.hips || ![release.hips.x, release.hips.y].every(Number.isFinite))
+      return false
+    const bounds = window.getBounds()
+    const hips = { x: bounds.x + release.hips.x, y: bounds.y + release.hips.y }
+    const reach = { x: hips.x, top: hips.y - place.headroom * OVER_HIPS, bottom: bounds.y + bodyInWindow().bottom }
+    const found = findSeat(windows.list(), reach, place, workAreaAt(hips.x, hips.y))
+    const at = found && windows.pointOn(found.id, found.offset)
+    if (!found || !at)
+      return false
+    seat = { ...found, gravity: release.gravity, windows, unfollow: windows.follow(found.id, stayOnSeat, checkSeat) }
+    glide = { x: bounds.x + place.x - at.x, y: bounds.y + place.y - at.y, left: 1 }
+    setState({ state: 'seated' })
+    windows.keepInFront(found.id)
+    startLoop()
+    return true
+  }
+
+  /** Whether she can still sit at a point of the edge: the window shows, is wide enough, and has room over it. */
+  function carriesHer(at: EdgePoint | undefined): at is EdgePoint {
+    const place = bodyBounds?.seat
+    return !!at && !!place && !at.maximized && at.width >= place.halfWidth * 2 && hasRoomOver(at.y, place, workAreaAt(at.x, at.y))
+  }
+
+  /** Keeps her on the edge as the window moves, or lets her fall when it cannot carry her any more. */
+  function stayOnSeat() {
+    const place = bodyBounds?.seat
+    if (!seat || !place || window.isDestroyed())
+      return
+    let at = seat.windows.pointOn(seat.id, seat.offset)
+    // The window became narrower: she moves along with its end.
+    const offset = at && alongEdge(at.width, seat.offset, place)
+    if (offset !== undefined && offset !== seat.offset) {
+      seat.offset = offset
+      at = seat.windows.pointOn(seat.id, offset)
+    }
+    if (!carriesHer(at)) {
+      // On another virtual desktop both windows hide together.
+      if (seat.windows.isOnDesktop())
+        slipOff()
+      return
+    }
+    const way = glide.left * glide.left * (3 - 2 * glide.left)
+    moveTo(at.x - place.x + glide.x * way, at.y - place.y + glide.y * way)
+  }
+
+  /** Looks for what no event of the window tells: whether another one lies over her seat, or the window over her. */
+  function checkSeat() {
+    stayOnSeat()
+    const place = bodyBounds?.seat
+    const at = seat?.windows.pointOn(seat.id, seat.offset)
+    if (!seat || !place || !at || !seat.windows.isOnDesktop())
+      return
+    seat.windows.keepInFront(seat.id)
+    coveredChecks = isCovered(seat.windows.list(), seat.id, at.x, at.y, place) ? coveredChecks + 1 : 0
+    if (coveredChecks >= COVERED_CHECKS)
+      slipOff()
+  }
+
+  /** The window is gone from under her: she falls to the taskbar, or with gravity off stays in the air. */
+  function slipOff() {
+    const falls = seat?.gravity
+    leaveSeat()
+    if (falls) {
+      fall({ x: 0, y: 0 }, 1)
+      return
+    }
+    stopLoop()
+    setState({ state: 'idle' })
+  }
+
+  /** Lets her fall from where she is, with the speed of the hand. */
+  function fall(velocity: { x: number, y: number }, throwStrength: number) {
+    const bounds = window.getBounds()
+    const local = feetInWindow()
+    const start = { x: bounds.x + local.x, y: bounds.y + local.y }
+    // One display for now: the one under her feet at the release. She does not fly over to another.
+    workArea = workAreaAt(start.x, start.y)
+    body = releaseBody(start.x, start.y, velocity, throwStrength)
+    setState({ state: 'falling', thrown: isThrow(velocity, throwStrength) })
+    startLoop()
   }
 
   /**
@@ -220,6 +347,11 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
 
   /** Keeps her ground on the floor she landed on when it moves in the window, as a new scale does. */
   function keepStanding() {
+    if (state === 'seated' && !window.isDestroyed()) {
+      rememberSize(window.getBounds())
+      stayOnSeat()
+      return
+    }
     if (state !== 'idle' || led || !bodyBounds || window.isDestroyed())
       return
     const bounds = window.getBounds()
@@ -256,6 +388,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     setBodyBounds(next: DesktopPetBodyBounds) {
       if (![next.left, next.top, next.right, next.bottom, next.ground].every(Number.isFinite))
         return
+      if (next.seat && ![next.seat.x, next.seat.y, next.seat.headroom, next.seat.halfWidth].every(Number.isFinite))
+        next = { ...next, seat: undefined }
       bodyBounds = next
       keepStanding()
     },
@@ -266,6 +400,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
      */
     stop() {
       stopLoop()
+      leaveSeat()
       led = false
       arm = undefined
       ledge = undefined
@@ -294,6 +429,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       // A grab can catch her in the air. The fall stops, and the hand takes over from where she is.
       body = undefined
       standingOn = undefined
+      leaveSeat()
       rememberSize(bounds)
       const cursor = screen.getCursorScreenPoint()
       grabPoint = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }
@@ -334,23 +470,19 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         return
       const velocity = hand.velocity()
       hand.clear()
+      if (!window.isDestroyed() && Math.hypot(velocity.x, velocity.y) < PUT_DOWN_SPEED && sitDown(release))
+        return
       if (!release.gravity || window.isDestroyed()) {
         stopLoop()
         setState({ state: 'idle' })
         return
       }
-      const bounds = window.getBounds()
-      const local = feetInWindow()
-      const start = { x: bounds.x + local.x, y: bounds.y + local.y }
-      // One display for now: the one under her feet at the release. She does not fly over to another.
-      workArea = screen.getDisplayNearestPoint({ x: Math.round(start.x), y: Math.round(start.y) }).workArea
-      body = releaseBody(start.x, start.y, velocity, release.throwStrength)
-      setState({ state: 'falling', thrown: isThrow(velocity, release.throwStrength) })
-      startLoop()
+      fall(velocity, release.throwStrength)
     },
 
     dispose() {
       stopLoop()
+      leaveSeat()
       screen.off('display-metrics-changed', onDisplayChanged)
     },
   }

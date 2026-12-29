@@ -3,6 +3,8 @@
  * on her feet in time for the floor. After one that hurts she falls flat on it, on her front or her back, or, coming
  * down nearly straight, on her seat or her knees, and gets up after a moment.
  *
+ * Put down on the edge of a window she sits there, turned to a side, by the same turn and the same kind of pose.
+ *
  * The main process says how fast she goes. Here that becomes a lean on the screen and a turn to a side, which
  * `use-pet-sway.ts` gives to her hips, and poses from the side, which `hang-pose.ts` lays over the clip.
  */
@@ -48,6 +50,11 @@ export const FLIGHT_RULES = {
   windSpeed: 700,
   frequency: 9,
   damping: 0.85,
+  /** Sitting on a window she is turned this far to a side. */
+  seatTurn: 30 * DEG,
+  /** How long she takes to sit down, and to leave her seat, in seconds. */
+  sitsIn: 0.55,
+  leavesIn: 0.2,
 } as const
 
 /** On her front, on her back, down on her seat, or down on her knees. */
@@ -156,12 +163,17 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
   let share = 0
   let laid = 0
   let mix: SideMix = { from: 'flight', to: 'curled', way: 0 }
+  /** The side she is turned to as she sits, 1 for right, and how far she sits, 0 to 1. */
+  let sitting: 1 | -1 | undefined
+  let seated = 0
+  let seat: SideMix = { from: 'perched', to: 'perched', way: 0 }
 
   const keys = () => TUMBLES[tumble]
   const faces = () => tumble === 'back' ? -heading : heading
 
   function end() {
     speed = undefined
+    sitting = undefined
     down = undefined
     curl = share = laid = 0
   }
@@ -181,6 +193,14 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
     mix = { from: from.pose, to: to.pose, way, mirrored: faces() > 0 }
     share = steps.at(-1)!.at - down! > TUMBLE_LEAVES ? 1 : 0
     laid = 1
+  }
+
+  function stepSeat(dt: number) {
+    seated = sitting ? Math.min(1, seated + dt / FLIGHT_RULES.sitsIn) : Math.max(0, seated - dt / FLIGHT_RULES.leavesIn)
+    if (!sitting)
+      return
+    leaning = lean.step(0, dt)
+    turned = turn.step(FLIGHT_RULES.seatTurn * sitting, dt)
   }
 
   function stepFlight(dt: number) {
@@ -232,7 +252,13 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
         straight = straight === 'seat' ? 'knees' : 'seat'
       return keys().at(-1)!.at * 1000
     },
-    /** She is in a hand. */
+    /** She sits down on an edge, turned to a side: 1 is right. */
+    sit(side: 1 | -1) {
+      end()
+      sitting = side
+      seat = { from: 'perched', to: 'perched', way: 0, mirrored: side > 0 }
+    },
+    /** She is in a hand, or falls off her seat. */
     end,
     /** Starts from how far she leans and is turned already, in radians. */
     start(fromLean: number, fromTurn: number) {
@@ -243,6 +269,7 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
     },
     /** Runs one frame. */
     step(dt: number) {
+      stepSeat(dt)
       if (speed)
         stepFlight(dt)
       else if (down !== undefined)
@@ -256,8 +283,18 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
     get isDown() {
       return down !== undefined
     },
+    /** She sits on the edge of a window. */
+    get isSeated() {
+      return sitting !== undefined
+    },
+    /** How far she sits, 0 to 1, on the way out as well, and the pose she sits in. */
+    get seat() {
+      return { share: smooth(seated), pose: seat }
+    },
     /** The pose from the side she is in, if it shows. */
     get pose() {
+      if (sitting)
+        return seat
       return (speed || down !== undefined) && share > FLIGHT_RULES.poseFrom ? mix : undefined
     },
     /** How far her lowest point is on the floor, rather than where the pose has it, 0 to 1. */

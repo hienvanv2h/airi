@@ -25,9 +25,10 @@ const known = new WeakSet<StageVrm>()
  *
  * @param vrm - The model.
  * @param groundOf - The floor in the world while she is down on it, so that the skirt lies on it too.
+ * @param lapOf - How much she sits with her legs down before her, 0 to 1, so that the skirt falls on her lap.
  * @returns Whether the skirt is cloth now.
  */
-export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefined): boolean {
+export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefined, lapOf?: () => number): boolean {
   if (known.has(vrm))
     return false
   known.add(vrm)
@@ -46,7 +47,7 @@ export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefin
   if (!rig || !body)
     return false
   const arms = createArmClearance(vrm, rig, body)
-  const cloth = createSkirtCloth(rig, body, groundOf)
+  const cloth = createSkirtCloth(rig, body, groundOf, lapOf)
 
   for (const joint of rig.joints)
     manager.deleteJoint(joint)

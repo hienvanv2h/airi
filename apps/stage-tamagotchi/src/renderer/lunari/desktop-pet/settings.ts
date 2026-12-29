@@ -9,6 +9,7 @@ import { lunariSettingKey } from '../shared/settings'
 /** The value of each option before the user changes it, and after "restore defaults". */
 export const DESKTOP_PET_DEFAULTS = {
   gravity: true,
+  sitOnWindows: true,
   throwStrength: 1,
   scale: 1,
   footSink: 4.5,
@@ -30,6 +31,8 @@ export function useDesktopPetSettings() {
   const options = {
     /** She falls when released. Off: she stays where she was let go. */
     gravity: useLocalStorage(key('gravity'), defaults.gravity),
+    /** Put down on the top edge of a window of another app, she sits on it. */
+    sitOnWindows: useLocalStorage(key('sit-on-windows'), defaults.sitOnWindows),
     /** Scales the speed of a throw. 0 never throws. */
     throwStrength: useLocalStorage(key('throw-strength'), defaults.throwStrength),
     /** The size of the companion against the real height of the model: at 1, a 1.6 m character stands 300 px tall. */

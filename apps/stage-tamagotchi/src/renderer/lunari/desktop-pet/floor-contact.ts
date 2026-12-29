@@ -5,7 +5,7 @@
  */
 import type { Camera, Object3D } from 'three'
 
-import type { FallPose, SideMix, SidePose } from './carry-pose'
+import type { SideMix, SidePose } from './carry-pose'
 import type { PetFloor } from './floor'
 import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 
@@ -13,8 +13,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three'
 
 import { HANDS } from './floor'
 
-type HandGoal = 'floor' | 'head' | 'seat' | 'knee'
-const HAND_GOALS = ['floor', 'head', 'seat', 'knee'] as const satisfies readonly HandGoal[]
+type HandGoal = 'floor' | 'head' | 'seat' | 'knee' | 'lap'
+const HAND_GOALS = ['floor', 'head', 'seat', 'knee', 'lap'] as const satisfies readonly HandGoal[]
 /** For the near side and the far one. */
 type Sides<T> = readonly [near: T, far: T]
 
@@ -34,7 +34,8 @@ interface Rest {
 }
 
 const BOTH = [true, true] as const
-const RESTS: Record<FallPose, Rest> = {
+const RESTS: Partial<Record<SidePose, Rest>> = {
+  perched: { hands: ['lap', 'lap'] },
   prone: { trunk: true, head: true, thigh: BOTH, shin: BOTH, hands: ['floor', 'floor'] },
   onHands: { shin: BOTH, hands: ['floor', 'floor'], props: true },
   braces: { shin: BOTH, hands: ['floor', 'floor'], props: true },
@@ -65,6 +66,16 @@ const MOST_RAISED = 0.12
 const RAISE = 0.02
 /** The knee is about so thick. */
 const KNEE = 0.06
+/**
+ * The hands on her lap: how far to the knee, over the bone of the thigh, to the middle, and how much turned that way.
+ * They lie higher by a part of how far her thigh and what she wears on it reach forward: a long skirt folds there.
+ */
+export const ON_LAP = { along: 0.6, over: 0.07, onClothes: 0.29, inward: 0.03, turned: 0.8 } as const
+/** The least and the most that counts for that, in meters. */
+const LAP_DEPTH = [0.05, 0.16] as const
+/** They come down only once her skirt has fallen on her thighs, or it would lie over them: after this long, and so slowly, in seconds. */
+const LAP_AFTER = 0.45
+const LAP_EASE = 0.5
 /** The hand that lies on her head or where she fell rubs it: so far, and so many times a second. */
 const RUB = 0.02
 const RUB_RATE = 1.5
@@ -92,7 +103,7 @@ const ELBOW_BACK = [0.35, 0.25, -1] as const
 const BODY = ['hips', 'spine', 'chest', 'upperChest', 'head', ...(['left', 'right'] as const).flatMap(side => (['UpperLeg', 'LowerLeg', 'Foot', 'Toes'] as const).map(part => `${side}${part}` as const))] as const satisfies readonly StageVrmBoneName[]
 
 function restOf(pose: SidePose): Rest {
-  return pose in RESTS ? RESTS[pose as FallPose] : {}
+  return RESTS[pose] ?? {}
 }
 
 export function createFloorContact(vrm: VRM, floor: PetFloor) {
@@ -107,11 +118,19 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
     return hand ? Math.min(MOST_UNDER_HAND, Math.max(PALM, hand.half.y - hand.middle.y)) : PALM
   }
   const palms = { left: underHand('left'), right: underHand('right') }
+  const overLap = (side: 'left' | 'right') => {
+    const leg = floor.sizeOf(`${side}UpperLeg`)
+    const depth = leg ? leg.half.z + leg.middle.z * flip : 0
+    return ON_LAP.over + ON_LAP.onClothes * Math.min(LAP_DEPTH[1], Math.max(LAP_DEPTH[0], depth))
+  }
+  const laps = { left: overLap('left'), right: overLap('right') }
   const turned = new Map<Object3D, { base: Quaternion, written: Quaternion }>()
   const settled = new Map<string, number>()
   /** How far each hand is raised off the floor now, in meters of the stage. */
   const raised = { left: 0, right: 0 }
   let time = 0
+  /** How long she has sat with her hands bound for her lap, in seconds. */
+  let seated = 0
 
   const axis = new Vector3()
   const joint = new Vector3()
@@ -208,6 +227,21 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
       normal.normalize()
       goal.addScaledVector(fingers, -0.05 * size).addScaledVector(normal, (KNEE + PALM) * size)
       pole.set(0.7 * mirror, -0.5, -0.4 * flip).applyQuaternion(bodyTurn)
+    }
+    else if (kind === 'lap') {
+      const [thigh, shin] = [node(`${side}UpperLeg`), node(`${side}LowerLeg`)]
+      if (!thigh || !shin)
+        return false
+      joint.setFromMatrixPosition(thigh.matrixWorld)
+      goal.setFromMatrixPosition(shin.matrixWorld)
+      fingers.subVectors(goal, joint).normalize()
+      normal.set(0, 1, 0).projectOnPlane(fingers).normalize()
+      goal.sub(joint).multiplyScalar(ON_LAP.along).add(joint).addScaledVector(normal, (laps[side] + PALM) * size)
+      // The hands lie toward each other over the hem of her skirt.
+      across.set(-mirror, 0, 0).applyQuaternion(bodyTurn)
+      goal.addScaledVector(across, ON_LAP.inward * size)
+      fingers.addScaledVector(across, ON_LAP.turned).normalize()
+      pole.set(0.8 * mirror, -0.2, -0.7 * flip).applyQuaternion(bodyTurn)
     }
     else {
       const part = node(kind === 'head' ? 'head' : 'hips')
@@ -349,10 +383,13 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
 
       hips.getWorldQuaternion(bodyTurn)
       props = laid > 0 ? share(rest => rest.props) / laid : 0
+      seated = share(rest => rest.hands?.includes('lap')) > 0 ? seated + dt : 0
+      const down = Math.min(1, Math.max(0, (seated - LAP_AFTER) / LAP_EASE))
       const near = mix.mirrored ? 'right' : 'left'
       for (const side of ['left', 'right'] as const) {
         const i = side === near ? 0 : 1
         const shares = Object.fromEntries(HAND_GOALS.map(kind => [kind, share(rest => rest.hands?.[i] === kind)])) as Record<HandGoal, number>
+        shares.lap *= down * down * (3 - 2 * down)
         reach(side, shares, size)
         // The wrist bends only so far, so the fingers of a steep arm point into the floor; a wide sleeve hangs into it.
         const under = shares.floor > 0 ? raised[side] - floor.lowest([`${side}LowerArm`, ...HANDS[side]]) : 0

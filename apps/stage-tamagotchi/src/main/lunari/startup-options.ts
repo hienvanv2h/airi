@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { boolean, object, optional } from 'valibot'
 
 import { createConfig } from '../libs/electron/persistence'
+import { createStartBelow } from './start-below'
 
 /** What Chromium reads to pick a GPU. It reads both once, as the GPU process starts. */
 const HIGH_PERFORMANCE_SWITCH = 'force_high_performance_gpu'
@@ -34,6 +35,7 @@ export function createLunariStartupOptions() {
     app.commandLine.appendSwitch(HIGH_PERFORMANCE_SWITCH)
 
   return {
+    startBelow: createStartBelow(),
     getDiscreteGpu() {
       const enabled = config.get()?.discreteGpu ?? true
       return { enabled, needsRestart: enabled !== atStart }

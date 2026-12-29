@@ -25,5 +25,10 @@ export const lunariCoreGetInfo = defineInvokeEventa<LunariCoreInfo>('eventa:invo
 /** Creates the lunari data folder when it is missing, then opens it in the file manager. */
 export const lunariCoreOpenDataDir = defineInvokeEventa<void>('eventa:invoke:lunari:core:open-data-dir')
 
+/** Whether the app was started to stay under the other windows, see `start-below.ts`. True until its window is down. */
+export const lunariCoreStartsBelow = defineInvokeEventa<boolean>('eventa:invoke:lunari:core:starts-below')
+/** Puts the window that asks under all others. */
+export const lunariCoreLowerWindow = defineInvokeEventa<void>('eventa:invoke:lunari:core:lower-window')
+
 export const lunariCoreGetDiscreteGpu = defineInvokeEventa<LunariDiscreteGpu>('eventa:invoke:lunari:core:get-discrete-gpu')
 export const lunariCoreSetDiscreteGpu = defineInvokeEventa<LunariDiscreteGpu, { enabled: boolean }>('eventa:invoke:lunari:core:set-discrete-gpu')

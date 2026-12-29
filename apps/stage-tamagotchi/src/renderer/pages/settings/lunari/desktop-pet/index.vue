@@ -18,7 +18,7 @@ import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
 const { t, locale } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, sitOnWindows, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 const listPacks = useElectronEventaInvoke(desktopPetPacksList)
 const packs = shallowRef<PackSummary[]>([])
@@ -139,6 +139,11 @@ function formatMultiplier(value: number) {
           v-model="gravity"
           :label="t('lunari.desktop-pet.gravity.title')"
           :description="t('lunari.desktop-pet.gravity.description')"
+        />
+        <FieldCheckbox
+          v-model="sitOnWindows"
+          :label="t('lunari.desktop-pet.sit-on-windows.title')"
+          :description="t('lunari.desktop-pet.sit-on-windows.description')"
         />
         <!-- Without the fall there is no throw either. -->
         <div :inert="!gravity" :class="['flex flex-col gap-6', gravity ? '' : 'opacity-50']">
