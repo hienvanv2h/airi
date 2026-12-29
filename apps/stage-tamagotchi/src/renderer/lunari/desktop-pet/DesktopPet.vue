@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The stage part of the desktop companion: grab the character by a hand, the body, the head or the hips and drag her;
- * let go and she falls onto the taskbar.
+ * let go and she falls onto the taskbar, or, put down on the top edge of a window, she sits on it.
  *
  * The main process moves the window. This component finds what the pointer grabs, says when a drag starts and ends,
  * and keeps the main process told where her body is in the window. It also runs companion mode, see
@@ -10,7 +10,7 @@
 import type { WidgetStage } from '@proj-airi/stage-ui/components/scenes'
 import type { Camera, PerspectiveCamera } from 'three'
 
-import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetMotionState, DesktopPetSeat, DesktopPetZone } from '../../../shared/lunari/desktop-pet'
 import type { PackLine } from '../../../shared/lunari/desktop-pet-pack'
 import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
 import type { HangPose } from './hang-pose'
@@ -69,8 +69,12 @@ const GRAB_MIN_SHIFT = 0.5
 const GRAB_GAP_FADE = 0.12
 /** How far before her an arm passes that is led across her, in meters. */
 const ARM_ROUND_BODY = 0.36
+/** Turned to a side by more than this as she is put down, in radians, she sits facing that side. */
+const SEAT_KEEPS_SIDE = 0.15
 /** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
 const MODEL_ALPHA = 10
+/** Sitting, she takes this much room to each side of her middle, as a part of her height. */
+const SEAT_HALF_WIDTH = 0.15
 
 const log = useLogg('lunari:desktop-pet').useGlobalConfig()
 const settings = useDesktopPetSettings()
@@ -139,6 +143,7 @@ function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
 
 const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
 const flight = createFlight()
+const sway = usePetSway({ strength: settings.swayStrength, flight })
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
 let hangsLimp = false
@@ -274,6 +279,31 @@ function dropColliders() {
   currentVrm = undefined
 }
 
+/** A point of the stage in the window, in pixels. */
+function inWindow(point: Vector3, canvas: HTMLElement, camera: Camera) {
+  const rect = canvas.getBoundingClientRect()
+  const { x, y } = point.project(camera)
+  return { x: rect.left + (x + 1) / 2 * rect.width, y: rect.top + (1 - y) / 2 * rect.height }
+}
+
+/** Where she would sit in the window, and the room she needs over it. */
+function seatInWindow(canvas: HTMLElement, camera: Camera): DesktopPetSeat | undefined {
+  const pixelsPerMeter = companion.pixelsPerMeter(canvas.getBoundingClientRect().height)
+  const height = companion.modelHeight
+  if (!currentVrm || !sway.seat || !pixelsPerMeter || !height)
+    return undefined
+  const point = currentVrm.scene.localToWorld(new Vector3(0, sway.seat.height, 0))
+  return { ...inWindow(point, canvas, camera), headroom: (height - sway.seat.lowered - sway.seat.height) * pixelsPerMeter, halfWidth: SEAT_HALF_WIDTH * height * pixelsPerMeter }
+}
+
+/** Where her hips are in the window now. */
+function hipsInWindow() {
+  const camera = viewer.value?.camera()
+  const canvas = viewer.value?.canvasElement()
+  const hips = posedVrm?.humanoid?.getNormalizedBoneNode('hips')
+  return camera && canvas && hips ? inWindow(hips.getWorldPosition(new Vector3()), canvas, camera) : undefined
+}
+
 /** Sends the box around her hitboxes to the main process, which keeps it inside the screen when she falls. */
 function reportBodyBounds() {
   const camera = viewer.value?.camera()
@@ -281,7 +311,7 @@ function reportBodyBounds() {
   if (!camera || !canvas || !colliders)
     return
   const now = performance.now()
-  const interval = motionState === 'idle' ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
+  const interval = motionState === 'idle' || motionState === 'seated' ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
   if (lastBounds && now - lastBounds.at < interval)
     return
   const box = colliders.bounds(canvas, camera)
@@ -291,13 +321,14 @@ function reportBodyBounds() {
   // deep. It hangs on the frame, not on her pose, so the window keeps still while she shifts her weight.
   const soleLine = colliders.restSoleLine(canvas, camera) ?? box.bottom
   const pixelsPerMeter = companion.pixelsPerMeter(canvas.getBoundingClientRect().height) ?? 0
-  const bounds = { ...box, ground: soleLine - settings.footSink.value / 100 * pixelsPerMeter }
+  const bounds = { ...box, ground: soleLine - settings.footSink.value / 100 * pixelsPerMeter, seat: seatInWindow(canvas, camera) }
   const unchanged = lastBounds
     && Math.abs(lastBounds.left - bounds.left) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.top - bounds.top) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.right - bounds.right) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.bottom - bounds.bottom) < BOUNDS_MIN_CHANGE
     && Math.abs(lastBounds.ground - bounds.ground) < BOUNDS_MIN_CHANGE
+    && Math.abs((lastBounds.seat?.y ?? 0) - (bounds.seat?.y ?? 0)) < BOUNDS_MIN_CHANGE
   if (unchanged) {
     lastBounds!.at = now
     return
@@ -346,7 +377,6 @@ interface Hold {
 
 let hold: Hold | undefined
 
-const sway = usePetSway({ strength: settings.swayStrength, flight })
 let lastFrame: number | undefined
 /** How far the pointer was from the point she is held by as she was grabbed. It fades, so she never jumps to it. */
 let grabGap: { x: number, y: number } | undefined
@@ -453,7 +483,7 @@ function onFrame(vrm: VRM) {
     colliders = createPetColliders(vrm)
     colliders.setVisible(settings.showZones.value)
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
-    if (attachSkirtCloth(vrm, () => vrm === posedVrm ? sway.floor : undefined))
+    if (attachSkirtCloth(vrm, () => vrm === posedVrm ? sway.floor : undefined, () => vrm === posedVrm ? flight.seat.share : 0))
       log.log('her skirt is cloth')
     if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined, floor: vrm === posedVrm ? sway.floor : undefined })))
       log.log('her hair falls when she is bent over')
@@ -499,7 +529,7 @@ function release(dragged: boolean, clientX?: number, clientY?: number) {
   }
   if (!zone)
     return
-  void grabEnd({ gravity: settings.gravity.value, throwStrength: settings.throwStrength.value })
+  void grabEnd({ gravity: settings.gravity.value, throwStrength: settings.throwStrength.value, hips: settings.sitOnWindows.value ? hipsInWindow() : undefined })
     .catch(error => log.withError(error).warn('could not end the grab'))
 }
 
@@ -619,8 +649,10 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
   // A flight ends on the floor or in a hand; its first step comes after the state. A fall goes on until she has got up.
   if (change.landing)
     flight.land()
-  else if (change.state === 'grabbed' || (change.state === 'falling' && previous !== 'falling'))
+  else if (change.state === 'grabbed' || (change.state === 'idle' && previous === 'seated') || (change.state === 'falling' && previous !== 'falling'))
     flight.end()
+  else if (change.state === 'seated')
+    flight.sit(Math.abs(sway.facing) > SEAT_KEEPS_SIDE ? (sway.facing > 0 ? 1 : -1) : towardsMiddle(window.screenX + window.innerWidth / 2))
   reactions.onStateChanged(change, previous)
   if (hold?.dragging && hold.byArm && change.state === 'grabbed')
     takeHold()

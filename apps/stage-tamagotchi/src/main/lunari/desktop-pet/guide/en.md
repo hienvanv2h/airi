@@ -15,6 +15,7 @@ The AIRI buttons are hidden while it is on. Click the character to bring them ba
 Hold the mouse on a hand, the body, the head or the hips, then drag. Each spot gets its own reaction, and too many grabs by the hips will annoy the character.
 
 - Pull a hand sideways: the character follows you.
+- Put the character down on the top edge of another window: it sits there and moves along with the window. There has to be room above. Close, minimize, maximize or cover the window and the character falls.
 - Let go mid-swing: the character flies off. Throw too hard and it takes a bad fall. You can grab it again once it is back on its feet.
 
 Too big or too small? Change **Scale**. If you don't want the character to fall, turn off **Fall when released**.

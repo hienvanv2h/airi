@@ -43,6 +43,10 @@ export default {
       title: 'Tomber une fois lâchée',
       description: 'Elle tombe sur la barre des tâches. Désactivé : elle reste là où vous la lâchez.',
     },
+    'sit-on-windows': {
+      title: 'S’asseoir sur les fenêtres',
+      description: 'Posez-la sur le bord supérieur de la fenêtre d’une autre application et elle s’y assoit, s’il y a la place au-dessus. Windows uniquement.',
+    },
     'scale': {
       title: 'Échelle',
       description: 'Sa taille selon la hauteur réelle du modèle. À 100 %, un personnage de 1,6 m mesure 300 px.',

@@ -148,4 +148,123 @@ describe('createPetMotion', () => {
       expect(emit).toHaveBeenLastCalledWith({ state: 'idle' })
     })
   })
+
+  describe('put down on a window', () => {
+    const emit = vi.fn()
+    /** Sitting, she is 180 over her soles at most and needs 150 over the edge. */
+    const seated = { ...body, seat: { x: 180, y: 340, headroom: 150, halfWidth: 45 } }
+    let pet: ReturnType<typeof createPetMotion>
+    let edge: { x: number, y: number, width: number, maximized: boolean } | undefined
+    let front: { id: number, bounds: Rectangle, maximized: boolean }[]
+    let onMove: () => void
+    let onCheck: () => void
+    const unfollow = vi.fn()
+    const edges = {
+      list: () => [...front, ...(edge ? [{ id: 7, bounds: { x: edge.x, y: edge.y, width: edge.width, height: 300 }, maximized: edge.maximized }] : [])],
+      pointOn: (_: number, offset: number) => edge && { ...edge, x: edge.x + offset },
+      follow: (_: number, move: () => void, check: () => void) => {
+        onMove = move
+        onCheck = check
+        return unfollow
+      },
+      keepInFront: vi.fn(),
+      isOnDesktop: () => true,
+    }
+
+    /** Holds her at a place, still, and lets go. */
+    function putDown(x: number, y: number, release = {}) {
+      Object.assign(cursor, { x: 500, y: 300 })
+      bounds = { x: 400, y: 200, width: 360, height: 479 }
+      pet.grabStart()
+      Object.assign(cursor, { x, y })
+      vi.advanceTimersByTime(400)
+      pet.grabEnd({ gravity: true, throwStrength: 1, hips: { x: 180, y: 250 }, ...release })
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      emit.mockClear()
+      unfollow.mockClear()
+      front = []
+      edge = { x: 300, y: 400, width: 700, maximized: false }
+      pet = createPetMotion({
+        getBounds: () => bounds,
+        isDestroyed: () => false,
+        setBounds: (next: Rectangle) => { bounds = next },
+      } as unknown as BrowserWindow, emit, undefined, () => edges)
+      pet.setBodyBounds(seated)
+    })
+
+    afterEach(() => {
+      pet.dispose()
+      vi.useRealTimers()
+      Object.assign(cursor, { x: 200, y: 500 })
+    })
+
+    it('sits on its edge and moves along with it', () => {
+      putDown(500, 200)
+      expect(pet.state).toBe('seated')
+      vi.advanceTimersByTime(500)
+      // Her middle stays where she was put down, her seat is on the edge.
+      expect(bounds).toMatchObject({ x: 400, y: 60 })
+      edge = { ...edge!, x: 350, y: 500 }
+      onMove()
+      expect(bounds).toMatchObject({ x: 450, y: 160 })
+    })
+
+    it('falls when the window goes, or is dragged too high for her', () => {
+      for (const next of [undefined, { x: 300, y: 140, width: 700, maximized: false }, { x: 300, y: 400, width: 700, maximized: true }, { x: 300, y: 400, width: 60, maximized: false }]) {
+        edge = { x: 300, y: 400, width: 700, maximized: false }
+        putDown(500, 200)
+        expect(pet.state).toBe('seated')
+        edge = next
+        onMove()
+        expect(pet.state).toBe('falling')
+        expect(unfollow).toHaveBeenCalled()
+        vi.advanceTimersByTime(3000)
+        expect(pet.state).toBe('idle')
+        expect(bounds.y + body.ground).toBe(workArea.height)
+      }
+      expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ thrown: true }))
+    })
+
+    it('falls when another window stays over her seat, not when one passes', () => {
+      putDown(500, 200)
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
+      onCheck()
+      front = []
+      onCheck()
+      expect(pet.state).toBe('seated')
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
+      for (let i = 0; i < 3; i++)
+        onCheck()
+      expect(pet.state).toBe('falling')
+    })
+
+    it('hangs from the hand that takes her off', () => {
+      putDown(500, 200)
+      vi.advanceTimersByTime(500)
+      pet.grabStart({ x: 210, y: 132, reach: 100, across: -68, upper: false })
+      expect(pet.state).toBe('grabbed')
+      expect(unfollow).toHaveBeenCalledOnce()
+    })
+
+    it('does not sit when she is thrown, let go elsewhere, or the option is off', () => {
+      putDown(500, 200, { hips: undefined })
+      expect(pet.state).toBe('falling')
+      pet.stop()
+      pet.setBodyBounds(seated)
+      putDown(500, 600)
+      expect(pet.state).toBe('falling')
+      pet.stop()
+      pet.setBodyBounds(seated)
+      pet.grabStart()
+      for (let x = 500; x < 620; x += 15) {
+        cursor.x = x
+        vi.advanceTimersByTime(16)
+      }
+      pet.grabEnd({ gravity: true, throwStrength: 1, hips: { x: 180, y: 250 } })
+      expect(pet.state).toBe('falling')
+    })
+  })
 })

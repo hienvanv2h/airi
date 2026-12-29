@@ -6,9 +6,10 @@ import { join } from 'node:path'
 import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { createContext } from '@moeru/eventa/adapters/electron/main'
-import { app, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 
-import { lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreOpenDataDir, lunariCoreSetDiscreteGpu } from '../../shared/lunari/core'
+import { lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreLowerWindow, lunariCoreOpenDataDir, lunariCoreSetDiscreteGpu, lunariCoreStartsBelow } from '../../shared/lunari/core'
+import { requireMainFrameSender } from '../libs/electron/window-context'
 import { setupDesktopPet } from './desktop-pet'
 
 /** The folder of lunari's own files, inside the app's user data. */
@@ -43,6 +44,13 @@ export function setupLunariModules(startupOptions: LunariStartupOptions) {
   defineInvokeHandler(context, lunariCoreSetDiscreteGpu, ({ enabled }) => {
     startupOptions.setDiscreteGpu(enabled)
     return startupOptions.getDiscreteGpu()
+  })
+
+  defineInvokeHandler(context, lunariCoreStartsBelow, () => startupOptions.startBelow.isPending())
+  defineInvokeHandler(context, lunariCoreLowerWindow, async (_, options) => {
+    const window = BrowserWindow.fromWebContents(requireMainFrameSender(options))
+    if (window)
+      await startupOptions.startBelow.lower(window)
   })
 
   // Modules serve their IPC whether they are on or not. A module that is off in the renderer sends nothing, so it runs

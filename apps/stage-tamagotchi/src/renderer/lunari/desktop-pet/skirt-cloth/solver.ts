@@ -45,6 +45,9 @@ export const SKIRT_CLOTH = {
   shapeNearArms: 0.15,
   shapeSewn: 0.8,
   sag: 0.05,
+  /** On her lap the cloth is not held up by its shape: it falls so much more, the more level it lies, in this many steps. */
+  lapSag: 0.35,
+  lapSteps: 6,
   /** The drape moves at most this much in a 60th of a second. */
   drapeSpeed: 0.03,
   /** The hips carry the cloth along above this speed (metres per second): it feels a sway, not a jump. */
@@ -106,8 +109,9 @@ const FLOOR_MARGIN = 0.012
  * @param rig - The bones and the sewn shape of the skirt.
  * @param body - What the cloth lies on.
  * @param groundOf - The floor in the world, while she is down on it.
+ * @param lapOf - How much she sits with her legs down before her, 0 to 1.
  */
-export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: () => Plane | undefined) {
+export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: () => Plane | undefined, lapOf?: () => number) {
   const { legs, pelvis } = body
 
   const options = SKIRT_CLOTH
@@ -150,6 +154,8 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
   const moved = new Matrix4()
   const hipsTurn = new Quaternion()
   const down = new Vector3()
+  /** How much she sits with her legs down before her, 0 to 1. */
+  let lap = 0
   /** The floor in the space of the hips. */
   const ground = new Plane()
   let grounded = false
@@ -234,7 +240,8 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
         const now = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1e-6
         const sewn = chains[c].segments[k].sewn
         const share = sewn ? options.shapeSewn : strength
-        const fall = sewn ? 0 : sag
+        const level = lap > 0 ? Math.max(0, 1 - (gx * down.x + gy * down.y + gz * down.z) / now) : 0
+        const fall = sewn ? 0 : sag + lap * options.lapSag * level
         gx = gx / now * (1 - share) + ex * share + down.x * fall
         gy = gy / now * (1 - share) + ey * share + down.y * fall
         gz = gz / now * (1 - share) + ez * share + down.z * fall
@@ -572,6 +579,12 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
       settle(drape)
     }
 
+    const onLap = lap > 0 ? options.lapSteps : 0
+    for (let step = 0; step < onLap; step++) {
+      keepShape(drape, options.shape)
+      settle(drape)
+    }
+
     undented.set(drape)
     findArms(drape)
     if (near.length > 0) {
@@ -689,6 +702,7 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
     hips.matrixWorld.decompose(v1, hipsTurn, v2)
     hipsTurn.invert()
     down.set(0, -1, 0).applyQuaternion(hipsTurn)
+    lap = lapOf?.() ?? 0
     const floor = groundOf?.()
     grounded = !!floor
     if (floor)

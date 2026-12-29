@@ -102,6 +102,10 @@ export default {
     '!**/node_modules/**/{.turbo,test,src,__tests__,tests,example,examples}',
     '**/node_modules/debug/**/*',
     '**/node_modules/superjson/**/*',
+    // #region lunari:core — koffi runs from its `src`, which the lines above leave out; the rest of it only builds it
+    '**/node_modules/koffi/src/**/*.{js,cjs}',
+    '!**/node_modules/koffi/{doc,lib,vendor}{,/**}',
+    // #endregion lunari:core
     '!electron.vite.config.{js,ts,mjs,cjs}',
     '!vite.config.{js,ts,mjs,cjs}',
     '!uno.config.{js,ts,mjs,cjs}',

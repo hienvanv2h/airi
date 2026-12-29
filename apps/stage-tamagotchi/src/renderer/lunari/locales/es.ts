@@ -43,6 +43,10 @@ export default {
       title: 'Caer al soltarla',
       description: 'Cae sobre la barra de tareas. Desactivado: se queda donde la sueltes.',
     },
+    'sit-on-windows': {
+      title: 'Sentarse en las ventanas',
+      description: 'Déjala sobre el borde superior de la ventana de otra aplicación y se sentará allí, si hay sitio encima. Solo en Windows.',
+    },
     'scale': {
       title: 'Escala',
       description: 'Su tamaño según la altura real del modelo. Al 100 %, un personaje de 1,6 m mide 300 px.',

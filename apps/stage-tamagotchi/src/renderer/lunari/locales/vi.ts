@@ -43,6 +43,10 @@ export default {
       title: 'Rơi khi thả',
       description: 'Nhân vật rơi xuống taskbar. Tắt thì thả ở đâu đứng ở đó.',
     },
+    'sit-on-windows': {
+      title: 'Ngồi trên cửa sổ',
+      description: 'Đặt nhân vật lên mép trên của một cửa sổ khác thì nhân vật ngồi ở đó, nếu phía trên còn đủ chỗ. Chỉ có trên Windows.',
+    },
     'scale': {
       title: 'Tỉ lệ',
       description: 'Kích thước theo chiều cao thật của model. Ở 100 %, nhân vật cao 1,6 m sẽ cao 300 px.',

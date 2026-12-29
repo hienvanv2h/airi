@@ -1,6 +1,6 @@
 import type { Camera } from 'three'
 
-import type { FallPose } from './carry-pose'
+import type { SidePose } from './carry-pose'
 import type { StageVrm, StageVrmBoneName } from './vrm-types'
 
 import { Bone, BoxGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Object3D, PerspectiveCamera, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three'
@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { carryTurns } from './carry-pose'
 import { measureFloor } from './floor'
 import { createFloorContact } from './floor-contact'
+import { measureSeat } from './seat-measure'
 
 type Place = [parent: StageVrmBoneName | undefined, at: [number, number, number], size: [number, number, number], middle: [number, number, number]]
 
@@ -62,8 +63,8 @@ function girl() {
   const contact = createFloorContact(vrm, floor)
 
   /** Poses her, her whole body leaning, and lays her down until she is at rest. */
-  function lay(pose: FallPose, lean = 0, camera?: Camera) {
-    for (let i = 0; i < 30; i++) {
+  function lay(pose: SidePose, lean = 0, camera?: Camera, frames = 30) {
+    for (let i = 0; i < frames; i++) {
       contact.restore()
       for (const [name, { turn }] of carryTurns(pose, node, 1))
         node(name)?.quaternion.copy(turn)
@@ -73,7 +74,7 @@ function girl() {
       contact.apply({ from: pose, to: pose, way: 0 }, 1, 1 / 60, camera)
     }
   }
-  return { contact, floor, lay, node }
+  return { contact, floor, lay, node, vrm }
 }
 
 const LEGS = ['leftUpperLeg', 'rightUpperLeg', 'leftFoot', 'rightFoot'] as const
@@ -123,6 +124,38 @@ describe('createFloorContact', () => {
     const head = node('head')!.localToWorld(new Vector3(0, 0.1, 0))
     for (const side of ['left', 'right'] as const)
       expect(node(`${side}Hand`)!.localToWorld(new Vector3(side === 'left' ? 0.06 : -0.06, 0, 0)).distanceTo(head)).toBeLessThan(0.22)
+  })
+
+  it('sits with her knees together and her hands on her lap, which come down after her skirt', () => {
+    const { floor, lay, node } = girl()
+    const at = (name: StageVrmBoneName) => node(name)!.getWorldPosition(new Vector3())
+    const overThigh = (side: 'left' | 'right') => at(`${side}Hand`).y - at(`${side}LowerLeg`).y
+    lay('perched', 0, undefined, 20)
+    const waiting = overThigh('left')
+    lay('perched', 0, undefined, 60)
+    expect(waiting).toBeGreaterThan(overThigh('left') + 0.05)
+    for (const side of ['left', 'right'] as const) {
+      expect(overThigh(side)).toBeGreaterThan(0.04)
+      expect(overThigh(side)).toBeLessThan(0.2)
+      // Before her, between her hips and her knees.
+      expect(at(`${side}Hand`).z).toBeGreaterThan(at('hips').z + 0.05)
+      expect(at(`${side}Hand`).z).toBeLessThan(at(`${side}LowerLeg`).z)
+    }
+    expect(at('leftLowerLeg').distanceTo(at('rightLowerLeg'))).toBeLessThan(0.12)
+    // Her shoes are the lowest of her, so the window holds all of her legs.
+    expect(floor.lowest(['leftFoot', 'rightFoot'])).toBeCloseTo(0, 2)
+    expect(floor.lowest(['hips'])).toBeGreaterThan(0.3)
+  })
+
+  it('measures how high she sits, and leaves her as she was', () => {
+    const { contact, lay, node, vrm } = girl()
+    const before = Object.keys(PLACES).map(name => node(name as StageVrmBoneName)!.quaternion.clone())
+    const seat = measureSeat(vrm, contact)!
+    expect(Object.keys(PLACES).every((name, i) => node(name as StageVrmBoneName)!.quaternion.angleTo(before[i]) < 1e-6)).toBe(true)
+    lay('perched')
+    const hips = node('hips')!.getWorldPosition(new Vector3()).y
+    expect(seat.lowered).toBeCloseTo(0.9 - hips, 2)
+    expect(hips - seat.height).toBeCloseTo(0.081, 2)
   })
 
   it('keeps the length of her arms, and gives the pose back', () => {

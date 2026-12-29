@@ -43,6 +43,10 @@ export default {
       title: '放開後掉落',
       description: '她會落到工作列上。關閉後，在哪裡放開她就停在哪裡。',
     },
+    'sit-on-windows': {
+      title: '坐在視窗上',
+      description: '把她放到其他應用程式視窗的上邊緣，上方空間足夠時她就會坐在那裡。僅限 Windows。',
+    },
     'scale': {
       title: '縮放',
       description: '相對於模型真實身高的大小。100 % 時，身高 1.6 公尺的角色高 300 px。',

@@ -43,6 +43,10 @@ export default {
       title: '松开后掉落',
       description: '她会落到任务栏上。关闭后，在哪里松开她就停在哪里。',
     },
+    'sit-on-windows': {
+      title: '坐在窗口上',
+      description: '把她放到其他应用窗口的上边缘，上方空间足够时她就会坐在那里。仅限 Windows。',
+    },
     'scale': {
       title: '缩放',
       description: '相对于模型真实身高的大小。100 % 时，身高 1.6 米的角色高 300 px。',
