@@ -100,6 +100,8 @@ export default {
         failed: 'No se pudo cambiar el ID: {error}',
       },
       'language': 'Idioma de las frases',
+      'delay': 'Habla tras (ms)',
+      'delay-help': 'Cuánto esperar desde el momento de la situación antes de hablar, para que la voz encaje con el movimiento. 1000 es un segundo. La cara y el movimiento empiezan enseguida. La vista previa no espera.',
       'cooldown': 'Pausa (ms)',
       'cooldown-help': 'Después de hablar en esta situación, el personaje calla aquí durante este tiempo, para que agarrarlo una y otra vez no repita una frase cada vez. La cara sigue cambiando. 0 habla siempre.',
       'line-placeholder': 'Lo que dice el personaje',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': 'Cara',
         'inherited': 'del paquete integrado',
+        'inherited-fall': 'del aterrizaje fuerte',
         'startle': 'Sobresalto, al agarrar',
         'held': 'Mientras se sostiene o vuela',
         'after': 'Al volver a estar de pie',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: 'Lanzado', description: 'Soltado mientras el puntero aún se mueve rápido.' },
         'land-soft': { title: 'Aterriza suave tras un lanzamiento', description: 'Aterriza tras un lanzamiento suave. No se puede agarrar hasta que termine la frase.' },
         'land-hard': { title: 'Aterriza fuerte tras un lanzamiento', description: 'Aterriza tras un lanzamiento fuerte. No se puede agarrar hasta que termine la frase.' },
+        'get-up': { title: 'Se levanta tras una caída', description: 'Vuelve a estar de pie tras un lanzamiento que acabó en el suelo. Antes termina la frase de la caída.' },
       },
     },
     'pack': {

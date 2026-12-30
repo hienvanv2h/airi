@@ -100,6 +100,8 @@ export default {
         failed: '无法更改 ID：{error}',
       },
       'language': '台词语言',
+      'delay': '延迟说话 (ms)',
+      'delay-help': '从该时刻起等待多久再说话，让声音与动作吻合。1000 为 1 秒。表情和动作仍会立即开始。试演时不等待。',
       'cooldown': '间隔 (ms)',
       'cooldown-help': '角色在这个情况下说话后，会在这段时间内保持安静，这样反复抓取时不会每次都重复台词。表情仍会变化。0 表示每次都说。',
       'line-placeholder': '角色说的话',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': '表情',
         'inherited': '沿用内置剧本包',
+        'inherited-fall': '沿用重重落地时',
         'startle': '被抓瞬间（惊吓）',
         'held': '被提着或在空中时',
         'after': '重新站稳后',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: '被扔出', description: '指针仍在快速移动时被松开。' },
         'land-soft': { title: '被扔后轻轻落地', description: '被轻轻扔出后落地。台词说完前无法抓取。' },
         'land-hard': { title: '被扔后重重落地', description: '被用力扔出后落地。台词说完前无法抓取。' },
+        'get-up': { title: '摔倒后站起来', description: '被扔得摔倒在地后重新站起来。会先把摔倒时的台词说完。' },
       },
     },
     'pack': {

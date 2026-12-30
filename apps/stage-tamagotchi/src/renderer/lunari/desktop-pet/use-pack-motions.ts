@@ -22,6 +22,7 @@ import { watch } from 'vue'
 
 import { desktopPetPacksReadFile, isPackMotionFile, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_MOTIONS } from './built-in-motions'
+import { isBackOnFloor } from './reactions'
 
 type Stage = InstanceType<typeof ThreeScene>
 
@@ -95,7 +96,7 @@ export function usePackMotions(options: PackMotionsOptions) {
   function usageOfLine(trigger: ReactionTrigger): Usage {
     if (trigger === 'throw')
       return 'fall'
-    return trigger === 'land-soft' || trigger === 'land-hard' ? 'once' : 'hang'
+    return isBackOnFloor(trigger) ? 'once' : 'hang'
   }
 
   /** The motions of the pack, each with what it is used for. */

@@ -13,6 +13,7 @@ export type ReactionEvent
   = | { kind: 'grab', zone: DesktopPetZone }
     | { kind: 'release', thrown: boolean }
     | { kind: 'landing', hurt: boolean }
+    | { kind: 'get-up' }
 
 export interface Reaction {
   trigger: ReactionTrigger
@@ -93,6 +94,8 @@ export function createReactionChooser(
           return undefined
         return event.hurt ? 'land-hard' : 'land-soft'
       }
+      case 'get-up':
+        return 'get-up'
     }
   }
 
@@ -153,6 +156,12 @@ export const LOOK_MOMENTS: Record<ReactionTrigger, readonly LookMoment[]> = {
   'throw': ['held'],
   'land-soft': ['after'],
   'land-hard': ['after'],
+  'get-up': ['after'],
+}
+
+/** Whether she is back on the floor in a situation: her line then holds off grabs, and its motion plays once. */
+export function isBackOnFloor(trigger: ReactionTrigger) {
+  return !LOOK_MOMENTS[trigger].includes('held')
 }
 
 /**

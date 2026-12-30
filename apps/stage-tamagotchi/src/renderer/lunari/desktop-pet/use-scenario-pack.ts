@@ -14,7 +14,8 @@ import { useBroadcastChannel } from '@vueuse/core'
 import { shallowRef, watch } from 'vue'
 
 import { DEFAULT_PACK_ID, desktopPetPacksRead } from '../../../shared/lunari/desktop-pet-pack'
-import { BUILT_IN_LOOKS, defaultPack, defaultPackLanguage } from './default-pack'
+import { defaultPack, defaultPackLanguage } from './default-pack'
+import { delayOf, lookOf } from './pack-editor'
 import { PET_CHANNEL } from './pet-channel'
 import { REACTION_RULES } from './reactions'
 
@@ -67,7 +68,10 @@ export function useScenarioPack(options: ScenarioPackOptions) {
     /** The lines of a situation in the pack, none when it has no lines for it. */
     linesOf: (trigger: ReactionTrigger) => pack.value.triggers[trigger]?.lines ?? [],
     cooldownOf: (trigger: ReactionTrigger) => pack.value.triggers[trigger]?.cooldownMs ?? REACTION_RULES.cooldownMs,
+    delayOf: (trigger: ReactionTrigger) => delayOf(pack.value, trigger),
     /** How she looks in a situation: as the pack says, or as in the built-in pack when it says nothing. */
-    lookOf: (trigger: ReactionTrigger) => pack.value.triggers[trigger]?.look ?? BUILT_IN_LOOKS[trigger],
+    lookOf: (trigger: ReactionTrigger) => lookOf(pack.value, trigger),
+    /** Whether the pack gives a situation a look of its own. */
+    hasLook: (trigger: ReactionTrigger) => !!pack.value.triggers[trigger]?.look,
   }
 }

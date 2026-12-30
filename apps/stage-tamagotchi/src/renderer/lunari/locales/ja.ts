@@ -100,6 +100,8 @@ export default {
         failed: 'IDを変更できません：{error}',
       },
       'language': 'セリフの言語',
+      'delay': '話すまで (ms)',
+      'delay-help': 'その瞬間から話し始めるまでの待ち時間です。声を動きに合わせられます。1000 で 1 秒。表情と動きはすぐに始まります。プレビューでは待ちません。',
       'cooldown': '休止 (ms)',
       'cooldown-help': 'この状況で話したあと、この時間はここで黙ります。何度もつかんでも毎回セリフが繰り返されません。表情は変わります。0 なら毎回話します。',
       'line-placeholder': 'キャラクターのセリフ',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': '表情',
         'inherited': '組み込みパックのまま',
+        'inherited-fall': '強い着地のまま',
         'startle': 'つかまれた瞬間（驚き）',
         'held': '持たれている間・飛んでいる間',
         'after': '立ち直ったあと',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: '投げられた', description: 'ポインターが速く動いているうちに離されたとき。' },
         'land-soft': { title: '投げられて軽く着地', description: '軽く投げられて着地したとき。セリフが終わるまでつかめません。' },
         'land-hard': { title: '投げられて強く着地', description: '強く投げられて着地したとき。セリフが終わるまでつかめません。' },
+        'get-up': { title: '転んだあと立ち上がる', description: '投げられて床に倒れ、また立ち上がったとき。倒れたときのセリフが終わってから話します。' },
       },
     },
     'pack': {

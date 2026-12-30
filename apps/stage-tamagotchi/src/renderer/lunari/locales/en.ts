@@ -103,6 +103,8 @@ export default {
         failed: 'Could not change the ID: {error}',
       },
       'language': 'Language of the lines',
+      'delay': 'Speaks after (ms)',
+      'delay-help': 'How long to wait from the moment itself before speaking, so that the voice fits the motion. 1000 is one second. The face and the motion still start at once. A preview does not wait.',
       'cooldown': 'Quiet for (ms)',
       'cooldown-help': 'After the character speaks in this situation, it keeps quiet here for this long, so grabbing again and again does not repeat a line every time. The face still changes. 0 speaks every time.',
       'line-placeholder': 'What the character says',
@@ -190,6 +192,7 @@ export default {
       'look': {
         'title': 'Face',
         'inherited': 'from the built-in pack',
+        'inherited-fall': 'from the hard landing',
         'startle': 'Startled, at the grab',
         'held': 'While held or flying',
         'after': 'Once standing again',
@@ -210,6 +213,7 @@ export default {
         'throw': { title: 'Thrown', description: 'Let go while the pointer still moves fast.' },
         'land-soft': { title: 'Lands after a throw, softly', description: 'Lands after a gentle throw. No grab until the line is said.' },
         'land-hard': { title: 'Lands after a throw, hard', description: 'Lands after a strong throw. No grab until the line is said.' },
+        'get-up': { title: 'Gets up after a fall', description: 'Stands again after a throw that ended flat on the floor. The line of the fall is finished first.' },
       },
     },
     'pack': {

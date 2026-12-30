@@ -42,6 +42,8 @@ Một tình huống nên có vài câu cho đỡ lặp. Câu nào muốn nghe th
 
 Câu không có giọng vẫn hiện trong bong bóng thoại.
 
+Giọng phát sớm so với động tác? Tăng ô **Nói sau** của tình huống đó.
+
 ## Đổi nét mặt và chuyển động
 
 Nét mặt chọn được cho cả tình huống hoặc riêng từng câu. Danh sách lấy từ model đang dùng, nên phải bật nhân vật trước.

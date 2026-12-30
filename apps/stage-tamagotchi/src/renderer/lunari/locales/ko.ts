@@ -100,6 +100,8 @@ export default {
         failed: 'ID를 바꾸지 못했습니다: {error}',
       },
       'language': '대사 언어',
+      'delay': '말하기까지 (ms)',
+      'delay-help': '그 순간부터 말하기까지 기다리는 시간으로, 목소리를 동작에 맞출 수 있습니다. 1000은 1초입니다. 표정과 동작은 바로 시작합니다. 미리보기에서는 기다리지 않습니다.',
       'cooldown': '휴지 (ms)',
       'cooldown-help': '이 상황에서 말한 뒤 이 시간 동안은 여기서 조용히 있어, 계속 잡아도 매번 대사를 반복하지 않습니다. 표정은 그대로 바뀝니다. 0이면 매번 말합니다.',
       'line-placeholder': '캐릭터의 대사',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': '표정',
         'inherited': '기본 팩 따름',
+        'inherited-fall': '세게 착지했을 때를 따름',
         'startle': '잡힌 순간 (놀람)',
         'held': '들려 있거나 날아갈 때',
         'after': '다시 선 뒤',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: '던져짐', description: '포인터가 아직 빠르게 움직일 때 놓았을 때.' },
         'land-soft': { title: '던져진 뒤 가볍게 착지', description: '가볍게 던져져 착지했을 때. 대사가 끝날 때까지 잡을 수 없습니다.' },
         'land-hard': { title: '던져진 뒤 세게 착지', description: '세게 던져져 착지했을 때. 대사가 끝날 때까지 잡을 수 없습니다.' },
+        'get-up': { title: '넘어진 뒤 일어남', description: '던져져 바닥에 쓰러졌다가 다시 일어섰을 때. 넘어질 때의 대사를 먼저 끝냅니다.' },
       },
     },
     'pack': {
