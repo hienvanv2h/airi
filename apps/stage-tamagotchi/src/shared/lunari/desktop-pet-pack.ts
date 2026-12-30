@@ -23,6 +23,8 @@ export const REACTION_TRIGGERS = [
   /** A landing after a throw. A plain drop lands without a word. */
   'land-soft',
   'land-hard',
+  /** She stands again after a throw that had her fall flat. */
+  'get-up',
 ] as const
 
 export type ReactionTrigger = typeof REACTION_TRIGGERS[number]
@@ -50,6 +52,8 @@ export const PACK_MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
 export const PACK_MAX_ARCHIVE_FILES = 300
 
 const FILE_NAME = /^[\w\- .]{1,80}$/
+/** The longest a situation may hold back its line, in milliseconds. */
+export const MAX_DELAY_MS = 10_000
 /** The most characters of a line. */
 export const MAX_LINE_LENGTH = 300
 
@@ -130,7 +134,7 @@ export const packLineSchema = object({
   expression: optional(packFaceSchema),
   /**
    * A body motion while the line is said, in place of the pack's: a grab line holds it while she is held, a throw line
-   * while she flies, a landing line plays it once as she stands.
+   * while she flies, a landing line plays it once as she stands, and a line for getting up once she is up.
    */
   motion: optional(packMotionSchema),
   weight: optional(pipe(number(), minValue(0)), 1),
@@ -151,6 +155,8 @@ export const packLookSchema = object({
 
 export const packTriggerSchema = object({
   cooldownMs: optional(pipe(number(), minValue(0)), 1_500),
+  /** How long after the moment itself she says her line, so that it fits what she does. None: as the built-in pack. */
+  delayMs: optional(pipe(number(), minValue(0), maxValue(MAX_DELAY_MS))),
   look: optional(packLookSchema),
   lines: pipe(array(packLineSchema), maxLength(50)),
 })

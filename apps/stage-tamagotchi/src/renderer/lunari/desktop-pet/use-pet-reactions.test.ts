@@ -117,6 +117,70 @@ describe('usePetReactions', () => {
     }
   })
 
+  /** She falls flat and gets up; the pack may give getting up a line with a face or a motion, or a look. */
+  function fallFlat({ face, motion, look }: { face?: string, motion?: string, look?: string }) {
+    const said: Reaction['trigger'][] = []
+    const landLine = vi.fn((line?: string) => !!line)
+    const stage = {
+      expressionVariants: {},
+      supportsExpression: () => true,
+      holdExpression: vi.fn(),
+      releaseExpression: vi.fn(),
+      setExpression: vi.fn((_emotion: string) => {}),
+      playEmotionMotion: vi.fn((_emotion: string) => ({ clip: 'clip', held: false })),
+    }
+    const pet = usePetReactions({
+      stage: () => stage as unknown as ReturnType<Parameters<typeof usePetReactions>[0]['stage']>,
+      lookOf: trigger => ({ after: { emotion: trigger === 'get-up' ? look ?? 'sad' : 'sad', motion: true } }),
+      hasLook: trigger => trigger === 'get-up' && !!look,
+      motions: { hang: vi.fn(), fall: vi.fn(), landLine, land: vi.fn(() => 0), getsUpIn: () => 4_000, rest: vi.fn() },
+      onReaction: ({ trigger }) => {
+        said.push(trigger)
+        // The line of the fall is an angry one.
+        return trigger === 'land-hard' ? { face: { emotion: 'angry' } } : trigger === 'get-up' ? { face: face ? { emotion: face } : undefined, motion } : undefined
+      },
+    })
+    pet.onGrab('hand')
+    pet.onStateChanged({ state: 'falling', thrown: true }, 'grabbed')
+    pet.onStateChanged({ state: 'falling', landing: 'soft', hurt: true }, 'falling')
+    pet.onStateChanged({ state: 'idle' }, 'falling')
+    return { pet, said, stage, landLine }
+  }
+
+  it.each([
+    ['keeps the face of the fall without one', {}, 'angry'],
+    ['shows the look of the pack', { look: 'think' }, 'think'],
+    ['shows the face of the line', { face: 'happy' }, 'happy'],
+  ])('speaks again once she has got up, and %s', (_name, pack, emotion) => {
+    vi.useFakeTimers()
+    try {
+      const { said, stage } = fallFlat(pack)
+      vi.advanceTimersByTime(3_900)
+      expect(said.at(-1)).toBe('land-hard')
+      expect(stage.playEmotionMotion).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
+      expect(said.at(-1)).toBe('get-up')
+      expect(stage.setExpression.mock.calls.map(call => call[0])).toEqual(['angry', emotion])
+      expect(stage.playEmotionMotion.mock.calls.map(call => call[0])).toEqual([emotion])
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('plays the motion of the line she says as she has got up', () => {
+    vi.useFakeTimers()
+    try {
+      const { stage, landLine } = fallFlat({ motion: 'motions/up.vrma' })
+      vi.advanceTimersByTime(4_100)
+      expect(landLine).toHaveBeenCalledWith('motions/up.vrma')
+      expect(stage.playEmotionMotion).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.each([false, true])('leaves the landing to the motion of the line (hurt: %s)', (hurt) => {
     vi.useFakeTimers()
     try {

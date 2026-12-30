@@ -56,6 +56,8 @@ export interface PetReactionsOptions {
   cooldownOf?: (trigger: Reaction['trigger']) => number
   /** How she looks in each trigger, from the scenario pack. */
   lookOf: (trigger: ReactionTrigger) => PackLook
+  /** Whether the scenario pack gives a situation a look of its own. */
+  hasLook?: (trigger: ReactionTrigger) => boolean
 }
 
 export function usePetReactions(options: PetReactionsOptions) {
@@ -142,23 +144,24 @@ export function usePetReactions(options: PetReactionsOptions) {
   }
 
   /** Tells the caller of a reaction; the line it says may bring a face of its own into the look. */
-  function emit(reaction: Reaction | undefined): { reaction: Reaction, look: PackLook, motion?: string } | undefined {
+  function emit(reaction: Reaction | undefined): { reaction: Reaction, look: PackLook, face?: PackFace, motion?: string } | undefined {
     if (!reaction)
       return undefined
     const said = options.onReaction?.(reaction) ?? undefined
-    return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), motion: said?.motion }
+    return { reaction, look: withLineFace(options.lookOf(reaction.trigger), reaction.trigger, said?.face), face: said?.face, motion: said?.motion }
   }
 
-  /** Fallen flat, she shows her face at once, and the motion of the line, or the clip of her look, once she stands again. */
+  /**
+   * Fallen flat, she shows her face at once. Once she stands again she reacts to that: she says a line for it, with its
+   * motion, else the one of the landing line, else the clip of her look. Without a face for it she keeps the one she had.
+   */
   function getUp({ look, motion }: Landing, waitMs: number) {
     clipAt = performance.now() + waitMs
-    showAfter(look, !!motion, waitMs)
-    if (!motion)
-      return
-    clearTimeout(clipTimer)
+    showAfter(look, true)
     clipTimer = setTimeout(() => {
-      if (!options.motions?.landLine(motion) && look?.after?.motion)
-        playClipOf(look.after.emotion)
+      const up = emit(chooser.react({ kind: 'get-up' }, performance.now()))
+      const moves = [up?.motion, motion].some(line => line && options.motions?.landLine(line))
+      showAfter(up?.face || options.hasLook?.('get-up') ? up?.look : look, moves)
     }, waitMs)
   }
 

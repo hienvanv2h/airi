@@ -39,10 +39,11 @@ import { createFlight } from './flight'
 import { attachHairFall } from './hair-fall'
 import { createHangPose } from './hang-pose'
 import { PET_CHANNEL } from './pet-channel'
-import { pickLine } from './reactions'
+import { isBackOnFloor, pickLine } from './reactions'
 import { useDesktopPetSettings } from './settings'
 import { attachSkirtCloth } from './skirt-cloth'
 import { useCompanionMode } from './use-companion-mode'
+import { useLineTiming } from './use-line-timing'
 import { usePackMotions } from './use-pack-motions'
 import { usePackVoices } from './use-pack-voices'
 import { usePetReactions } from './use-pet-reactions'
@@ -108,6 +109,7 @@ const packVoices = usePackVoices(scenario.pack)
 const voice = usePetVoice({ stage: () => viewer.value, volume: settings.reactionVolume })
 // The AI takes over: a reaction voice stops, as its line leaves the bubble.
 watch(bubble.aiActive, active => active && voice.stop())
+const timing = useLineTiming(voice.blocking)
 /** Grabs wait while she talks: the AI replies, or the line after a throw shows or still speaks. */
 const talking = computed(() => bubble.busy.value || voice.blocking.value)
 
@@ -128,7 +130,7 @@ function performLine(line: PackLine, prepared: PreparedVoice | undefined, blocki
   return true
 }
 
-/** Says a line of a trigger. @returns The face and motion of the line, when she said it. */
+/** Says a line of a trigger, after the wait the pack gives it. @returns The face and motion of the line, when she says it. */
 function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
   const lines = scenario.linesOf(trigger)
   const index = pickLine(lines, lastLine.get(trigger))
@@ -136,9 +138,11 @@ function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
     return undefined
   lastLine.set(trigger, index)
   const line = lines[index]
+  if (bubble.aiActive.value)
+    return undefined
   // The line after a throw holds off grabs until it is said, so nothing cuts it off.
-  const said = performLine(line, line.voice ? packVoices.get(line.voice) : undefined, trigger === 'land-soft' || trigger === 'land-hard')
-  return said ? { face: line.expression, motion: line.motion } : undefined
+  timing.after(scenario.delayOf(trigger), () => performLine(line, line.voice ? packVoices.get(line.voice) : undefined, isBackOnFloor(trigger)))
+  return { face: line.expression, motion: line.motion }
 }
 
 const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
@@ -182,9 +186,12 @@ const reactions = usePetReactions({
   stage: () => viewer.value,
   cooldownOf: trigger => scenario.cooldownOf(trigger),
   lookOf: trigger => scenario.lookOf(trigger),
+  hasLook: trigger => scenario.hasLook(trigger),
   motions: reactionMotions,
   onReaction: (reaction) => {
     log.debug(`reaction ${reaction.trigger}${reaction.speak ? '' : ' (quiet)'}`)
+    // A line still to come belongs to a moment that is over.
+    timing.drop()
     if (reaction.speak)
       return sayLine(reaction.trigger)
   },
@@ -243,7 +250,7 @@ watch(petMessage, async (message) => {
     return
   // A face shows only while she stands: held or flying, her face is the one of the drag.
   if (look && motionState === 'idle') {
-    const lands = !trigger || trigger === 'land-soft' || trigger === 'land-hard'
+    const lands = !trigger || isBackOnFloor(trigger)
     if (line?.motion && lands) {
       await packMotions.prepareLinePreview(packId, line.motion)
       reactions.perform(look, line.motion)

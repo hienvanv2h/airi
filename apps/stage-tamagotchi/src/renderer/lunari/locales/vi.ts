@@ -100,6 +100,8 @@ export default {
         failed: 'Không đổi được ID: {error}',
       },
       'language': 'Ngôn ngữ câu thoại',
+      'delay': 'Nói sau (ms)',
+      'delay-help': 'Chờ bao lâu kể từ lúc tình huống xảy ra rồi mới nói, để giọng khớp với động tác. 1000 là 1 giây. Nét mặt và chuyển động vẫn bắt đầu ngay. Diễn thử thì không chờ.',
       'cooldown': 'Nghỉ (ms)',
       'cooldown-help': 'Sau khi nhân vật nói ở tình huống này, nhân vật im lặng ở đây trong khoảng thời gian này, để nắm liên tục không lặp câu mỗi lần. Nét mặt vẫn đổi. 0 là lần nào cũng nói.',
       'line-placeholder': 'Câu nhân vật nói',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': 'Nét mặt',
         'inherited': 'theo gói có sẵn',
+        'inherited-fall': 'theo lúc tiếp đất mạnh',
         'startle': 'Giật mình, lúc vừa nắm',
         'held': 'Khi bị xách hoặc đang bay',
         'after': 'Sau khi đứng lại',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: 'Bị ném', description: 'Bị thả ra khi chuột còn đang vẩy nhanh.' },
         'land-soft': { title: 'Tiếp đất nhẹ sau khi bị ném', description: 'Chạm đất sau một cú ném nhẹ. Không nắm được cho đến khi nói xong.' },
         'land-hard': { title: 'Tiếp đất mạnh sau khi bị ném', description: 'Chạm đất sau một cú ném mạnh. Không nắm được cho đến khi nói xong.' },
+        'get-up': { title: 'Đứng dậy sau khi ngã', description: 'Đứng lại được sau một cú ném làm nhân vật ngã ra sàn. Câu của lúc ngã được nói hết trước.' },
       },
     },
     'pack': {

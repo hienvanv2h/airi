@@ -14,10 +14,10 @@ import MotionSelect from '../../../../lunari/desktop-pet/MotionSelect.vue'
 import VowelStrip from '../../../../lunari/desktop-pet/VowelStrip.vue'
 import HelpTip from '../../../../lunari/shared/HelpTip.vue'
 
-import { DEFAULT_PACK_ID, PACK_ID_PATTERN, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
+import { DEFAULT_PACK_ID, MAX_DELAY_MS, PACK_ID_PATTERN, REACTION_TRIGGERS } from '../../../../../shared/lunari/desktop-pet-pack'
 import { defaultPackLanguage } from '../../../../lunari/desktop-pet/default-pack'
 import { MOTION_STATES, motionFilesOf, motionName } from '../../../../lunari/desktop-pet/motion-file'
-import { lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
+import { delayOf, lineEmotion, lineWarning, LOOK_MOMENTS, lookOf, PACK_LANGUAGES, setLook, triggerOf, withLineFace } from '../../../../lunari/desktop-pet/pack-editor'
 import { useDesktopPetSettings } from '../../../../lunari/desktop-pet/settings'
 import { TtsUnreachableError, useCardVoice } from '../../../../lunari/desktop-pet/use-card-voice'
 import { useLineVoices, VoiceError } from '../../../../lunari/desktop-pet/use-line-voices'
@@ -212,6 +212,13 @@ function inheritsLook(trigger: ReactionTrigger) {
   return !readOnly.value && !draft.value?.triggers[trigger]?.look
 }
 
+/** What a look that is not set follows: getting up goes on from the fall, if the pack gives that a look. */
+function inheritedLook(trigger: ReactionTrigger) {
+  return trigger === 'get-up' && draft.value?.triggers['land-hard']?.look
+    ? t('lunari.desktop-pet.scenarios.look.inherited-fall')
+    : t('lunari.desktop-pet.scenarios.look.inherited')
+}
+
 /** The look in one line, such as "surprised → happy (laugh) → happy". */
 function lookSummary(trigger: ReactionTrigger) {
   const look = lookOfTrigger(trigger)
@@ -281,6 +288,11 @@ function cooldownOf(trigger: ReactionTrigger) {
 function setCooldown(trigger: ReactionTrigger, value: number | undefined) {
   if (draft.value && !readOnly.value)
     triggerOf(draft.value, trigger).cooldownMs = value ?? 1_500
+}
+
+function setDelay(trigger: ReactionTrigger, value: number | undefined) {
+  if (draft.value && !readOnly.value)
+    triggerOf(draft.value, trigger).delayMs = value
 }
 
 function addLine(trigger: ReactionTrigger) {
@@ -612,19 +624,37 @@ const saveText = computed(() => {
               </span>
             </span>
           </button>
-          <label v-if="openTriggers.includes(trigger)" :class="['flex shrink-0 items-center gap-2', 'text-xs text-neutral-500 dark:text-neutral-400']">
-            <span :class="['whitespace-nowrap']">{{ t('lunari.desktop-pet.scenarios.cooldown') }}</span>
-            <HelpTip :text="t('lunari.desktop-pet.scenarios.cooldown-help')" />
-            <div :class="['w-24']">
-              <Input
-                type="number"
-                size="sm"
-                :model-value="cooldownOf(trigger)"
-                :disabled="readOnly"
-                @update:model-value="value => setCooldown(trigger, value)"
-              />
-            </div>
-          </label>
+          <div v-if="openTriggers.includes(trigger)" :class="['flex shrink-0 flex-col items-end gap-2', 'text-xs text-neutral-500 dark:text-neutral-400']">
+            <label :class="['flex items-center gap-2']">
+              <span :class="['whitespace-nowrap']">{{ t('lunari.desktop-pet.scenarios.delay') }}</span>
+              <HelpTip :text="t('lunari.desktop-pet.scenarios.delay-help')" />
+              <div :class="['w-24']">
+                <Input
+                  type="number"
+                  size="sm"
+                  min="0"
+                  :max="MAX_DELAY_MS"
+                  step="100"
+                  :model-value="draft ? delayOf(draft, trigger) : 0"
+                  :disabled="readOnly"
+                  @update:model-value="value => setDelay(trigger, value)"
+                />
+              </div>
+            </label>
+            <label :class="['flex items-center gap-2']">
+              <span :class="['whitespace-nowrap']">{{ t('lunari.desktop-pet.scenarios.cooldown') }}</span>
+              <HelpTip :text="t('lunari.desktop-pet.scenarios.cooldown-help')" />
+              <div :class="['w-24']">
+                <Input
+                  type="number"
+                  size="sm"
+                  :model-value="cooldownOf(trigger)"
+                  :disabled="readOnly"
+                  @update:model-value="value => setCooldown(trigger, value)"
+                />
+              </div>
+            </label>
+          </div>
         </div>
 
         <template v-if="openTriggers.includes(trigger)">
@@ -634,7 +664,7 @@ const saveText = computed(() => {
               <span :class="['shrink-0 font-medium']">{{ t('lunari.desktop-pet.scenarios.look.title') }}</span>
               <span :class="['min-w-0 truncate', 'text-neutral-500 dark:text-neutral-400']">{{ lookSummary(trigger) }}</span>
               <span v-if="inheritsLook(trigger)" :class="['shrink-0', 'text-xs text-neutral-400 dark:text-neutral-500']">
-                · {{ t('lunari.desktop-pet.scenarios.look.inherited') }}
+                · {{ inheritedLook(trigger) }}
               </span>
             </summary>
             <div :class="['flex flex-col gap-3', 'pt-3']">

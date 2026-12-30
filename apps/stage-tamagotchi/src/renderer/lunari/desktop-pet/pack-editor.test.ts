@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MAX_LINE_LENGTH, parseScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 import { BUILT_IN_LOOKS, defaultPack } from './default-pack'
-import { cleanLook, emptyScenario, faceWarning, lineEmotion, lineWarning, lookOf, savableScenario, setLook, triggerOf, withLineFace } from './pack-editor'
+import { cleanLook, delayOf, emptyScenario, faceWarning, lineEmotion, lineWarning, lookOf, savableScenario, setLook, triggerOf, withLineFace } from './pack-editor'
 
 function draft(): ScenarioPack {
   return {
@@ -100,6 +100,31 @@ describe('lineEmotion', () => {
     expect(lineEmotion(draft, 'land-hard', line)).toBe(BUILT_IN_LOOKS['land-hard'].after?.emotion)
     expect(lineEmotion(draft, 'grab-head', { ...line, expression: { emotion: 'sad' } })).toBe('sad')
     expect(lineEmotion(draft, 'land-hard', { ...line, expression: { emotion: 'happy' } })).toBe('happy')
+  })
+})
+
+describe('delayOf', () => {
+  it('waits as the pack says, else as the built-in one, and saves a wait in whole ms within bounds', () => {
+    const draft = { ...emptyScenario('P', 'vi'), id: 'p' } as ScenarioPack
+    expect([delayOf(draft, 'grab-hand'), delayOf(draft, 'land-hard')]).toEqual([0, 500])
+    triggerOf(draft, 'land-hard').delayMs = 0
+    triggerOf(draft, 'throw').delayMs = 99_999
+    triggerOf(draft, 'grab-hand').delayMs = undefined
+    expect(delayOf(draft, 'land-hard')).toBe(0)
+    const { triggers } = savableScenario(draft)
+    expect([triggers['land-hard']?.delayMs, triggers.throw?.delayMs]).toEqual([0, 10_000])
+    expect(triggers['grab-hand']).not.toHaveProperty('delayMs')
+  })
+})
+
+describe('the look of getting up', () => {
+  it('goes on from the look the pack gives the fall', () => {
+    const draft = { ...emptyScenario('P', 'vi'), id: 'p' } as ScenarioPack
+    expect(lookOf(draft, 'get-up')).toBe(BUILT_IN_LOOKS['get-up'])
+    setLook(draft, 'land-hard', { after: { emotion: 'angry' } })
+    expect(lookOf(draft, 'get-up')).toEqual({ after: { emotion: 'angry' } })
+    setLook(draft, 'get-up', { after: { emotion: 'think' } })
+    expect(lookOf(draft, 'get-up')).toEqual({ after: { emotion: 'think' } })
   })
 })
 

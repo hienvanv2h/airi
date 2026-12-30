@@ -100,6 +100,8 @@ export default {
         failed: 'Impossible de changer l’ID : {error}',
       },
       'language': 'Langue des répliques',
+      'delay': 'Parle après (ms)',
+      'delay-help': 'Combien de temps attendre après le moment lui-même avant de parler, pour que la voix suive le mouvement. 1000 vaut une seconde. Le visage et le mouvement commencent tout de suite. L’aperçu n’attend pas.',
       'cooldown': 'Pause (ms)',
       'cooldown-help': 'Après avoir parlé dans cette situation, le personnage se tait ici pendant ce temps, pour que des prises répétées ne répètent pas une réplique à chaque fois. Le visage change toujours. 0 parle à chaque fois.',
       'line-placeholder': 'Ce que dit le personnage',
@@ -187,6 +189,7 @@ export default {
       'look': {
         'title': 'Visage',
         'inherited': 'du pack intégré',
+        'inherited-fall': 'de l’atterrissage brutal',
         'startle': 'Surpris, à la prise',
         'held': 'Tenu ou en vol',
         'after': 'Une fois debout',
@@ -207,6 +210,7 @@ export default {
         'throw': { title: 'Lancé', description: 'Relâché alors que le pointeur bouge encore vite.' },
         'land-soft': { title: 'Atterrit doucement après un lancer', description: 'Atterrit après un lancer léger. Impossible de l’attraper avant la fin de la réplique.' },
         'land-hard': { title: 'Atterrit brutalement après un lancer', description: 'Atterrit après un lancer fort. Impossible de l’attraper avant la fin de la réplique.' },
+        'get-up': { title: 'Se relève après une chute', description: 'De nouveau debout après un lancer qui a fini au sol. La réplique de la chute se termine d’abord.' },
       },
     },
     'pack': {

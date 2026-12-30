@@ -4,8 +4,8 @@
  */
 import type { PackFace, PackLine, PackLook, ReactionTrigger, ScenarioPack } from '../../../shared/lunari/desktop-pet-pack'
 
-import { MAX_LINE_LENGTH, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
-import { BUILT_IN_LOOKS } from './default-pack'
+import { MAX_DELAY_MS, MAX_LINE_LENGTH, REACTION_TRIGGERS } from '../../../shared/lunari/desktop-pet-pack'
+import { BUILT_IN_DELAYS, BUILT_IN_LOOKS } from './default-pack'
 import { LOOK_MOMENTS, withLineFace } from './reactions'
 
 export { LOOK_MOMENTS, type LookMoment, withLineFace } from './reactions'
@@ -48,6 +48,7 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
       continue
     triggers[trigger] = {
       cooldownMs: Math.max(0, Math.round(Number.isFinite(entry.cooldownMs) ? entry.cooldownMs : 1_500)),
+      ...(entry.delayMs !== undefined && Number.isFinite(entry.delayMs) ? { delayMs: Math.min(MAX_DELAY_MS, Math.max(0, Math.round(entry.delayMs))) } : {}),
       ...(entry.look ? { look: cleanLook(entry.look) } : {}),
       lines: entry.lines
         .filter(line => !lineWarning(line))
@@ -62,7 +63,7 @@ export function savableScenario(draft: ScenarioPack): ScenarioPack {
   return { ...draft, name: draft.name.trim() || draft.id, triggers }
 }
 
-/** The trigger of a draft, made when it has none yet, so the editor can add lines to any of the nine. */
+/** The trigger of a draft, made when it has none yet, so the editor can add lines to any of them. */
 export function triggerOf(draft: ScenarioPack, trigger: ReactionTrigger) {
   draft.triggers[trigger] ??= { cooldownMs: 1_500, lines: [] }
   return draft.triggers[trigger]
@@ -71,9 +72,18 @@ export function triggerOf(draft: ScenarioPack, trigger: ReactionTrigger) {
 /** How long a startle shows when the editor first gives one, in milliseconds. */
 export const DEFAULT_STARTLE_MS = 1_000
 
-/** The look of a situation as she plays it: its own, or the one of the built-in pack. */
+/**
+ * The look of a situation as she plays it: its own, or the one of the built-in pack. Getting up without one goes on from
+ * the look of the fall.
+ */
 export function lookOf(draft: ScenarioPack, trigger: ReactionTrigger): PackLook {
-  return draft.triggers[trigger]?.look ?? BUILT_IN_LOOKS[trigger]
+  const ofFall = trigger === 'get-up' ? draft.triggers['land-hard']?.look : undefined
+  return draft.triggers[trigger]?.look ?? ofFall ?? BUILT_IN_LOOKS[trigger]
+}
+
+/** How long she holds back her line in a situation, in ms. */
+export function delayOf(draft: ScenarioPack, trigger: ReactionTrigger) {
+  return draft.triggers[trigger]?.delayMs ?? BUILT_IN_DELAYS[trigger] ?? 0
 }
 
 /**

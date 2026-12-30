@@ -42,6 +42,8 @@ For each line, you can:
 
 A line without a voice still shows in the speech bubble.
 
+Voice too early for the motion? Raise **Speaks after** for that situation.
+
 ## Change faces and motions
 
 Set a face for a whole situation or for a single line. The choices come from the model in use, so turn the companion on first.

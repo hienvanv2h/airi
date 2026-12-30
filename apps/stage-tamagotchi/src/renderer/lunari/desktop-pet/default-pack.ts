@@ -20,7 +20,8 @@ const vi: Lines = {
   'grab-spam-short': lines('Hứ!', '…'),
   'throw': lines('Áaa!', 'Khoan đã!', 'Đừng ném mà!'),
   'land-soft': lines('Phù…', 'Hạ cánh an toàn.', 'Đứng vững rồi.'),
-  'land-hard': lines('Ui da!', 'Đau quá…', 'Mạnh tay quá đó!'),
+  'land-hard': lines('Ui da!', 'Đau quá…', 'Á, đau!'),
+  'get-up': lines('Mạnh tay quá đó!', 'Lần sau nhẹ tay thôi!', 'Ném gì mà mạnh vậy…'),
 }
 
 const en: Lines = {
@@ -32,7 +33,8 @@ const en: Lines = {
   'grab-spam-short': lines('Hmph!', '…'),
   'throw': lines('Aaah!', 'Wait!', 'Don\'t throw me!'),
   'land-soft': lines('Phew…', 'Safe landing.', 'Steady now.'),
-  'land-hard': lines('Ouch!', 'That hurt…', 'Too rough!'),
+  'land-hard': lines('Ouch!', 'That hurt…', 'Ow, ow…'),
+  'get-up': lines('Too rough!', 'Be gentler next time!', 'What was that for…'),
 }
 
 /** The cheerful faces only: a smug grin after a drag would read as mockery. */
@@ -51,7 +53,11 @@ export const BUILT_IN_LOOKS: Record<ReactionTrigger, PackLook> = {
   'throw': { held: { emotion: 'surprised' } },
   'land-soft': { after: { emotion: 'relaxed' } },
   'land-hard': { after: { emotion: 'sad', motion: true } },
+  'get-up': { after: { emotion: 'sad', motion: true } },
 }
+
+/** How long she holds back her line in a situation that says nothing of it, in ms: the pain comes after the blow. */
+export const BUILT_IN_DELAYS: Partial<Record<ReactionTrigger, number>> = { 'land-hard': 500 }
 
 /** The languages the default lines come in. */
 export const LINE_LANGUAGES = ['vi', 'en'] as const
