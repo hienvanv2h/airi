@@ -12,7 +12,7 @@ import { useLogg } from '@guiiai/logg'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { app, BrowserWindow, dialog, shell } from 'electron'
 
-import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetOpenGuide, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetEnterCompanion, desktopPetExitCompanion, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetOpenGuide, desktopPetSetBodyBounds, desktopPetStateChanged, desktopPetStopWalk, desktopPetWalk } from '../../../shared/lunari/desktop-pet'
 import {
   desktopPetPacksCreate,
   desktopPetPacksDuplicate,
@@ -125,6 +125,10 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
   })
   defineInvokeHandler(context, desktopPetGrabEnd, (release, options) => {
     motionOf(options)?.grabEnd(release)
+  })
+  defineInvokeHandler(context, desktopPetWalk, (walk, options) => motionOf(options)?.walk(walk) ?? false)
+  defineInvokeHandler(context, desktopPetStopWalk, (_, options) => {
+    motionOf(options)?.stopWalk()
   })
 
   const guide = createGuide(url => shell.openExternal(url))

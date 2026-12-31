@@ -7,8 +7,8 @@ import { defineEventa, defineInvokeEventa } from '@moeru/eventa'
  */
 export type DesktopPetZone = 'hand' | 'body' | 'head' | 'hips'
 
-/** What moves the window: the user's hand, gravity, the window of another app she sits on, or nothing. */
-export type DesktopPetMotionState = 'idle' | 'grabbed' | 'falling' | 'seated'
+/** What moves the window: the user's hand, gravity, the window of another app she sits on, her own feet, or nothing. */
+export type DesktopPetMotionState = 'idle' | 'grabbed' | 'falling' | 'seated' | 'walking'
 
 /** The arm she is held by, in DIP in the window, as she stands. */
 export interface DesktopPetArm {
@@ -93,6 +93,17 @@ export interface DesktopPetBodyBounds {
   seat?: DesktopPetSeat
 }
 
+/** How she walks along the floor by herself. The main process picks the side and the distance, as it knows the room. */
+export interface DesktopPetWalk {
+  /** How fast the foot that carries her goes back under her, in DIP per second. */
+  speed: number
+  /** In DIP. */
+  shortest: number
+  longest: number
+  /** How long the motion of her legs takes to come in and to go, in seconds. */
+  eases: number
+}
+
 /** The size of the window in companion mode, in DIP. */
 export interface DesktopPetCompanionSize {
   width: number
@@ -107,6 +118,8 @@ export interface DesktopPetStateChange {
   landing?: 'soft' | 'hard'
   /** Set with `landing` when the throw slammed her into an edge of the screen or the floor. */
   hurt?: boolean
+  /** Set while she walks: the side she goes to, 1 for right. It comes once more, with `stops`, as she slows down. */
+  walk?: { way: 1 | -1, stops: boolean }
   /** Set when she comes down at the end of the bounce of a hard landing, and stays on the floor. */
   touchdown?: boolean
 }
@@ -131,6 +144,10 @@ export const desktopPetGrabStart = defineInvokeEventa<void, DesktopPetGrabStart>
 /** Keeps the point she is held by under the pointer as her pose moves it in the window. */
 export const desktopPetMoveGrab = defineInvokeEventa<void, DesktopPetGrabPoint>('eventa:invoke:lunari:desktop-pet:grab-move')
 export const desktopPetGrabEnd = defineInvokeEventa<void, DesktopPetRelease>('eventa:invoke:lunari:desktop-pet:grab-end')
+/** Sends her for a walk along the floor. False when she cannot: she does not stand on it, or has no room. */
+export const desktopPetWalk = defineInvokeEventa<boolean, DesktopPetWalk>('eventa:invoke:lunari:desktop-pet:walk')
+/** Has her stop where she is, if she walks. */
+export const desktopPetStopWalk = defineInvokeEventa<void>('eventa:invoke:lunari:desktop-pet:walk-stop')
 export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBounds>('eventa:invoke:lunari:desktop-pet:body-bounds')
 /** Resizes the window for companion mode, and remembers its size and place from before, once. */
 export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompanionSize>('eventa:invoke:lunari:desktop-pet:companion-enter')

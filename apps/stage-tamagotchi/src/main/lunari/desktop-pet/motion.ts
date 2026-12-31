@@ -1,7 +1,8 @@
 import type { BrowserWindow, Display, Rectangle } from 'electron'
 
-import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange, DesktopPetWalk } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
+import type { WalkPlan } from './walk'
 import type { EdgePoint, WindowEdges } from './window-edges'
 
 import { screen } from 'electron'
@@ -9,6 +10,7 @@ import { screen } from 'electron'
 import { leadAlong, liftsHer } from './arm-lead'
 import { createVelocityTracker, isThrow, releaseBody, stepBody, timeToFloor } from './physics'
 import { alongEdge, findSeat, hasRoomOver, isCovered } from './seat'
+import { planWalk, walked } from './walk'
 
 const TICK_MS = 16
 /**
@@ -28,7 +30,7 @@ const SIT_DOWN = 0.5
 const COVERED_CHECKS = 3
 
 /**
- * Moves one window while the user drags the character in it, and while she falls after the release.
+ * Moves one window while the user drags the character in it, while she falls after the release, and while she walks.
  *
  * The main process owns the position of the window here. It reads the cursor on each tick, so the renderer sends no
  * IPC per frame while she only follows it, and a hand that leaves the window fast still drags her. The loop runs only while she moves.
@@ -66,6 +68,8 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   /** How far off her place she still is while she sits down, and how much of the way is left, 1 to 0. */
   let glide = { x: 0, y: 0, left: 0 }
   let coveredChecks = 0
+  /** The walk under way: where the window was, for how long she walks, and when she begins to stop, in seconds. */
+  let walk: WalkPlan & { from: number, speed: number, eases: number, seconds: number, slowsAt: number, stops: boolean } | undefined
 
   /** The box of her body in the window. Before the renderer reports it, the whole window. */
   function bodyInWindow(): DesktopPetBodyBounds {
@@ -198,6 +202,11 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       return
     }
 
+    if (state === 'walking' && walk) {
+      stepWalk(dt)
+      return
+    }
+
     if (state === 'falling' && body && workArea) {
       const arena = arenaOf(workArea)
       const result = stepBody(body, dt, arena)
@@ -310,6 +319,28 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     setState({ state: 'idle' })
   }
 
+  // === Walking ===
+
+  function stepWalk(dt: number) {
+    if (!walk || standingOn === undefined)
+      return
+    walk.seconds += dt
+    if (!walk.stops && walk.seconds >= walk.slowsAt) {
+      walk.stops = true
+      emit({ state: 'walking', walk: { way: walk.way, stops: true } })
+    }
+    moveTo(walk.from + walk.way * walked(walk.seconds, walk.speed, walk.eases, walk.slowsAt), standingOn - feetInWindow().y)
+    if (walk.seconds >= walk.slowsAt + walk.eases)
+      endWalk()
+  }
+
+  /** She stands where she is now, in the middle of a step or not. */
+  function endWalk() {
+    walk = undefined
+    stopLoop()
+    setState({ state: 'idle' })
+  }
+
   /** Lets her fall from where she is, with the speed of the hand. */
   function fall(velocity: { x: number, y: number }, throwStrength: number) {
     const bounds = window.getBounds()
@@ -327,13 +358,16 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
    * came back, moved to another edge, or the resolution changed. She also stays between its new sides.
    */
   function onDisplayChanged(_event: unknown, display: Display, changed: string[]) {
-    if (standingOn === undefined || state !== 'idle' || window.isDestroyed())
+    if (standingOn === undefined || (state !== 'idle' && state !== 'walking') || window.isDestroyed())
       return
     if (!changed.includes('workArea') && !changed.includes('bounds'))
       return
     const bounds = window.getBounds()
     if (screen.getDisplayMatching(bounds).id !== display.id)
       return
+    // The room she walks in is no longer the one she set out in.
+    if (state === 'walking')
+      endWalk()
     const area = display.workArea
     const arena = arenaOf(area)
     const feet = feetInWindow()
@@ -401,6 +435,7 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     stop() {
       stopLoop()
       leaveSeat()
+      walk = undefined
       led = false
       arm = undefined
       ledge = undefined
@@ -426,6 +461,9 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
       const bounds = window.getBounds()
       if (fillsItsDisplay(bounds))
         return false
+      // A walk ends with a grab: held by an arm she stands, else the hand lifts her.
+      if (state === 'walking')
+        endWalk()
       // A grab can catch her in the air. The fall stops, and the hand takes over from where she is.
       body = undefined
       standingOn = undefined
@@ -445,6 +483,43 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         setState({ state: 'grabbed' })
       startLoop()
       return true
+    },
+
+    /**
+     * Sends her for a walk along the floor she stands on, to a side with room, and stops her before the edge of the screen.
+     *
+     * @returns Whether she goes.
+     */
+    walk(wish: DesktopPetWalk): boolean {
+      const { speed, shortest, longest, eases } = wish
+      if (![speed, shortest, longest, eases].every(value => Number.isFinite(value) && value > 0) || longest < shortest)
+        return false
+      if (state !== 'idle' || led || window.isDestroyed())
+        return false
+      const bounds = window.getBounds()
+      const feet = feetInWindow()
+      const at = { x: bounds.x + feet.x, y: bounds.y + feet.y }
+      const area = workAreaAt(at.x, at.y)
+      // Moved by something else, she may stand on no floor.
+      if (fillsItsDisplay(bounds) || Math.abs(area.y + area.height - at.y) > EDGE_ON_FLOOR)
+        return false
+      const arena = arenaOf(area)
+      // Any shorter, and she would stop before she is under way.
+      const plan = planWalk({ left: at.x - arena.left, right: arena.right - at.x }, { ...wish, shortest: Math.max(shortest, speed * eases) })
+      if (!plan)
+        return false
+      rememberSize(bounds)
+      standingOn = area.y + area.height
+      walk = { ...plan, from: bounds.x, speed, eases, seconds: 0, slowsAt: plan.distance / speed, stops: false }
+      setState({ state: 'walking', walk: { way: plan.way, stops: false } })
+      startLoop()
+      return true
+    },
+
+    /** She slows down now and stands. Her first steps she still makes: a motion that comes in cannot go yet. */
+    stopWalk() {
+      if (walk && !walk.stops)
+        walk.slowsAt = Math.max(walk.eases, walk.seconds)
     },
 
     /** Her pose moved the point she is held by. The window makes up for it at once, as the frame that shows it is due. */

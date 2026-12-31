@@ -64,6 +64,78 @@ describe('createPetMotion', () => {
     pet.dispose()
   })
 
+  describe('walking', () => {
+    /** Her middle is 180 from the left of the window, and she takes 80 to each side of it. */
+    const wish = { speed: 100, shortest: 190, longest: 700, eases: 0.8 }
+    const emit = vi.fn()
+    let pet: ReturnType<typeof createPetMotion>
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      emit.mockClear()
+      bounds = { x: 0, y: 352, width: 360, height: 479 }
+      pet = motion(emit)
+      pet.setBodyBounds(body)
+    })
+
+    afterEach(() => {
+      pet.dispose()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('goes along the floor to the side with room, slows down and stands', () => {
+      expect(pet.walk(wish)).toBe(true)
+      expect(emit).toHaveBeenLastCalledWith({ state: 'walking', walk: { way: 1, stops: false } })
+      vi.advanceTimersByTime(2000)
+      expect(bounds.x).toBeGreaterThan(150)
+      expect(bounds.x).toBeLessThan(162)
+      expect(bounds.y).toBe(352)
+      vi.advanceTimersByTime(8000)
+      expect(emit.mock.calls.slice(-2)).toEqual([[{ state: 'walking', walk: { way: 1, stops: true } }], [{ state: 'idle' }]])
+      expect(Math.abs(bounds.x - 445)).toBeLessThan(4)
+      expect(bounds).toMatchObject({ y: 352, width: 360, height: 479 })
+    })
+
+    it('stops before the edge of the screen', () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.999)
+      bounds.x = 950
+      // 326 to the edge at the right, and more than the longest walk to the left.
+      pet.walk({ ...wish, longest: 5000 })
+      vi.advanceTimersByTime(20000)
+      expect(pet.state).toBe('idle')
+      expect(bounds.x + body.left).toBeGreaterThanOrEqual(0)
+      expect(bounds.x + body.right).toBeLessThanOrEqual(workArea.width)
+    })
+
+    it('stays when she has no room, or stands on no floor', () => {
+      expect(pet.walk({ ...wish, shortest: 1400, longest: 1500 })).toBe(false)
+      expect(pet.walk({ ...wish, speed: Number.NaN })).toBe(false)
+      bounds.y = 100
+      expect(pet.walk(wish)).toBe(false)
+      expect(emit).not.toHaveBeenCalled()
+    })
+
+    it('slows down at once when asked to stop', () => {
+      pet.walk(wish)
+      vi.advanceTimersByTime(1500)
+      const { x } = bounds
+      pet.stopWalk()
+      vi.advanceTimersByTime(900)
+      expect(pet.state).toBe('idle')
+      expect(bounds.x - x).toBeGreaterThan(35)
+      expect(bounds.x - x).toBeLessThan(48)
+    })
+
+    it('ends with a grab', () => {
+      pet.walk(wish)
+      vi.advanceTimersByTime(1000)
+      pet.grabStart()
+      expect(emit.mock.calls.slice(-2)).toEqual([[{ state: 'idle' }], [{ state: 'grabbed' }]])
+    })
+  })
+
   describe('held by an arm', () => {
     /** Her shoulder stands at 210, 484 on the screen, and she reaches 100 far. */
     const arm = { x: 210, y: 132, reach: 100, across: -68, upper: false }

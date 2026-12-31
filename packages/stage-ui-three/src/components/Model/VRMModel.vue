@@ -1239,6 +1239,8 @@ defineExpose({
     vrmMotion.value.addClip(name, clip, options)
     return true
   },
+  /** What the body clip playing now is for: her resting motion (`base`), a clip that plays once, or one held. */
+  motionMode: computed(() => vrmMotion.value?.mode.value ?? null),
   /** Drives the mouth from outside, by expression name, until called with undefined. */
   setVisemeOverride(weights?: VisemeOverride) {
     visemeOverride = weights
