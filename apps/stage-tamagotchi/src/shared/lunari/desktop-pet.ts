@@ -153,6 +153,8 @@ export const desktopPetGrabEnd = defineInvokeEventa<void, DesktopPetRelease>('ev
 export const desktopPetWalk = defineInvokeEventa<boolean, DesktopPetWalk>('eventa:invoke:lunari:desktop-pet:walk')
 /** Has her stop where she is, if she walks. */
 export const desktopPetStopWalk = defineInvokeEventa<void, DesktopPetStopWalk>('eventa:invoke:lunari:desktop-pet:walk-stop')
+/** Lets her fall to the floor if she stands in the air. False when she stands on it, or something moves her already. */
+export const desktopPetComeDown = defineInvokeEventa<boolean>('eventa:invoke:lunari:desktop-pet:come-down')
 export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBounds>('eventa:invoke:lunari:desktop-pet:body-bounds')
 /** Resizes the window for companion mode, and remembers its size and place from before, once. */
 export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompanionSize>('eventa:invoke:lunari:desktop-pet:companion-enter')

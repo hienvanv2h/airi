@@ -44,6 +44,7 @@ export function useCompanionMode(options: {
   let measuredVrm: StageVrm | undefined
   let reach: CompanionReach | undefined
   let restoreCamera: (() => void) | undefined
+  let framed = false
   /** The way she faces, as the camera has it. */
   let front: Vector3 | undefined
   let frontIsKept = false
@@ -55,7 +56,7 @@ export function useCompanionMode(options: {
       return
     const frame = frameFor(reach, options.scale.value)
     log.log(`companion window ${frame.width}×${frame.height} for a ${reach.height.toFixed(2)} m model`)
-    void enter(frame).catch(error => log.withError(error).warn('could not resize the window for companion mode'))
+    void enter(frame).then(() => framed = true).catch(error => log.withError(error).warn('could not resize the window for companion mode'))
   }
 
   /** Her front for the camera. A walk turns her hips from side to side, and the camera must not swing with them. */
@@ -159,6 +160,10 @@ export function useCompanionMode(options: {
     /** How many pixels of the canvas one meter of the model takes, or undefined before the model is measured. */
     pixelsPerMeter(canvasHeight: number) {
       return reach ? framePixelsPerMeter(reach, canvasHeight) : undefined
+    },
+    /** Whether the window has the size of her frame. */
+    get framed() {
+      return framed
     },
     /** How tall the model stands, hair included, in meters, once it is measured. */
     get modelHeight() {

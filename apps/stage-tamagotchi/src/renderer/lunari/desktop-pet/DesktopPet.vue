@@ -31,7 +31,7 @@ import { useI18n } from 'vue-i18n'
 
 import SpeechBubble from './SpeechBubble.vue'
 
-import { desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetComeDown, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
 import { lunariStageUiHidden } from '../shared/stage-ui'
 import { attachBodyClearance } from './body-clearance'
@@ -78,6 +78,8 @@ const ARM_ROUND_BODY = 0.36
 const SEAT_KEEPS_SIDE = 0.15
 /** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
 const MODEL_ALPHA = 10
+/** The module starts, and she stands this long, in seconds, before she falls to the floor if she is in the air. */
+const COMES_DOWN_AFTER = 1
 /** Sitting, she takes this much room to each side of her middle, as a part of her height. */
 const SEAT_HALF_WIDTH = 0.15
 
@@ -87,6 +89,7 @@ const grabStart = useElectronEventaInvoke(desktopPetGrabStart)
 const grabEnd = useElectronEventaInvoke(desktopPetGrabEnd)
 const moveGrab = useElectronEventaInvoke(desktopPetMoveGrab)
 const setBodyBounds = useElectronEventaInvoke(desktopPetSetBodyBounds)
+const comeDown = useElectronEventaInvoke(desktopPetComeDown)
 const eventa = useElectronEventaContext()
 
 const viewer = computed(() => props.stage?.vrmViewer())
@@ -473,6 +476,29 @@ async function goForWalk() {
   log.log(`walk: ${await walk.start() ? 'she goes' : 'she stays'}`)
 }
 
+/** How long she has stood since the module started, in seconds, until she came down once or the user moved her. */
+let stoodFor: number | undefined = 0
+
+/**
+ * Brings her to the floor once, as the module starts: the app may have closed while she sat on a window, and opens her
+ * at the same place, in the air. With gravity off she stays there, as after a release.
+ */
+function comeDownOnce(dt: number) {
+  if (stoodFor === undefined || !companion.framed)
+    return
+  if (motionState !== 'idle' || hold?.dragging) {
+    stoodFor = undefined
+    return
+  }
+  // A window that was covered, or just made, counts from its next frames.
+  stoodFor += Math.min(dt, 0.1)
+  if (stoodFor < COMES_DOWN_AFTER)
+    return
+  stoodFor = undefined
+  if (settings.gravity.value)
+    void comeDown().then(falls => falls && log.log('she stood in the air, and falls to the floor')).catch(error => log.withError(error).warn('could not bring her to the floor'))
+}
+
 const wind = new Vector3()
 const upView = new Vector3()
 
@@ -532,6 +558,7 @@ function onFrame(vrm: VRM) {
       log.log('her arms stay out of her body')
   }
   reportBodyBounds()
+  comeDownOnce(dt)
   trackHead()
 }
 

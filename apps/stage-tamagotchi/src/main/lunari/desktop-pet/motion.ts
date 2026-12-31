@@ -497,6 +497,25 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     },
 
     /**
+     * Lets her fall to the floor if she stands in the air, as when the app opens where she sat on a window before.
+     *
+     * @returns Whether she falls.
+     */
+    comeDown(): boolean {
+      if (state !== 'idle' || led || !bodyBounds || window.isDestroyed())
+        return false
+      const bounds = window.getBounds()
+      const feet = feetInWindow()
+      const at = { x: bounds.x + feet.x, y: bounds.y + feet.y }
+      const area = workAreaAt(at.x, at.y)
+      if (fillsItsDisplay(bounds) || area.y + area.height - at.y <= EDGE_ON_FLOOR)
+        return false
+      rememberSize(bounds)
+      fall({ x: 0, y: 0 }, 1)
+      return true
+    },
+
+    /**
      * Sends her for a walk along the floor she stands on, to a side with room, and stops her before the edge of the screen.
      *
      * @returns Whether she goes.

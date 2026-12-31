@@ -52,6 +52,26 @@ describe('createPetMotion', () => {
     expect(bounds.y).toBe(300)
   })
 
+  it('falls from the air when told to come down, and stays when she stands on the floor', () => {
+    vi.useFakeTimers()
+    const emit = vi.fn()
+    const pet = motion(emit)
+    bounds = { x: 600, y: 100, width: 360, height: 479 }
+    // Where she stands is not known yet.
+    expect(pet.comeDown()).toBe(false)
+    pet.setBodyBounds(body)
+    expect(pet.comeDown()).toBe(true)
+    expect(pet.comeDown()).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(pet.state).toBe('idle')
+    expect(bounds).toEqual({ x: 600, y: 352, width: 360, height: 479 })
+    emit.mockClear()
+    expect(pet.comeDown()).toBe(false)
+    expect(emit).not.toHaveBeenCalled()
+    pet.dispose()
+    vi.useRealTimers()
+  })
+
   it('keeps the point she is held by under the cursor as her pose moves it', () => {
     const pet = motion()
     pet.moveGrab({ x: 210, y: 13 })
