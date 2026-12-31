@@ -75,6 +75,8 @@ export interface PetSwayOptions {
   strength: Ref<number>
   /** How she flies after a throw. */
   flight?: Flight
+  /** How far she is turned to the side she walks to, in radians. */
+  walk?: { readonly turn: number }
 }
 
 export function usePetSway(options: PetSwayOptions) {
@@ -89,9 +91,11 @@ export function usePetSway(options: PetSwayOptions) {
   let held = false
   /** She flies, or has just landed from a flight. */
   let flew = false
+  /** She is turned to a side by a walk. */
+  let walks = false
   /** How far the point she turns about has moved to her middle, 0 to 1. */
   let loosened = 0
-  /** Caught in the air, how far she still leans and is turned from the flight. */
+  /** Caught in the air or on a walk, how far she still leans and is turned from it. */
   let leftAngle = 0
   let leftFacing = 0
   let angle = 0
@@ -129,8 +133,9 @@ export function usePetSway(options: PetSwayOptions) {
     shifted = 0
     held = true
     leftAngle = flew ? angle : 0
-    leftFacing = flew && !carried ? facing : 0
+    leftFacing = (flew || walks) && !carried ? facing : 0
     flew = false
+    walks = false
     pointerX = screenX
     pointerY = screenY
     pendingStart = true
@@ -196,7 +201,8 @@ export function usePetSway(options: PetSwayOptions) {
       seat = contact && measureSeat(vrm, contact)
     }
     const flies = !held && !!options.flight && (options.flight.flies || options.flight.isDown || options.flight.isSeated)
-    if (!flies && ((!grab && !flew) || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE))) {
+    walks = !held && !flies && !!options.walk?.turn
+    if (!flies && !walks && ((!grab && !flew) || (!held && Math.max(Math.abs(angle), Math.abs(facing)) < STILL_ANGLE))) {
       angle = 0
       facing = 0
       legLag = 0
@@ -269,7 +275,7 @@ export function usePetSway(options: PetSwayOptions) {
     else {
       const keep = Math.exp(-dt / (carry || flew ? CARRY_FADE : RELEASE_FADE))
       angle *= keep
-      facing *= keep
+      facing = walks ? options.walk!.turn : facing * keep
       legLag *= keep
     }
 

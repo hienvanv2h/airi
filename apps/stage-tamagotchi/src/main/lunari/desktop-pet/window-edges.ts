@@ -29,6 +29,13 @@ export interface WindowEdges {
   follow: (id: number, onMove: () => void, onCheck: () => void) => () => void
   /** Keeps the companion in front of the window she sits on, unless she is pinned over all of them. */
   keepInFront: (id: number) => void
+  /**
+   * Keeps the companion behind a window that lies over her seat, but in front of the one she sits on. After a click on
+   * her she stays in front until the user goes to another window.
+   *
+   * @returns False when Windows refuses it, so she shows over that window.
+   */
+  keepBehind: (cover: number, id: number) => boolean
   /** Whether the user is on the desktop the companion is on. On another one, her window hides as she does. */
   isOnDesktop: () => boolean
 }
@@ -43,7 +50,7 @@ export function createWindowEdges(window: BrowserWindow, system: Win32): WindowE
   const perch = ({ handle, frame, maximized, frameless }: SystemWindow): PerchWindow[] => {
     const bounds = inDip(frame)
     // An app in full screen, as Remote Desktop, covers what is behind it. Another window without a frame may be a popup.
-    return frameless && !fillsDisplay(bounds) ? [] : [{ id: handle, bounds, maximized: maximized || frameless }]
+    return frameless && !fillsDisplay(bounds) ? [] : [{ id: handle, bounds, maximized: maximized || frameless, fullscreen: frameless }]
   }
 
   return {
@@ -70,6 +77,7 @@ export function createWindowEdges(window: BrowserWindow, system: Win32): WindowE
       if (!window.isDestroyed() && !window.isAlwaysOnTop())
         system.keepInFrontOf(window, id)
     },
+    keepBehind: (cover, id) => window.isDestroyed() || window.isFocused() || system.keepBehind(window, cover, id),
     isOnDesktop: () => !window.isDestroyed() && system.isOnDesktop(window),
   }
 }

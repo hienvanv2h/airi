@@ -1,4 +1,4 @@
-import type { PerspectiveCamera } from 'three'
+import type { PerspectiveCamera, Vector3 } from 'three'
 import type { Ref } from 'vue'
 
 import type { CompanionReach } from './companion-frame'
@@ -11,10 +11,13 @@ import { onScopeDispose, watch } from 'vue'
 
 import { desktopPetEnterCompanion, desktopPetExitCompanion } from '../../../shared/lunari/desktop-pet'
 import { lunariStageClickThrough, lunariStageResizeLocked, lunariStageUiHidden } from '../shared/stage-ui'
-import { aimCompanionCamera, frameFor, framePixelsPerMeter, measureReach, snapshotCamera } from './companion-frame'
+import { aimCompanionCamera, frameFor, framePixelsPerMeter, frontOf, measureReach, snapshotCamera } from './companion-frame'
 
 /** How long the islands stay after a click on her, while the user does nothing with them. */
 const UI_SHOWN_MS = 5000
+/** After a walk the camera goes back to her front with this time constant, in seconds, and is there within an angle, in radians. */
+const FRONT_FADE = 0.25
+const FRONT_REACHED = 0.002
 
 /** What the companion needs of the controls island: whether the pointer is on it, and whether its menu is open. */
 export interface CompanionIsland {
@@ -41,6 +44,11 @@ export function useCompanionMode(options: {
   let measuredVrm: StageVrm | undefined
   let reach: CompanionReach | undefined
   let restoreCamera: (() => void) | undefined
+  let framed = false
+  /** The way she faces, as the camera has it. */
+  let front: Vector3 | undefined
+  let frontIsKept = false
+  let lastFrame = 0
   let hideTimer: ReturnType<typeof setTimeout> | undefined
 
   function resizeWindow() {
@@ -48,14 +56,39 @@ export function useCompanionMode(options: {
       return
     const frame = frameFor(reach, options.scale.value)
     log.log(`companion window ${frame.width}×${frame.height} for a ${reach.height.toFixed(2)} m model`)
-    void enter(frame).catch(error => log.withError(error).warn('could not resize the window for companion mode'))
+    void enter(frame).then(() => framed = true).catch(error => log.withError(error).warn('could not resize the window for companion mode'))
   }
 
-  /** Runs on each frame of the model, from the frame hook. */
-  function onFrame(vrm: StageVrm) {
+  /** Her front for the camera. A walk turns her hips from side to side, and the camera must not swing with them. */
+  function aimAt(vrm: StageVrm, walks: boolean) {
+    const now = performance.now()
+    const dt = (now - lastFrame) / 1000
+    lastFrame = now
+    const faces = frontOf(vrm)
+    if (!faces || !front || vrm !== measuredVrm)
+      return front = faces
+    if (walks) {
+      frontIsKept = true
+      return front
+    }
+    if (!frontIsKept)
+      return front = faces
+    front.lerp(faces, 1 - Math.exp(-dt / FRONT_FADE)).normalize()
+    frontIsKept = front.angleTo(faces) > FRONT_REACHED
+    return front
+  }
+
+  /**
+   * Runs on each frame of the model, from the frame hook.
+   *
+   * @param vrm - The model.
+   * @param walks - Whether the motion of a walk shows on her.
+   */
+  function onFrame(vrm: StageVrm, walks = false) {
     const camera = options.camera()
     if (!camera)
       return
+    const faces = aimAt(vrm, walks)
     if (vrm !== measuredVrm) {
       measuredVrm = vrm
       reach = measureReach(vrm)
@@ -64,7 +97,7 @@ export function useCompanionMode(options: {
     if (!reach)
       return
     restoreCamera ??= snapshotCamera(camera)
-    aimCompanionCamera(camera, vrm, reach)
+    aimCompanionCamera(camera, vrm, reach, faces)
   }
 
   watch(options.scale, resizeWindow)
@@ -127,6 +160,10 @@ export function useCompanionMode(options: {
     /** How many pixels of the canvas one meter of the model takes, or undefined before the model is measured. */
     pixelsPerMeter(canvasHeight: number) {
       return reach ? framePixelsPerMeter(reach, canvasHeight) : undefined
+    },
+    /** Whether the window has the size of her frame. */
+    get framed() {
+      return framed
     },
     /** How tall the model stands, hair included, in meters, once it is measured. */
     get modelHeight() {

@@ -34,10 +34,11 @@ export default {
       'open-error': '無法開啟使用指南。',
     },
     'sections': {
-      size: '大小與站位',
-      handling: '抓取與投擲',
-      reactions: '反應',
-      bubble: '對話氣泡',
+      'size': '大小與站位',
+      'handling': '抓取與投擲',
+      'own-moves': '自主行動',
+      'reactions': '反應',
+      'bubble': '對話氣泡',
     },
     'gravity': {
       title: '放開後掉落',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: '坐在視窗上',
       description: '把她放到其他應用程式視窗的上邊緣，上方空間足夠時她就會坐在那裡。僅限 Windows。',
+    },
+    'walk': {
+      title: '在工作列上走動',
+      description: '她偶爾會走一小段路，時間在所選範圍內隨機。坐著、被抓住或 AI 正在回覆時不會走動。',
+      never: '關閉',
+      rare: '較少（每 5–10 分鐘）',
+      normal: '適中（每 2–4 分鐘）',
+      often: '較多（每 30–90 秒）',
     },
     'scale': {
       title: '縮放',

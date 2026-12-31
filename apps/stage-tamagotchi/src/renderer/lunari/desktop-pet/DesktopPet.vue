@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The stage part of the desktop companion: grab the character by a hand, the body, the head or the hips and drag her;
- * let go and she falls onto the taskbar, or, put down on the top edge of a window, she sits on it.
+ * let go and she falls onto the taskbar, or, put down on the top edge of a window, she sits on it. On the taskbar she
+ * also walks.
  *
  * The main process moves the window. This component finds what the pointer grabs, says when a drag starts and ends,
  * and keeps the main process told where her body is in the window. It also runs companion mode, see
@@ -30,8 +31,9 @@ import { useI18n } from 'vue-i18n'
 
 import SpeechBubble from './SpeechBubble.vue'
 
-import { desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
+import { desktopPetComeDown, desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
+import { lunariStageUiHidden } from '../shared/stage-ui'
 import { attachBodyClearance } from './body-clearance'
 import { carryZoneOf, turnsBackBy } from './carry-pose'
 import { createPetColliders } from './colliders'
@@ -49,8 +51,10 @@ import { usePackVoices } from './use-pack-voices'
 import { usePetReactions } from './use-pet-reactions'
 import { usePetSway } from './use-pet-sway'
 import { usePetVoice } from './use-pet-voice'
+import { usePetWalk } from './use-pet-walk'
 import { useScenarioPack } from './use-scenario-pack'
 import { useSpeechBubble } from './use-speech-bubble'
+import { createWalkSchedule } from './walk-schedule'
 
 const props = defineProps<{
   stage?: InstanceType<typeof WidgetStage>
@@ -74,6 +78,8 @@ const ARM_ROUND_BODY = 0.36
 const SEAT_KEEPS_SIDE = 0.15
 /** A pixel at least this opaque, out of 255, shows the model. Upstream hit-tests with the same value. */
 const MODEL_ALPHA = 10
+/** The module starts, and she stands this long, in seconds, before she falls to the floor if she is in the air. */
+const COMES_DOWN_AFTER = 1
 /** Sitting, she takes this much room to each side of her middle, as a part of her height. */
 const SEAT_HALF_WIDTH = 0.15
 
@@ -83,6 +89,7 @@ const grabStart = useElectronEventaInvoke(desktopPetGrabStart)
 const grabEnd = useElectronEventaInvoke(desktopPetGrabEnd)
 const moveGrab = useElectronEventaInvoke(desktopPetMoveGrab)
 const setBodyBounds = useElectronEventaInvoke(desktopPetSetBodyBounds)
+const comeDown = useElectronEventaInvoke(desktopPetComeDown)
 const eventa = useElectronEventaContext()
 
 const viewer = computed(() => props.stage?.vrmViewer())
@@ -147,7 +154,21 @@ function sayLine(trigger: ReactionTrigger): SaidLine | undefined {
 
 const packMotions = usePackMotions({ stage: () => viewer.value, pack: scenario.pack })
 const flight = createFlight()
-const sway = usePetSway({ strength: settings.swayStrength, flight })
+const walk = usePetWalk({
+  stage: () => viewer.value,
+  pixelsPerMeter: () => companion.pixelsPerMeter(viewer.value?.canvasElement()?.getBoundingClientRect().height ?? 0),
+})
+// A reply comes: she stops and turns back to the user.
+watch(bubble.aiActive, active => active && walk.stop())
+// The islands move with the window, away from the pointer that goes for them.
+watch(lunariStageUiHidden, hidden => !hidden && walk.stop())
+const walkSchedule = createWalkSchedule()
+watch(settings.walkFrequency, (frequency) => {
+  walkSchedule.setFrequency(frequency)
+  if (frequency === 'never')
+    walk.stop()
+}, { immediate: true })
+const sway = usePetSway({ strength: settings.swayStrength, flight, walk })
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
 let hangsLimp = false
@@ -445,6 +466,39 @@ function heldArm(): DesktopPetArm | undefined {
   }
 }
 
+/** Whether something keeps her from a walk: a hand, a line, a reaction, her seat, or the user at the islands. */
+function isKept() {
+  return motionState !== 'idle' || !!hold || talking.value || flight.isDown || !lunariStageUiHidden.value || viewer.value?.motionMode === 'hold'
+}
+
+async function goForWalk() {
+  walkSchedule.next()
+  log.log(`walk: ${await walk.start() ? 'she goes' : 'she stays'}`)
+}
+
+/** How long she has stood since the module started, in seconds, until she came down once or the user moved her. */
+let stoodFor: number | undefined = 0
+
+/**
+ * Brings her to the floor once, as the module starts: the app may have closed while she sat on a window, and opens her
+ * at the same place, in the air. With gravity off she stays there, as after a release.
+ */
+function comeDownOnce(dt: number) {
+  if (stoodFor === undefined || !companion.framed)
+    return
+  if (motionState !== 'idle' || hold?.dragging) {
+    stoodFor = undefined
+    return
+  }
+  // A window that was covered, or just made, counts from its next frames.
+  stoodFor += Math.min(dt, 0.1)
+  if (stoodFor < COMES_DOWN_AFTER)
+    return
+  stoodFor = undefined
+  if (settings.gravity.value)
+    void comeDown().then(falls => falls && log.log('she stood in the air, and falls to the floor')).catch(error => log.withError(error).warn('could not bring her to the floor'))
+}
+
 const wind = new Vector3()
 const upView = new Vector3()
 
@@ -467,10 +521,12 @@ function onFrame(vrm: VRM) {
     hangPose = createHangPose(vrm)
   }
   // Her own turn goes off first: the camera stands in front of the hips as the clip has them, and would follow it.
+  walk.restore()
   sway.restore(vrm)
   hangPose?.restore()
   // The camera comes before the boxes, which project through it.
-  companion.onFrame(vrm)
+  walk.onFrame(vrm, motionState === 'idle' && !hold?.dragging && !flight.isDown, dt)
+  companion.onFrame(vrm, walk.shows)
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
   // A press that took no hold of her, as during a fall, leaves the pose alone.
@@ -482,6 +538,10 @@ function onFrame(vrm: VRM) {
     const point = sway.onFrame(vrm, camera, companion.pixelsPerMeter(canvas.getBoundingClientRect().height))
     keepUnderPointer(point, canvas, camera, dt)
   }
+  walk.lookBack(vrm)
+  // A small move of hers, as a look around, ends first.
+  if (walkSchedule.update(dt, isKept()) && viewer.value?.motionMode === 'base')
+    void goForWalk()
   voice.onFrame()
   packMotions.setVrm(vrm)
   if (vrm !== currentVrm) {
@@ -492,12 +552,13 @@ function onFrame(vrm: VRM) {
     log.log(`hitboxes ready: ${colliders.meshes.length} boxes`)
     if (attachSkirtCloth(vrm, () => vrm === posedVrm ? sway.floor : undefined, () => vrm === posedVrm ? flight.seat.share : 0))
       log.log('her skirt is cloth')
-    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined, floor: vrm === posedVrm ? sway.floor : undefined })))
+    if (attachHairFall(vrm, () => ({ bent: vrm === posedVrm ? (flight.flies ? 1 : hangPose?.carried() ?? 0) : 0, held: vrm === posedVrm && hold?.dragging === true, wind: vrm === posedVrm ? airOnHair() : undefined, floor: vrm === posedVrm ? sway.floor : undefined, turn: vrm === posedVrm && walk.shows ? walk.turn : undefined })))
       log.log('her hair falls when she is bent over')
     if (attachBodyClearance(vrm, side => vrm === posedVrm ? hangPose?.shownOn(side) ?? 0 : 0))
       log.log('her arms stay out of her body')
   }
   reportBodyBounds()
+  comeDownOnce(dt)
   trackHead()
 }
 
@@ -653,6 +714,11 @@ const stopStateEvents = eventa.value.on(desktopPetStateChanged, (event) => {
     return
   const previous = motionState
   motionState = change.state
+  walk.onStateChanged(change)
+  if (change.state === 'walking' || (previous === 'walking' && change.state === 'idle')) {
+    log.debug(`state ${change.state}${change.walk?.stops ? ' (stops)' : ''}`)
+    return
+  }
   // A flight ends on the floor or in a hand; its first step comes after the state. A fall goes on until she has got up.
   if (change.landing)
     flight.land()
@@ -678,6 +744,7 @@ const stopFlightEvents = eventa.value.on(desktopPetFlies, (event) => {
 onUnmounted(() => {
   stopStateEvents?.()
   stopFlightEvents?.()
+  walk.dispose()
   reactions.dispose()
   packMotions.dispose()
   viewer.value?.setVrmFrameHook(undefined)

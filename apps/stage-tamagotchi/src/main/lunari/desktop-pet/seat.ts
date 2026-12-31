@@ -10,6 +10,8 @@ export interface PerchWindow {
   id: number
   bounds: Rectangle
   maximized: boolean
+  /** It fills its display without a frame, as Remote Desktop, a game or a video do. */
+  fullscreen?: boolean
 }
 
 /** How much room she takes, sitting. */
@@ -30,16 +32,21 @@ export function hasRoomOver(y: number, sitter: Sitter, area: Rectangle) {
   return y - sitter.headroom >= area.y && y + TITLE_BAR <= area.y + area.height
 }
 
-/** Whether another window lies over the place she sits on. `windows` are front to back. */
-export function isCovered(windows: readonly PerchWindow[], id: number, x: number, y: number, sitter: Sitter) {
-  for (const { id: other, bounds } of windows) {
-    if (other === id)
-      return false
+/**
+ * The windows that lie over the place she sits on, front to back.
+ *
+ * @param windows - Front to back.
+ * @param id - The window she sits on.
+ * @param x - Her middle.
+ * @param y - The edge.
+ * @param sitter - The room she takes.
+ */
+export function coversOf(windows: readonly PerchWindow[], id: number, x: number, y: number, sitter: Sitter) {
+  const hers = windows.findIndex(window => window.id === id)
+  return windows.slice(0, Math.max(0, hers)).filter(({ bounds }) => {
     const across = bounds.x < x + sitter.halfWidth && bounds.x + bounds.width > x - sitter.halfWidth
-    if (across && bounds.y < y + TITLE_BAR && bounds.y + bounds.height > y)
-      return true
-  }
-  return false
+    return across && bounds.y < y + TITLE_BAR && bounds.y + bounds.height > y
+  })
 }
 
 /** How far along the top edge of a window she sits, all of her on it, or undefined when it is too narrow for her. */
@@ -65,7 +72,7 @@ export function findSeat(windows: readonly PerchWindow[], at: { x: number, top: 
     const offset = alongEdge(bounds.width, at.x - bounds.x, sitter)
     if (offset === undefined || Math.abs(bounds.x + offset - at.x) > sitter.halfWidth * (1 + PAST_END))
       continue
-    if (!isCovered(windows, id, bounds.x + offset, bounds.y, sitter))
+    if (coversOf(windows, id, bounds.x + offset, bounds.y, sitter).length === 0)
       return { id, offset }
   }
   return undefined

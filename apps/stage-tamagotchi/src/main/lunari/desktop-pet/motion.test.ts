@@ -52,6 +52,26 @@ describe('createPetMotion', () => {
     expect(bounds.y).toBe(300)
   })
 
+  it('falls from the air when told to come down, and stays when she stands on the floor', () => {
+    vi.useFakeTimers()
+    const emit = vi.fn()
+    const pet = motion(emit)
+    bounds = { x: 600, y: 100, width: 360, height: 479 }
+    // Where she stands is not known yet.
+    expect(pet.comeDown()).toBe(false)
+    pet.setBodyBounds(body)
+    expect(pet.comeDown()).toBe(true)
+    expect(pet.comeDown()).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(pet.state).toBe('idle')
+    expect(bounds).toEqual({ x: 600, y: 352, width: 360, height: 479 })
+    emit.mockClear()
+    expect(pet.comeDown()).toBe(false)
+    expect(emit).not.toHaveBeenCalled()
+    pet.dispose()
+    vi.useRealTimers()
+  })
+
   it('keeps the point she is held by under the cursor as her pose moves it', () => {
     const pet = motion()
     pet.moveGrab({ x: 210, y: 13 })
@@ -62,6 +82,104 @@ describe('createPetMotion', () => {
     pet.moveGrab({ x: Number.NaN, y: 0 })
     expect(bounds.y).toBe(487)
     pet.dispose()
+  })
+
+  describe('walking', () => {
+    /** Her middle is 180 from the left of the window, and she takes 80 to each side of it. */
+    const wish = { speed: 100, shortest: 190, longest: 700, eases: 0.8 }
+    const emit = vi.fn()
+    let pet: ReturnType<typeof createPetMotion>
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.spyOn(Math, 'random').mockReturnValue(0.4)
+      emit.mockClear()
+      bounds = { x: 0, y: 352, width: 360, height: 479 }
+      pet = motion(emit)
+      pet.setBodyBounds(body)
+    })
+
+    afterEach(() => {
+      pet.dispose()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('goes along the floor to the side with room, slows down and stands', () => {
+      expect(pet.walk(wish)).toBe(true)
+      expect(emit).toHaveBeenLastCalledWith({ state: 'walking', walk: { way: 1, stops: false } })
+      vi.advanceTimersByTime(2000)
+      expect(bounds.x).toBeGreaterThan(150)
+      expect(bounds.x).toBeLessThan(162)
+      expect(bounds.y).toBe(352)
+      vi.advanceTimersByTime(8000)
+      expect(emit.mock.calls.slice(-2)).toEqual([[{ state: 'walking', walk: { way: 1, stops: true } }], [{ state: 'idle' }]])
+      expect(Math.abs(bounds.x - 394)).toBeLessThan(4)
+      expect(bounds).toMatchObject({ y: 352, width: 360, height: 479 })
+    })
+
+    it('goes all the way to the edge of the screen, and not past it', () => {
+      const random = vi.spyOn(Math, 'random')
+      random.mockReturnValueOnce(0.999).mockReturnValueOnce(0.9)
+      bounds.x = 950
+      pet.walk(wish)
+      vi.advanceTimersByTime(20000)
+      expect(pet.state).toBe('idle')
+      expect(bounds.x + body.left).toBeGreaterThanOrEqual(0)
+      expect(bounds.x + body.left).toBeLessThan(5)
+
+      random.mockReturnValueOnce(0).mockReturnValueOnce(0.9)
+      pet.walk(wish)
+      vi.advanceTimersByTime(30000)
+      expect(pet.state).toBe('idle')
+      expect(bounds.x + body.right).toBeLessThanOrEqual(workArea.width)
+      expect(bounds.x + body.right).toBeGreaterThan(workArea.width - 5)
+    })
+
+    it('stays when she has no room, or stands on no floor', () => {
+      expect(pet.walk({ ...wish, shortest: 1400, longest: 1500 })).toBe(false)
+      expect(pet.walk({ ...wish, speed: Number.NaN })).toBe(false)
+      bounds.y = 100
+      expect(pet.walk(wish)).toBe(false)
+      expect(emit).not.toHaveBeenCalled()
+    })
+
+    it('slows down at once when asked to stop', () => {
+      pet.walk(wish)
+      vi.advanceTimersByTime(1500)
+      const { x } = bounds
+      pet.stopWalk()
+      vi.advanceTimersByTime(900)
+      expect(pet.state).toBe('idle')
+      expect(bounds.x - x).toBeGreaterThan(35)
+      expect(bounds.x - x).toBeLessThan(48)
+    })
+
+    it('stops faster when another motion takes her legs, also while she slows down already', () => {
+      for (const [before, stops] of [[1500, 1], [300, 1], [1500, 2]]) {
+        pet.walk(wish)
+        vi.advanceTimersByTime(before)
+        if (stops === 2) {
+          pet.stopWalk()
+          vi.advanceTimersByTime(200)
+        }
+        const { x } = bounds
+        emit.mockClear()
+        pet.stopWalk({ within: 0.35 })
+        vi.advanceTimersByTime(400)
+        expect(pet.state).toBe('idle')
+        expect(emit).toHaveBeenCalledTimes(stops === 2 ? 1 : 2)
+        expect(bounds.x - x).toBeLessThan(20)
+        expect(bounds.x).toBeGreaterThanOrEqual(x)
+      }
+    })
+
+    it('ends with a grab', () => {
+      pet.walk(wish)
+      vi.advanceTimersByTime(1000)
+      pet.grabStart()
+      expect(emit.mock.calls.slice(-2)).toEqual([[{ state: 'idle' }], [{ state: 'grabbed' }]])
+    })
   })
 
   describe('held by an arm', () => {
@@ -155,7 +273,9 @@ describe('createPetMotion', () => {
     const seated = { ...body, seat: { x: 180, y: 340, headroom: 150, halfWidth: 45 } }
     let pet: ReturnType<typeof createPetMotion>
     let edge: { x: number, y: number, width: number, maximized: boolean } | undefined
-    let front: { id: number, bounds: Rectangle, maximized: boolean }[]
+    let front: { id: number, bounds: Rectangle, maximized: boolean, fullscreen?: boolean }[]
+    let pinned: boolean
+    const keepBehind = vi.fn(() => true)
     let onMove: () => void
     let onCheck: () => void
     const unfollow = vi.fn()
@@ -168,6 +288,7 @@ describe('createPetMotion', () => {
         return unfollow
       },
       keepInFront: vi.fn(),
+      keepBehind,
       isOnDesktop: () => true,
     }
 
@@ -186,9 +307,11 @@ describe('createPetMotion', () => {
       emit.mockClear()
       unfollow.mockClear()
       front = []
+      pinned = true
       edge = { x: 300, y: 400, width: 700, maximized: false }
       pet = createPetMotion({
         getBounds: () => bounds,
+        isAlwaysOnTop: () => pinned,
         isDestroyed: () => false,
         setBounds: (next: Rectangle) => { bounds = next },
       } as unknown as BrowserWindow, emit, undefined, () => edges)
@@ -228,7 +351,31 @@ describe('createPetMotion', () => {
       expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ thrown: true }))
     })
 
-    it('falls when another window stays over her seat, not when one passes', () => {
+    it('waits behind another window when she is not pinned, but not behind an app in full screen', () => {
+      putDown(500, 200)
+      pinned = false
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1536, height: 864 }, maximized: true }]
+      for (let i = 0; i < 9; i++)
+        onCheck()
+      expect(pet.state).toBe('seated')
+      expect(keepBehind).toHaveBeenLastCalledWith(8, 7)
+      front = [{ ...front[0], fullscreen: true }]
+      for (let i = 0; i < 3; i++)
+        onCheck()
+      expect(pet.state).toBe('falling')
+    })
+
+    it('falls when she cannot go behind the window over her seat', () => {
+      putDown(500, 200)
+      pinned = false
+      keepBehind.mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(false)
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
+      for (let i = 0; i < 3; i++)
+        onCheck()
+      expect(pet.state).toBe('falling')
+    })
+
+    it('falls when she is pinned and another window stays over her seat, not when one passes', () => {
       putDown(500, 200)
       front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
       onCheck()

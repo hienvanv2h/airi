@@ -15,10 +15,14 @@ The AIRI buttons are hidden while it is on. Click the character to bring them ba
 Hold the mouse on a hand, the body, the head or the hips, then drag. Each spot gets its own reaction, and too many grabs by the hips will annoy the character.
 
 - Pull a hand sideways: the character follows you.
-- Put the character down on the top edge of another window: it sits there and moves along with the window. There has to be room above. Close, minimize, maximize or cover the window and the character falls.
+- Put the character down on the top edge of another window: it sits there and moves along with the window. There has to be room above. Close, minimize or maximize the window and the character falls. Behind another window it stays seated, unless AIRI is pinned on top or the other app is in full screen.
 - Let go mid-swing: the character flies off. Throw too hard and it takes a bad fall. You can grab it again once it is back on its feet.
 
 Too big or too small? Change **Scale**. If you don't want the character to fall, turn off **Fall when released**.
+
+## Walking around
+
+Now and then the character walks along the taskbar, sometimes a few steps, sometimes all the way to the edge of the screen. Set how often with **Walk along the taskbar**, or turn it off there. If it gets in your way, drag it elsewhere or put it on a window: it never walks off while it sits.
 
 ## Write your own lines
 

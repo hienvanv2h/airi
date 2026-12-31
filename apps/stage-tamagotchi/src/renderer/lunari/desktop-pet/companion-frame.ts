@@ -108,27 +108,38 @@ export function frameFor(reach: CompanionReach, scale: number): CompanionFrame {
 }
 
 /**
- * Points the camera at the model from straight in front, so the frame of `reach` fills the canvas with the soles at
- * its bottom edge.
+ * The way she faces, level, in the space of the stage.
  *
- * The front is across the hip joints: VRM puts the left leg on the model's left, so their line and the up axis give
- * the way she faces, whatever the stage turns her to.
+ * It is across the hip joints: VRM puts the left leg on the model's left, so their line and the up axis give it,
+ * whatever the stage turns her to.
  */
-export function aimCompanionCamera(camera: PerspectiveCamera, vrm: VRM, reach: CompanionReach) {
+export function frontOf(vrm: VRM): Vector3 | undefined {
   const leftLeg = vrm.humanoid?.getNormalizedBoneNode('leftUpperLeg')
   const rightLeg = vrm.humanoid?.getNormalizedBoneNode('rightUpperLeg')
   if (!leftLeg || !rightLeg)
-    return
-
-  const origin = vrm.scene.getWorldPosition(new Vector3())
-  const stageScale = vrm.scene.getWorldScale(new Vector3()).y || 1
+    return undefined
   const left = leftLeg.getWorldPosition(new Vector3()).sub(rightLeg.getWorldPosition(new Vector3()))
   left.y = 0
   if (left.lengthSq() < 1e-8)
-    return
+    return undefined
   // The left of the model crossed with up points out of her chest.
-  const forward = left.normalize().cross(new Vector3(0, 1, 0))
+  return left.normalize().cross(new Vector3(0, 1, 0))
+}
 
+/**
+ * Points the camera at the model from straight in front, so the frame of `reach` fills the canvas with the soles at
+ * its bottom edge.
+ *
+ * @param camera - The camera of the stage.
+ * @param vrm - The model.
+ * @param reach - What the frame holds.
+ * @param front - The way she faces, unless her hips have it.
+ */
+export function aimCompanionCamera(camera: PerspectiveCamera, vrm: VRM, reach: CompanionReach, front = frontOf(vrm)) {
+  if (!front)
+    return
+  const origin = vrm.scene.getWorldPosition(new Vector3())
+  const stageScale = vrm.scene.getWorldScale(new Vector3()).y || 1
   const frameHeight = frameMeters(reach) * stageScale
   const center = new Vector3(origin.x, origin.y - FLOOR_MARGIN * stageScale + frameHeight / 2, origin.z)
   const distance = frameHeight / 2 / Math.tan(COMPANION_FOV * Math.PI / 360)
@@ -137,7 +148,7 @@ export function aimCompanionCamera(camera: PerspectiveCamera, vrm: VRM, reach: C
     camera.fov = COMPANION_FOV
     camera.updateProjectionMatrix()
   }
-  camera.position.copy(center).addScaledVector(forward, distance)
+  camera.position.copy(center).addScaledVector(front, distance)
   camera.lookAt(center)
 }
 

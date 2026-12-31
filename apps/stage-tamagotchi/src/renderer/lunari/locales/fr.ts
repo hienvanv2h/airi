@@ -34,10 +34,11 @@ export default {
       'open-error': 'Impossible d’ouvrir le guide.',
     },
     'sections': {
-      size: 'Taille et position',
-      handling: 'Attraper et lancer',
-      reactions: 'Réactions',
-      bubble: 'Bulle de dialogue',
+      'size': 'Taille et position',
+      'handling': 'Attraper et lancer',
+      'own-moves': 'D’elle-même',
+      'reactions': 'Réactions',
+      'bubble': 'Bulle de dialogue',
     },
     'gravity': {
       title: 'Tomber une fois lâchée',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: 'S’asseoir sur les fenêtres',
       description: 'Posez-la sur le bord supérieur de la fenêtre d’une autre application et elle s’y assoit, s’il y a la place au-dessus. Windows uniquement.',
+    },
+    'walk': {
+      title: 'Marcher sur la barre des tâches',
+      description: 'De temps en temps, elle fait quelques pas, à un moment choisi au hasard dans l’intervalle. Elle reste en place quand elle est assise, quand vous la tenez et quand l’IA répond.',
+      never: 'Désactivé',
+      rare: 'Rarement (toutes les 5 à 10 minutes)',
+      normal: 'Parfois (toutes les 2 à 4 minutes)',
+      often: 'Souvent (toutes les 30 à 90 secondes)',
     },
     'scale': {
       title: 'Échelle',

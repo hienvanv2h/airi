@@ -15,6 +15,7 @@ const HWND_NOTOPMOST = -2
 const SWP_NOSIZE = 0x0001
 const SWP_NOMOVE = 0x0002
 const SWP_NOACTIVATE = 0x0010
+const GW_HWNDNEXT = 2
 const GW_HWNDPREV = 3
 
 const GWL_STYLE = -16
@@ -152,6 +153,24 @@ async function load() {
       // HWND_TOP does nothing for a program in the background, though it reports success.
       if (putAfter(HWND_TOPMOST))
         putAfter(HWND_NOTOPMOST)
+    },
+
+    /**
+     * Puts a window behind another, without focus, if it is in front of it. It stays in front of a third one.
+     *
+     * @returns Whether it is behind it now.
+     */
+    keepBehind(window: BrowserWindow, front: number, back: number): boolean {
+      const own = handleOf(window)
+      let at = Number(getWindow(own, GW_HWNDNEXT))
+      while (at && at !== front)
+        at = Number(getWindow(at, GW_HWNDNEXT))
+      // As in `keepInFrontOf`, Windows may refuse a place, but not the next one.
+      for (; at && at !== back; at = Number(getWindow(at, GW_HWNDNEXT))) {
+        if (setWindowPos(own, at, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE))
+          return true
+      }
+      return at !== back
     },
 
     /**

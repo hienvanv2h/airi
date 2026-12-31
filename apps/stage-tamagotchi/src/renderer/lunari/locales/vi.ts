@@ -34,10 +34,11 @@ export default {
       'open-error': 'Không mở được hướng dẫn.',
     },
     'sections': {
-      size: 'Kích thước và chỗ đứng',
-      handling: 'Nắm và quăng',
-      reactions: 'Phản ứng',
-      bubble: 'Bong bóng thoại',
+      'size': 'Kích thước và chỗ đứng',
+      'handling': 'Nắm và quăng',
+      'own-moves': 'Tự hoạt động',
+      'reactions': 'Phản ứng',
+      'bubble': 'Bong bóng thoại',
     },
     'gravity': {
       title: 'Rơi khi thả',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: 'Ngồi trên cửa sổ',
       description: 'Đặt nhân vật lên mép trên của một cửa sổ khác thì nhân vật ngồi ở đó, nếu phía trên còn đủ chỗ. Chỉ có trên Windows.',
+    },
+    'walk': {
+      title: 'Đi lại trên taskbar',
+      description: 'Thỉnh thoảng nhân vật tự đi một đoạn ngắn, vào lúc ngẫu nhiên trong khoảng đã chọn. Nhân vật không đi khi đang ngồi, đang bị nắm hoặc AI đang trả lời.',
+      never: 'Tắt',
+      rare: 'Ít (5–10 phút một lần)',
+      normal: 'Vừa (2–4 phút một lần)',
+      often: 'Nhiều (30–90 giây một lần)',
     },
     'scale': {
       title: 'Tỉ lệ',

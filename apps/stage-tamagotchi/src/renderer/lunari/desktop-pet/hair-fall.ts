@@ -11,7 +11,7 @@ import type { Object3D, Plane, SkinnedMesh } from 'three'
 import type { ArmShape, TrunkSurface } from './trunk-surface'
 import type { StageVrm } from './vrm-types'
 
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Matrix4, Quaternion, Object3D as Space, Vector3 } from 'three'
 
 import { measureArm, thickness, trunkOf } from './trunk-surface'
 
@@ -89,6 +89,11 @@ const CAUGHT = 28 * Math.PI / 180
 const CAUGHT_FOR = 1
 /** It is looked for only so long after a hold: in many motions a lock lies on her shoulder, far from its pull. */
 const WATCH = 5
+/**
+ * She turns to walk by herself within a second. Her hair goes along with so much of that turn, or a lock from before her
+ * ear would fly across her face.
+ */
+const TURNS_ALONG = 0.75
 /** For the way out of her: how far apart the gap is measured. */
 const STEP = 0.008
 
@@ -224,6 +229,13 @@ function onHead(groups: ColliderGroup[], head: Object3D): ColliderGroup[] {
   return groups.map(group => ({ ...group, colliders: group.colliders.filter(under) }))
 }
 
+function isUnder(node: Object3D, top: Object3D | null | undefined) {
+  let at: Object3D | null = node
+  while (at && at !== top)
+    at = at.parent
+  return !!at
+}
+
 /** How long the strand of a joint is, from where it grows out of the head to its tip. */
 function strandLength(joint: Joint, head: Object3D) {
   let length = 0
@@ -347,6 +359,8 @@ export interface HairHold {
   wind?: Vector3
   /** The floor in the world, while she lies on it or gets up from it. */
   floor?: Plane
+  /** How far she has turned to the side she walks to, in radians, while she walks. */
+  turn?: number
 }
 
 export function createHairFall(vrm: StageVrm) {
@@ -358,6 +372,49 @@ export function createHairFall(vrm: StageVrm) {
       at = at.parent
     if (at)
       joints.push(joint)
+  }
+  /**
+   * The spaces her hair swings in, each with the one of the model it stands for, if any. They stand still as those do, but
+   * for the turn of a walk. A space that moves with her body already takes her hair along, and stays.
+   */
+  const spaces = new Map<Object3D | null, Space>()
+  for (const joint of joints) {
+    const own = joint.center as Object3D | null
+    if (own && isUnder(own, vrm.humanoid?.getRawBoneNode('hips')))
+      continue
+    const space = spaces.get(own) ?? new Space()
+    own?.updateWorldMatrix(true, false)
+    if (own)
+      space.matrixWorld.copy(own.matrixWorld)
+    spaces.set(own, space)
+    joint.center = space
+  }
+  // NOTICE: as a joint leaves a center, three-vrm drops the cache of its inverse, which other joints still share. Setting
+  // the center of those again makes it anew.
+  for (const joint of vrm.springBoneManager?.joints ?? []) {
+    const { center } = joint
+    if (center && spaces.has(center as Object3D))
+      joint.center = center
+  }
+  const turnedSpace = new Matrix4()
+  const turnStep = new Matrix4()
+  const middle = new Vector3()
+  let turnBefore: number | undefined
+  function turnSpaces(turn: number | undefined) {
+    const by = turn !== undefined && turnBefore !== undefined ? (turn - turnBefore) * TURNS_ALONG : 0
+    turnBefore = turn
+    if (by) {
+      // She turns about her middle.
+      vrm.humanoid.getRawBoneNode('hips')?.getWorldPosition(middle)
+      turnedSpace.premultiply(turnStep.makeTranslation(-middle.x, 0, -middle.z))
+        .premultiply(turnStep.makeRotationY(by))
+        .premultiply(turnStep.makeTranslation(middle.x, 0, middle.z))
+    }
+    for (const [own, space] of spaces) {
+      space.matrixWorld.copy(turnedSpace)
+      if (own)
+        space.matrixWorld.multiply(own.matrixWorld)
+    }
   }
   /** The gravity of the model, and how much more each strand gets. */
   const kept = new Map(joints.map(joint => [joint.settings, { gravity: joint.settings.gravityPower, dir: joint.settings.gravityDir.clone(), share: fallOf(strandLength(joint, head!)) }]))
@@ -528,6 +585,7 @@ export function createHairFall(vrm: StageVrm) {
     update(hold: HairHold, dt: number) {
       const { bent, held, wind } = hold
       step = dt
+      turnSpaces(hold.turn)
       // Caught again while her hair is still in disorder, what it was like before the first hold counts.
       if (held && !wasHeld && watching === 0)
         strands.forEach(strand => strand.remember())
