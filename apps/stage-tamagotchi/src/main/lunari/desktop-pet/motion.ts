@@ -9,7 +9,7 @@ import { screen } from 'electron'
 
 import { leadAlong, liftsHer } from './arm-lead'
 import { createVelocityTracker, isThrow, releaseBody, stepBody, timeToFloor } from './physics'
-import { alongEdge, findSeat, hasRoomOver, isCovered } from './seat'
+import { alongEdge, coversOf, findSeat, hasRoomOver } from './seat'
 import { planWalk, stride } from './walk'
 
 const TICK_MS = 16
@@ -26,7 +26,7 @@ const PUT_DOWN_SPEED = 300
 const OVER_HIPS = 0.25
 /** How long she takes from where she was let go to the edge, in seconds. */
 const SIT_DOWN = 0.5
-/** Another window over her seat for this many checks in a row, and she falls. One that only passes by does nothing. */
+/** Another window over her seat for this many checks in a row, and she falls, see `checkSeat`. One that only passes by does nothing. */
 const COVERED_CHECKS = 3
 
 /**
@@ -297,7 +297,12 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     moveTo(at.x - place.x + glide.x * way, at.y - place.y + glide.y * way)
   }
 
-  /** Looks for what no event of the window tells: whether another one lies over her seat, or the window over her. */
+  /**
+   * Looks for what no event of the window tells: whether another one lies over her seat, or the window over her.
+   *
+   * Another window hides her along with her seat, and she waits behind it. Where she would show over it, sitting on
+   * nothing, she falls, as when she is pinned. She also falls behind an app in full screen, which may stay for long.
+   */
   function checkSeat() {
     stayOnSeat()
     const place = bodyBounds?.seat
@@ -305,7 +310,10 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
     if (!seat || !place || !at || !seat.windows.isOnDesktop())
       return
     seat.windows.keepInFront(seat.id)
-    coveredChecks = isCovered(seat.windows.list(), seat.id, at.x, at.y, place) ? coveredChecks + 1 : 0
+    const covers = coversOf(seat.windows.list(), seat.id, at.x, at.y, place)
+    const nearest = covers.at(-1)
+    const waits = !nearest || (!window.isAlwaysOnTop() && !covers.some(({ fullscreen }) => fullscreen) && seat.windows.keepBehind(nearest.id, seat.id))
+    coveredChecks = waits ? 0 : coveredChecks + 1
     if (coveredChecks >= COVERED_CHECKS)
       slipOff()
   }

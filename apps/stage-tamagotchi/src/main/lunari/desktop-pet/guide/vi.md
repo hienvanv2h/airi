@@ -15,7 +15,7 @@ Lúc này các nút của AIRI được ẩn đi. Cần dùng thì click vào nh
 Giữ chuột vào tay, thân, đầu hoặc hông rồi kéo. Mỗi chỗ có phản ứng khác nhau, và nắm hông nhiều quá thì nhân vật sẽ bực.
 
 - Kéo bàn tay sang ngang: nhân vật đi theo bạn.
-- Đặt lên mép trên của một cửa sổ khác: nhân vật ngồi ở đó và đi theo cửa sổ. Phía trên phải đủ chỗ để ngồi. Cửa sổ đóng, thu nhỏ, phóng to hoặc bị che thì nhân vật rơi xuống.
+- Đặt lên mép trên của một cửa sổ khác: nhân vật ngồi ở đó và đi theo cửa sổ. Phía trên phải đủ chỗ để ngồi. Cửa sổ đóng, thu nhỏ hoặc phóng to thì nhân vật rơi xuống. Bị cửa sổ khác che thì nhân vật vẫn ngồi đợi phía sau, trừ khi AIRI đang ghim trên cùng hoặc app kia chạy toàn màn hình.
 - Vẩy chuột rồi thả: nhân vật bị ném đi. Ném mạnh quá thì ngã đau, phải chờ đứng dậy mới nắm lại được.
 
 Nhân vật to hay nhỏ quá thì chỉnh **Tỉ lệ**. Không muốn nhân vật rơi xuống thì tắt **Rơi khi thả**.

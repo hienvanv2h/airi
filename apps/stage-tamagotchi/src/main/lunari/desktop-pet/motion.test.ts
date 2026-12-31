@@ -273,7 +273,9 @@ describe('createPetMotion', () => {
     const seated = { ...body, seat: { x: 180, y: 340, headroom: 150, halfWidth: 45 } }
     let pet: ReturnType<typeof createPetMotion>
     let edge: { x: number, y: number, width: number, maximized: boolean } | undefined
-    let front: { id: number, bounds: Rectangle, maximized: boolean }[]
+    let front: { id: number, bounds: Rectangle, maximized: boolean, fullscreen?: boolean }[]
+    let pinned: boolean
+    const keepBehind = vi.fn(() => true)
     let onMove: () => void
     let onCheck: () => void
     const unfollow = vi.fn()
@@ -286,6 +288,7 @@ describe('createPetMotion', () => {
         return unfollow
       },
       keepInFront: vi.fn(),
+      keepBehind,
       isOnDesktop: () => true,
     }
 
@@ -304,9 +307,11 @@ describe('createPetMotion', () => {
       emit.mockClear()
       unfollow.mockClear()
       front = []
+      pinned = true
       edge = { x: 300, y: 400, width: 700, maximized: false }
       pet = createPetMotion({
         getBounds: () => bounds,
+        isAlwaysOnTop: () => pinned,
         isDestroyed: () => false,
         setBounds: (next: Rectangle) => { bounds = next },
       } as unknown as BrowserWindow, emit, undefined, () => edges)
@@ -346,7 +351,31 @@ describe('createPetMotion', () => {
       expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ thrown: true }))
     })
 
-    it('falls when another window stays over her seat, not when one passes', () => {
+    it('waits behind another window when she is not pinned, but not behind an app in full screen', () => {
+      putDown(500, 200)
+      pinned = false
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1536, height: 864 }, maximized: true }]
+      for (let i = 0; i < 9; i++)
+        onCheck()
+      expect(pet.state).toBe('seated')
+      expect(keepBehind).toHaveBeenLastCalledWith(8, 7)
+      front = [{ ...front[0], fullscreen: true }]
+      for (let i = 0; i < 3; i++)
+        onCheck()
+      expect(pet.state).toBe('falling')
+    })
+
+    it('falls when she cannot go behind the window over her seat', () => {
+      putDown(500, 200)
+      pinned = false
+      keepBehind.mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(false)
+      front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
+      for (let i = 0; i < 3; i++)
+        onCheck()
+      expect(pet.state).toBe('falling')
+    })
+
+    it('falls when she is pinned and another window stays over her seat, not when one passes', () => {
       putDown(500, 200)
       front = [{ id: 8, bounds: { x: 0, y: 0, width: 1500, height: 800 }, maximized: false }]
       onCheck()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { alongEdge, findSeat, hasRoomOver, isCovered } from './seat'
+import { alongEdge, coversOf, findSeat, hasRoomOver } from './seat'
 
 const area = { x: 0, y: 0, width: 1536, height: 816 }
 const sitter = { headroom: 150, halfWidth: 45 }
@@ -42,11 +42,15 @@ describe('findSeat', () => {
   })
 })
 
-describe('isCovered', () => {
+describe('coversOf', () => {
   it('counts only the windows in front of hers', () => {
     const [front, hers, back] = [window(1, 100, 200), window(2, 200, 300), window(3, 0, 0, 1500, 800)]
-    expect(isCovered([front, hers, back], 2, 400, 300, sitter)).toBe(true)
-    expect(isCovered([hers, front, back], 2, 400, 300, sitter)).toBe(false)
+    expect(coversOf([front, hers, back], 2, 400, 300, sitter)).toEqual([front])
+    expect(coversOf([back, front, hers], 2, 400, 300, sitter)).toEqual([back, front])
+    expect(coversOf([hers, front, back], 2, 400, 300, sitter)).toEqual([])
+    // Beside her, and a window that is gone.
+    expect(coversOf([window(1, 450, 200), hers], 2, 400, 300, sitter)).toEqual([])
+    expect(coversOf([front], 2, 400, 300, sitter)).toEqual([])
   })
 })
 
