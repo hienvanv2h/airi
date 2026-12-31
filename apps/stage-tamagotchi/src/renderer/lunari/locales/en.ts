@@ -37,10 +37,11 @@ export default {
       'open-error': 'Could not open the guide.',
     },
     'sections': {
-      size: 'Size and standing',
-      handling: 'Grab and throw',
-      reactions: 'Reactions',
-      bubble: 'Speech bubble',
+      'size': 'Size and standing',
+      'handling': 'Grab and throw',
+      'own-moves': 'On her own',
+      'reactions': 'Reactions',
+      'bubble': 'Speech bubble',
     },
     'gravity': {
       title: 'Fall when released',
@@ -49,6 +50,14 @@ export default {
     'sit-on-windows': {
       title: 'Sit on windows',
       description: 'Put her down on the top edge of a window of another app and she sits there, as long as there is room over it. Windows only.',
+    },
+    'walk': {
+      title: 'Walk along the taskbar',
+      description: 'Now and then she walks a short way, at a random moment within the range. She stays while she sits, while you hold her and while the AI replies.',
+      never: 'Off',
+      rare: 'Rarely (every 5–10 minutes)',
+      normal: 'Sometimes (every 2–4 minutes)',
+      often: 'Often (every 30–90 seconds)',
     },
     'scale': {
       title: 'Scale',

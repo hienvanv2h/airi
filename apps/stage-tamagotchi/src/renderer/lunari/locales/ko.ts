@@ -34,10 +34,11 @@ export default {
       'open-error': '가이드를 열 수 없습니다.',
     },
     'sections': {
-      size: '크기와 서는 위치',
-      handling: '잡기와 던지기',
-      reactions: '반응',
-      bubble: '말풍선',
+      'size': '크기와 서는 위치',
+      'handling': '잡기와 던지기',
+      'own-moves': '스스로 하는 행동',
+      'reactions': '반응',
+      'bubble': '말풍선',
     },
     'gravity': {
       title: '놓으면 떨어지기',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: '창 위에 앉기',
       description: '다른 앱 창의 위쪽 가장자리에 내려놓으면, 위에 공간이 충분할 때 그곳에 앉습니다. Windows 전용입니다.',
+    },
+    'walk': {
+      title: '작업 표시줄 위 걷기',
+      description: '가끔 선택한 간격 안의 임의의 순간에 짧은 거리를 걷습니다. 앉아 있거나 잡혀 있을 때, AI가 답하는 동안에는 걷지 않습니다.',
+      never: '끄기',
+      rare: '가끔 (5~10분마다)',
+      normal: '보통 (2~4분마다)',
+      often: '자주 (30~90초마다)',
     },
     'scale': {
       title: '배율',

@@ -97,11 +97,16 @@ export interface DesktopPetBodyBounds {
 export interface DesktopPetWalk {
   /** How fast the foot that carries her goes back under her, in DIP per second. */
   speed: number
-  /** In DIP. */
+  /** The range of a short walk, in DIP. Now and then she goes farther, up to the edge of the screen. */
   shortest: number
   longest: number
   /** How long the motion of her legs takes to come in and to go, in seconds. */
   eases: number
+}
+
+export interface DesktopPetStopWalk {
+  /** Another motion took her legs: she stops within so many seconds, not as slowly as by herself. */
+  within?: number
 }
 
 /** The size of the window in companion mode, in DIP. */
@@ -147,7 +152,7 @@ export const desktopPetGrabEnd = defineInvokeEventa<void, DesktopPetRelease>('ev
 /** Sends her for a walk along the floor. False when she cannot: she does not stand on it, or has no room. */
 export const desktopPetWalk = defineInvokeEventa<boolean, DesktopPetWalk>('eventa:invoke:lunari:desktop-pet:walk')
 /** Has her stop where she is, if she walks. */
-export const desktopPetStopWalk = defineInvokeEventa<void>('eventa:invoke:lunari:desktop-pet:walk-stop')
+export const desktopPetStopWalk = defineInvokeEventa<void, DesktopPetStopWalk>('eventa:invoke:lunari:desktop-pet:walk-stop')
 export const desktopPetSetBodyBounds = defineInvokeEventa<void, DesktopPetBodyBounds>('eventa:invoke:lunari:desktop-pet:body-bounds')
 /** Resizes the window for companion mode, and remembers its size and place from before, once. */
 export const desktopPetEnterCompanion = defineInvokeEventa<void, DesktopPetCompanionSize>('eventa:invoke:lunari:desktop-pet:companion-enter')

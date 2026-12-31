@@ -15,8 +15,6 @@ export type PetChannelMessage
    * a landing.
    */
     | { type: 'preview-line', packId: string, line?: PackLine, look?: PackLook, trigger?: ReactionTrigger }
-  /** She goes for a walk now, if she stands and has room. */
-    | { type: 'walk' }
   /** The editor asks for the faces of the model on stage. */
     | { type: 'faces-request' }
   /**

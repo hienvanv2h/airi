@@ -1,8 +1,8 @@
 import type { BrowserWindow, Display, Rectangle } from 'electron'
 
-import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange, DesktopPetWalk } from '../../../shared/lunari/desktop-pet'
+import type { DesktopPetArm, DesktopPetBodyBounds, DesktopPetFlight, DesktopPetGrabPoint, DesktopPetRelease, DesktopPetStateChange, DesktopPetStopWalk, DesktopPetWalk } from '../../../shared/lunari/desktop-pet'
 import type { PetArena, PetBody } from './physics'
-import type { WalkPlan } from './walk'
+import type { WalkPlan, WalkStride } from './walk'
 import type { EdgePoint, WindowEdges } from './window-edges'
 
 import { screen } from 'electron'
@@ -10,7 +10,7 @@ import { screen } from 'electron'
 import { leadAlong, liftsHer } from './arm-lead'
 import { createVelocityTracker, isThrow, releaseBody, stepBody, timeToFloor } from './physics'
 import { alongEdge, findSeat, hasRoomOver, isCovered } from './seat'
-import { planWalk, walked } from './walk'
+import { planWalk, stride } from './walk'
 
 const TICK_MS = 16
 /**
@@ -68,8 +68,11 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   /** How far off her place she still is while she sits down, and how much of the way is left, 1 to 0. */
   let glide = { x: 0, y: 0, left: 0 }
   let coveredChecks = 0
-  /** The walk under way: where the window was, for how long she walks, and when she begins to stop, in seconds. */
-  let walk: WalkPlan & { from: number, speed: number, eases: number, seconds: number, slowsAt: number, stops: boolean } | undefined
+  /**
+   * The walk under way. `from` is where the window was. She was `asked` to stop, or stops already and takes `stopsIn`
+   * seconds from full speed.
+   */
+  let walk: WalkPlan & WalkStride & { from: number, speed: number, eases: number, asked: boolean, stopsIn?: number } | undefined
 
   /** The box of her body in the window. Before the renderer reports it, the whole window. */
   function bodyInWindow(): DesktopPetBodyBounds {
@@ -324,14 +327,22 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
   function stepWalk(dt: number) {
     if (!walk || standingOn === undefined)
       return
-    walk.seconds += dt
-    if (!walk.stops && walk.seconds >= walk.slowsAt) {
-      walk.stops = true
-      emit({ state: 'walking', walk: { way: walk.way, stops: true } })
-    }
-    moveTo(walk.from + walk.way * walked(walk.seconds, walk.speed, walk.eases, walk.slowsAt), standingOn - feetInWindow().y)
-    if (walk.seconds >= walk.slowsAt + walk.eases)
+    // Her first steps she still makes when asked to stop: the motion of her legs comes in, and cannot go yet.
+    if (walk.stopsIn === undefined && walk.pace === 1 && (walk.asked || walk.gone + walk.speed * dt > walk.distance - walk.speed * walk.eases / 2))
+      slowDown(walk.eases)
+    Object.assign(walk, stride(walk, dt, walk.speed, walk.stopsIn === undefined ? walk.eases : -walk.stopsIn))
+    moveTo(walk.from + walk.way * walk.gone, standingOn - feetInWindow().y)
+    if (walk.stopsIn !== undefined && walk.pace === 0)
       endWalk()
+  }
+
+  function slowDown(within: number) {
+    if (!walk)
+      return
+    const stopsAlready = walk.stopsIn !== undefined
+    walk.stopsIn = within
+    if (!stopsAlready)
+      emit({ state: 'walking', walk: { way: walk.way, stops: true } })
   }
 
   /** She stands where she is now, in the middle of a step or not. */
@@ -510,16 +521,19 @@ export function createPetMotion(window: BrowserWindow, emit: (change: DesktopPet
         return false
       rememberSize(bounds)
       standingOn = area.y + area.height
-      walk = { ...plan, from: bounds.x, speed, eases, seconds: 0, slowsAt: plan.distance / speed, stops: false }
+      walk = { ...plan, from: bounds.x, speed, eases, gone: 0, pace: 0, asked: false }
       setState({ state: 'walking', walk: { way: plan.way, stops: false } })
       startLoop()
       return true
     },
 
-    /** She slows down now and stands. Her first steps she still makes: a motion that comes in cannot go yet. */
-    stopWalk() {
-      if (walk && !walk.stops)
-        walk.slowsAt = Math.max(walk.eases, walk.seconds)
+    /** She slows down now and stands; at once and faster than she would by herself when `within` says so. */
+    stopWalk({ within }: DesktopPetStopWalk = {}) {
+      if (!walk)
+        return
+      walk.asked = true
+      if (within !== undefined && within > 0 && within < (walk.stopsIn ?? walk.eases))
+        slowDown(within)
     },
 
     /** Her pose moved the point she is held by. The window makes up for it at once, as the frame that shows it is due. */

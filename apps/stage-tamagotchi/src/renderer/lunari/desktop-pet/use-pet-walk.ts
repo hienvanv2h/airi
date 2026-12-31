@@ -21,11 +21,13 @@ import { createWalkGait } from './walk-gait'
 type Stage = InstanceType<typeof ThreeScene>
 
 export const WALK_RULES = {
-  /** How far she goes, in meters of the model. */
+  /** How far she goes on a short walk, in meters of the model. The main process also sends her farther, as it knows the room. */
   shortest: 1,
   longest: 4,
   /** How long her legs take to begin and to stop, and she to turn, in seconds. */
   eases: 0.8,
+  /** Another motion that takes her legs has them after this long, in seconds, and she stands by then. */
+  givesWayIn: 0.35,
   /** Caught by a hand, she stops walking this fast, in seconds. */
   caughtIn: 0.25,
   /** How far she turns to the side, in radians, and how much of that her head turns back to the viewer. */
@@ -59,6 +61,9 @@ export function usePetWalk(options: PetWalkOptions) {
   /** The side she walks to now, 1 for right, or 0; and how far she is turned to it, -1 to 1. */
   let way = 0
   let turned = 0
+  /** The main process moves the window for a walk, also while she slows down. */
+  let moves = false
+  let gaveWay = false
   let written: { node: Object3D, before: Quaternion, after: Quaternion }[] = []
 
   function letGo(fade: number) {
@@ -101,6 +106,8 @@ export function usePetWalk(options: PetWalkOptions) {
    */
   function onFrame(vrm: VRM, stands: boolean, dt: number) {
     if (vrm !== model) {
+      if (moves)
+        giveWay()
       model = vrm
       gait = undefined
       cannot = false
@@ -115,8 +122,8 @@ export function usePetWalk(options: PetWalkOptions) {
         makeGait(vrm)
     }
     // Another motion took her legs, as when she thinks of a reply: the window must not go on without them.
-    if (way && stage?.currentMotion !== CLIP)
-      stop()
+    if (moves && !gaveWay && (way ? stage?.currentMotion !== CLIP : stage?.motionMode === 'hold'))
+      giveWay()
     const step = dt / WALK_RULES.eases
     turned += Math.min(step, Math.max(-step, way - turned))
   }
@@ -155,16 +162,30 @@ export function usePetWalk(options: PetWalkOptions) {
       })
   }
 
-  function stop() {
+  function stop(within?: number) {
+    if (moves)
+      void invokeStop({ within }).catch(error => log.withError(error).warn('could not stop her walk'))
+  }
+
+  function giveWay() {
+    gaveWay = true
+    stop(WALK_RULES.givesWayIn)
+  }
+
+  /** Ends the motion of a walk, as the module goes off. */
+  function dispose() {
     if (way)
-      void invokeStop().catch(error => log.withError(error).warn('could not stop her walk'))
+      letGo(WALK_RULES.caughtIn)
+    turned = 0
   }
 
   /** The main process changed what moves her. */
   function onStateChanged({ state, walk }: DesktopPetStateChange) {
+    moves = state === 'walking'
     if (state === 'walking' && walk && !walk.stops) {
       const { eases } = WALK_RULES
       way = walk.way
+      gaveWay = false
       if (gait)
         options.stage()?.addMotionClip(CLIP, gait.clip, { loop: true, fade: eases })
       options.stage()?.holdMotion([CLIP], TAG, eases)
@@ -182,7 +203,8 @@ export function usePetWalk(options: PetWalkOptions) {
     onFrame,
     lookBack,
     start,
-    stop,
+    stop: () => stop(),
+    dispose,
     onStateChanged,
     /** How far she is turned to a side, in radians: positive to the right of the screen. */
     get turn() {

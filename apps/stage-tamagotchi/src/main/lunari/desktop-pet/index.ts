@@ -127,8 +127,8 @@ export function setupDesktopPet(context: ReturnType<typeof createContext>['conte
     motionOf(options)?.grabEnd(release)
   })
   defineInvokeHandler(context, desktopPetWalk, (walk, options) => motionOf(options)?.walk(walk) ?? false)
-  defineInvokeHandler(context, desktopPetStopWalk, (_, options) => {
-    motionOf(options)?.stopWalk()
+  defineInvokeHandler(context, desktopPetStopWalk, (stop, options) => {
+    motionOf(options)?.stopWalk(stop)
   })
 
   const guide = createGuide(url => shell.openExternal(url))

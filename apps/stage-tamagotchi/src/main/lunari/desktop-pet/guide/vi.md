@@ -20,6 +20,10 @@ Giữ chuột vào tay, thân, đầu hoặc hông rồi kéo. Mỗi chỗ có p
 
 Nhân vật to hay nhỏ quá thì chỉnh **Tỉ lệ**. Không muốn nhân vật rơi xuống thì tắt **Rơi khi thả**.
 
+## Tự đi lại
+
+Thỉnh thoảng nhân vật tự đi trên taskbar, có khi vài bước, có khi tới tận mép màn hình. Đi thường xuyên hơn hay tắt hẳn thì chỉnh **Đi lại trên taskbar**. Không muốn vướng chỗ đang làm việc thì kéo nhân vật ra chỗ khác, hoặc đặt lên một cửa sổ: đang ngồi thì nhân vật không tự đi.
+
 ## Soạn câu thoại
 
 Câu thoại nằm trong *gói kịch bản*. Gói có sẵn không sửa được, nên hãy tạo bản của mình:

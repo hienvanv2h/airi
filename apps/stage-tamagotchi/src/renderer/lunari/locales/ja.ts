@@ -34,10 +34,11 @@ export default {
       'open-error': 'ガイドを開けませんでした。',
     },
     'sections': {
-      size: '大きさと立ち位置',
-      handling: 'つかむ・投げる',
-      reactions: 'リアクション',
-      bubble: '吹き出し',
+      'size': '大きさと立ち位置',
+      'handling': 'つかむ・投げる',
+      'own-moves': '自分からの行動',
+      'reactions': 'リアクション',
+      'bubble': '吹き出し',
     },
     'gravity': {
       title: '離すと落ちる',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: 'ウィンドウに座る',
       description: '他のアプリのウィンドウの上端に置くと、上に十分な空きがあればそこに座ります。Windows のみ。',
+    },
+    'walk': {
+      title: 'タスクバーの上を歩く',
+      description: 'ときどき、選んだ間隔の中のランダムなタイミングで少しだけ歩きます。座っているとき、つかまれているとき、AI が返答しているときは歩きません。',
+      never: 'オフ',
+      rare: '少なめ（5〜10 分ごと）',
+      normal: 'ふつう（2〜4 分ごと）',
+      often: '多め（30〜90 秒ごと）',
     },
     'scale': {
       title: 'スケール',

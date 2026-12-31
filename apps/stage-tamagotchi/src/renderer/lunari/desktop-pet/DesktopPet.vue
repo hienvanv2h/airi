@@ -33,6 +33,7 @@ import SpeechBubble from './SpeechBubble.vue'
 
 import { desktopPetFlies, desktopPetGrabEnd, desktopPetGrabStart, desktopPetMoveGrab, desktopPetSetBodyBounds, desktopPetStateChanged } from '../../../shared/lunari/desktop-pet'
 import { lunariPointerHeld } from '../shared/pointer-hold'
+import { lunariStageUiHidden } from '../shared/stage-ui'
 import { attachBodyClearance } from './body-clearance'
 import { carryZoneOf, turnsBackBy } from './carry-pose'
 import { createPetColliders } from './colliders'
@@ -53,6 +54,7 @@ import { usePetVoice } from './use-pet-voice'
 import { usePetWalk } from './use-pet-walk'
 import { useScenarioPack } from './use-scenario-pack'
 import { useSpeechBubble } from './use-speech-bubble'
+import { createWalkSchedule } from './walk-schedule'
 
 const props = defineProps<{
   stage?: InstanceType<typeof WidgetStage>
@@ -155,6 +157,14 @@ const walk = usePetWalk({
 })
 // A reply comes: she stops and turns back to the user.
 watch(bubble.aiActive, active => active && walk.stop())
+// The islands move with the window, away from the pointer that goes for them.
+watch(lunariStageUiHidden, hidden => !hidden && walk.stop())
+const walkSchedule = createWalkSchedule()
+watch(settings.walkFrequency, (frequency) => {
+  walkSchedule.setFrequency(frequency)
+  if (frequency === 'never')
+    walk.stop()
+}, { immediate: true })
 const sway = usePetSway({ strength: settings.swayStrength, flight, walk })
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
@@ -241,10 +251,6 @@ function postFaces() {
 watch(() => JSON.stringify([modelFaces(), modelClips()]), postFaces)
 
 watch(petMessage, async (message) => {
-  if (message?.type === 'walk') {
-    await goForWalk()
-    return
-  }
   if (message?.type === 'faces-request') {
     postFaces()
     return
@@ -457,10 +463,14 @@ function heldArm(): DesktopPetArm | undefined {
   }
 }
 
-/** She goes for a walk, if she stands and nothing keeps her. */
+/** Whether something keeps her from a walk: a hand, a line, a reaction, her seat, or the user at the islands. */
+function isKept() {
+  return motionState !== 'idle' || !!hold || talking.value || flight.isDown || !lunariStageUiHidden.value || viewer.value?.motionMode === 'hold'
+}
+
 async function goForWalk() {
-  if (motionState === 'idle' && !hold && !talking.value && !flight.isDown)
-    log.log(`walk: ${await walk.start() ? 'she goes' : 'she stays'}`)
+  walkSchedule.next()
+  log.log(`walk: ${await walk.start() ? 'she goes' : 'she stays'}`)
 }
 
 const wind = new Vector3()
@@ -503,6 +513,9 @@ function onFrame(vrm: VRM) {
     keepUnderPointer(point, canvas, camera, dt)
   }
   walk.lookBack(vrm)
+  // A small move of hers, as a look around, ends first.
+  if (walkSchedule.update(dt, isKept()) && viewer.value?.motionMode === 'base')
+    void goForWalk()
   voice.onFrame()
   packMotions.setVrm(vrm)
   if (vrm !== currentVrm) {
@@ -704,6 +717,7 @@ const stopFlightEvents = eventa.value.on(desktopPetFlies, (event) => {
 onUnmounted(() => {
   stopStateEvents?.()
   stopFlightEvents?.()
+  walk.dispose()
   reactions.dispose()
   packMotions.dispose()
   viewer.value?.setVrmFrameHook(undefined)

@@ -34,10 +34,11 @@ export default {
       'open-error': 'No se pudo abrir la guía.',
     },
     'sections': {
-      size: 'Tamaño y posición',
-      handling: 'Agarrar y lanzar',
-      reactions: 'Reacciones',
-      bubble: 'Bocadillo de diálogo',
+      'size': 'Tamaño y posición',
+      'handling': 'Agarrar y lanzar',
+      'own-moves': 'Por su cuenta',
+      'reactions': 'Reacciones',
+      'bubble': 'Bocadillo de diálogo',
     },
     'gravity': {
       title: 'Caer al soltarla',
@@ -46,6 +47,14 @@ export default {
     'sit-on-windows': {
       title: 'Sentarse en las ventanas',
       description: 'Déjala sobre el borde superior de la ventana de otra aplicación y se sentará allí, si hay sitio encima. Solo en Windows.',
+    },
+    'walk': {
+      title: 'Pasear por la barra de tareas',
+      description: 'De vez en cuando camina un tramo corto, en un momento al azar dentro del intervalo. No camina mientras está sentada, mientras la sujetas ni mientras la IA responde.',
+      never: 'Desactivado',
+      rare: 'Poco (cada 5–10 minutos)',
+      normal: 'A veces (cada 2–4 minutos)',
+      often: 'A menudo (cada 30–90 segundos)',
     },
     'scale': {
       title: 'Escala',

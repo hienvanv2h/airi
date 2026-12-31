@@ -72,7 +72,7 @@ describe('createPetMotion', () => {
 
     beforeEach(() => {
       vi.useFakeTimers()
-      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      vi.spyOn(Math, 'random').mockReturnValue(0.4)
       emit.mockClear()
       bounds = { x: 0, y: 352, width: 360, height: 479 }
       pet = motion(emit)
@@ -94,19 +94,26 @@ describe('createPetMotion', () => {
       expect(bounds.y).toBe(352)
       vi.advanceTimersByTime(8000)
       expect(emit.mock.calls.slice(-2)).toEqual([[{ state: 'walking', walk: { way: 1, stops: true } }], [{ state: 'idle' }]])
-      expect(Math.abs(bounds.x - 445)).toBeLessThan(4)
+      expect(Math.abs(bounds.x - 394)).toBeLessThan(4)
       expect(bounds).toMatchObject({ y: 352, width: 360, height: 479 })
     })
 
-    it('stops before the edge of the screen', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    it('goes all the way to the edge of the screen, and not past it', () => {
+      const random = vi.spyOn(Math, 'random')
+      random.mockReturnValueOnce(0.999).mockReturnValueOnce(0.9)
       bounds.x = 950
-      // 326 to the edge at the right, and more than the longest walk to the left.
-      pet.walk({ ...wish, longest: 5000 })
+      pet.walk(wish)
       vi.advanceTimersByTime(20000)
       expect(pet.state).toBe('idle')
       expect(bounds.x + body.left).toBeGreaterThanOrEqual(0)
+      expect(bounds.x + body.left).toBeLessThan(5)
+
+      random.mockReturnValueOnce(0).mockReturnValueOnce(0.9)
+      pet.walk(wish)
+      vi.advanceTimersByTime(30000)
+      expect(pet.state).toBe('idle')
       expect(bounds.x + body.right).toBeLessThanOrEqual(workArea.width)
+      expect(bounds.x + body.right).toBeGreaterThan(workArea.width - 5)
     })
 
     it('stays when she has no room, or stands on no floor', () => {
@@ -126,6 +133,25 @@ describe('createPetMotion', () => {
       expect(pet.state).toBe('idle')
       expect(bounds.x - x).toBeGreaterThan(35)
       expect(bounds.x - x).toBeLessThan(48)
+    })
+
+    it('stops faster when another motion takes her legs, also while she slows down already', () => {
+      for (const [before, stops] of [[1500, 1], [300, 1], [1500, 2]]) {
+        pet.walk(wish)
+        vi.advanceTimersByTime(before)
+        if (stops === 2) {
+          pet.stopWalk()
+          vi.advanceTimersByTime(200)
+        }
+        const { x } = bounds
+        emit.mockClear()
+        pet.stopWalk({ within: 0.35 })
+        vi.advanceTimersByTime(400)
+        expect(pet.state).toBe('idle')
+        expect(emit).toHaveBeenCalledTimes(stops === 2 ? 1 : 2)
+        expect(bounds.x - x).toBeLessThan(20)
+        expect(bounds.x).toBeGreaterThanOrEqual(x)
+      }
     })
 
     it('ends with a grab', () => {

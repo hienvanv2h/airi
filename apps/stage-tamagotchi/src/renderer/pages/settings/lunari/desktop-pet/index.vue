@@ -2,6 +2,7 @@
 import type { PackSummary } from '../../../../../shared/lunari/desktop-pet-pack'
 import type { TurnBackSetting } from '../../../../lunari/desktop-pet/carry-pose'
 import type { LineLanguageSetting } from '../../../../lunari/desktop-pet/default-pack'
+import type { WalkFrequency } from '../../../../lunari/desktop-pet/walk-schedule'
 
 import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { DoubleCheckButton, FieldCheckbox, FieldRange, FieldSelect } from '@proj-airi/ui'
@@ -18,7 +19,7 @@ import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
 const { t, locale } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, sitOnWindows, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, sitOnWindows, walkFrequency, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 const listPacks = useElectronEventaInvoke(desktopPetPacksList)
 const packs = shallowRef<PackSummary[]>([])
@@ -50,6 +51,13 @@ const turnBackOptions = computed<{ label: string, value: TurnBackSetting }[]>(()
   { label: t('lunari.desktop-pet.turn-back.never'), value: 'never' },
   { label: t('lunari.desktop-pet.turn-back.body'), value: 'body' },
   { label: t('lunari.desktop-pet.turn-back.both'), value: 'both' },
+])
+
+const walkFrequencyOptions = computed<{ label: string, value: WalkFrequency }[]>(() => [
+  { label: t('lunari.desktop-pet.walk.never'), value: 'never' },
+  { label: t('lunari.desktop-pet.walk.rare'), value: 'rare' },
+  { label: t('lunari.desktop-pet.walk.normal'), value: 'normal' },
+  { label: t('lunari.desktop-pet.walk.often'), value: 'often' },
 ])
 
 const openGuidePage = useElectronEventaInvoke(desktopPetOpenGuide)
@@ -180,6 +188,17 @@ function formatMultiplier(value: number) {
           v-model="showZones"
           :label="t('lunari.desktop-pet.show-zones.title')"
           :description="t('lunari.desktop-pet.show-zones.description')"
+        />
+      </section>
+      <section :class="['flex flex-col gap-6']">
+        <h2 :class="['text-lg font-medium']">
+          {{ t('lunari.desktop-pet.sections.own-moves') }}
+        </h2>
+        <FieldSelect
+          v-model="walkFrequency"
+          :label="t('lunari.desktop-pet.walk.title')"
+          :description="t('lunari.desktop-pet.walk.description')"
+          :options="walkFrequencyOptions"
         />
       </section>
       <section :class="['flex flex-col gap-6']">
