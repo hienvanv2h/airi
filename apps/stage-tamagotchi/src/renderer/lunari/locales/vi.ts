@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Phím tắt hộp chat',
+    description: 'Đưa hộp chat lên trước dù đang ở ứng dụng nào; đang ở trong hộp chat nổi thì ẩn đi. Bấm vào phím tắt, rồi nhấn phím tắt mới. Nhấn Esc để hủy.',
+  },
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',
@@ -55,6 +59,14 @@ export default {
       rare: 'Ít (5–10 phút một lần)',
       normal: 'Vừa (2–4 phút một lần)',
       often: 'Nhiều (30–90 giây một lần)',
+    },
+    'seat-moves': {
+      title: 'Cử động khi ngồi',
+      description: 'Khi ngồi trên cửa sổ, thỉnh thoảng nhân vật nhìn quanh, đung đưa chân hoặc chống tay ngả ra sau, vào lúc ngẫu nhiên và lâu mau ngẫu nhiên. Không cử động khi AI đang trả lời.',
+      never: 'Tắt',
+      rare: 'Ít (1–2 phút một lần)',
+      normal: 'Vừa (20–50 giây một lần)',
+      often: 'Nhiều (6–18 giây một lần)',
     },
     'scale': {
       title: 'Tỉ lệ',

@@ -1,3 +1,5 @@
+import type { GlobalShortcutService } from '../services/electron/global-shortcut'
+import type { ChatWindowManager } from '../windows/chat'
 import type { LunariStartupOptions } from './startup-options'
 
 import { mkdir } from 'node:fs/promises'
@@ -8,8 +10,9 @@ import { defineInvokeHandler } from '@moeru/eventa'
 import { createContext } from '@moeru/eventa/adapters/electron/main'
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 
-import { lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreLowerWindow, lunariCoreOpenDataDir, lunariCoreSetDiscreteGpu, lunariCoreStartsBelow } from '../../shared/lunari/core'
+import { lunariCoreGetChatShortcut, lunariCoreGetDiscreteGpu, lunariCoreGetInfo, lunariCoreLowerWindow, lunariCoreOpenDataDir, lunariCoreSetChatShortcut, lunariCoreSetDiscreteGpu, lunariCoreStartsBelow } from '../../shared/lunari/core'
 import { requireMainFrameSender } from '../libs/electron/window-context'
+import { setupChatShortcut } from './chat-shortcut'
 import { setupDesktopPet } from './desktop-pet'
 
 /** The folder of lunari's own files, inside the app's user data. */
@@ -23,7 +26,7 @@ export function getLunariDataDir(): string {
  * Upstream code calls only this function, and `createLunariStartupOptions` before the app is ready. Each lunari module
  * registers its own services here.
  */
-export function setupLunariModules(startupOptions: LunariStartupOptions) {
+export function setupLunariModules(startupOptions: LunariStartupOptions, services: { chatWindow: ChatWindowManager, globalShortcut: GlobalShortcutService }) {
   const log = useLogg('lunari').useGlobalConfig()
 
   // A context without a window hears the IPC of every window and answers the sender, so both the settings window and
@@ -45,6 +48,10 @@ export function setupLunariModules(startupOptions: LunariStartupOptions) {
     startupOptions.setDiscreteGpu(enabled)
     return startupOptions.getDiscreteGpu()
   })
+
+  const chatShortcut = setupChatShortcut(services)
+  defineInvokeHandler(context, lunariCoreGetChatShortcut, () => chatShortcut.get())
+  defineInvokeHandler(context, lunariCoreSetChatShortcut, change => chatShortcut.set(change))
 
   defineInvokeHandler(context, lunariCoreStartsBelow, () => startupOptions.startBelow.isPending())
   defineInvokeHandler(context, lunariCoreLowerWindow, async (_, options) => {

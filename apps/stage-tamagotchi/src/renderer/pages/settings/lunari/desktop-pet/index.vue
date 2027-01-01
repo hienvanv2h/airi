@@ -19,7 +19,7 @@ import { useLunariModuleEnabled } from '../../../../lunari/shared/settings'
 
 const { t, locale } = useI18n()
 const enabled = useLunariModuleEnabled('desktop-pet')
-const { gravity, sitOnWindows, walkFrequency, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
+const { gravity, sitOnWindows, walkFrequency, seatMoveFrequency, throwStrength, swayStrength, turnBack, scale, footSink, speechBubble, reactionVolume, activePack, lineLanguage, bubbleAiReplies, showZones, reset } = useDesktopPetSettings()
 
 const listPacks = useElectronEventaInvoke(desktopPetPacksList)
 const packs = shallowRef<PackSummary[]>([])
@@ -58,6 +58,13 @@ const walkFrequencyOptions = computed<{ label: string, value: WalkFrequency }[]>
   { label: t('lunari.desktop-pet.walk.rare'), value: 'rare' },
   { label: t('lunari.desktop-pet.walk.normal'), value: 'normal' },
   { label: t('lunari.desktop-pet.walk.often'), value: 'often' },
+])
+
+const seatMoveOptions = computed<{ label: string, value: WalkFrequency }[]>(() => [
+  { label: t('lunari.desktop-pet.seat-moves.never'), value: 'never' },
+  { label: t('lunari.desktop-pet.seat-moves.rare'), value: 'rare' },
+  { label: t('lunari.desktop-pet.seat-moves.normal'), value: 'normal' },
+  { label: t('lunari.desktop-pet.seat-moves.often'), value: 'often' },
 ])
 
 const openGuidePage = useElectronEventaInvoke(desktopPetOpenGuide)
@@ -199,6 +206,12 @@ function formatMultiplier(value: number) {
           :label="t('lunari.desktop-pet.walk.title')"
           :description="t('lunari.desktop-pet.walk.description')"
           :options="walkFrequencyOptions"
+        />
+        <FieldSelect
+          v-model="seatMoveFrequency"
+          :label="t('lunari.desktop-pet.seat-moves.title')"
+          :description="t('lunari.desktop-pet.seat-moves.description')"
+          :options="seatMoveOptions"
         />
       </section>
       <section :class="['flex flex-col gap-6']">

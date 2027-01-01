@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: '聊天快捷鍵',
+    description: '在任何應用程式中都能把聊天帶到最前面；在懸浮聊天中則將其隱藏。點擊快捷鍵，然後按下新的快捷鍵。按 Esc 取消。',
+  },
   'desktop-pet': {
     'title': '桌面夥伴',
     'description': '抓住角色的手、肚子、頭或腰來拖動、丟出去，看她落在工作列上。',
@@ -55,6 +59,14 @@ export default {
       rare: '較少（每 5–10 分鐘）',
       normal: '適中（每 2–4 分鐘）',
       often: '較多（每 30–90 秒）',
+    },
+    'seat-moves': {
+      title: '坐著時的動作',
+      description: '坐在視窗上時，她偶爾會四處張望、晃動雙腿或雙手撐在身後，時機和時長都是隨機的。AI 正在回覆時不會動作。',
+      never: '關閉',
+      rare: '較少（每 1–2 分鐘）',
+      normal: '適中（每 20–50 秒）',
+      often: '較多（每 6–18 秒）',
     },
     'scale': {
       title: '縮放',

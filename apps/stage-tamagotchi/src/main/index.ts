@@ -627,8 +627,9 @@ app.whenReady().then(async () => {
   // #region lunari:core — the custom features of this fork, see src/main/lunari
   // injeca.start() builds every registered service, so lunari needs no consumer either.
   injeca.provide('lunari:modules', {
-    build: ({ on }) => {
-      const lunari = setupLunariModules(lunariStartupOptions)
+    dependsOn: { chatWindow, globalShortcut },
+    build: ({ on, dependsOn }) => {
+      const lunari = setupLunariModules(lunariStartupOptions, dependsOn)
       on('stop', () => lunari.dispose())
       return lunari
     },

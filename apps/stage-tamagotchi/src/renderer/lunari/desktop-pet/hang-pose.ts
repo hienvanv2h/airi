@@ -16,6 +16,7 @@ import { Euler, Line3, Quaternion, Vector2, Vector3 } from 'three'
 
 import { upperArmOut } from '../../../shared/lunari/desktop-pet'
 import { CARRY_ONLY, carryDangle, carryPoint, carryTurns, headBack, seatedLife } from './carry-pose'
+import { seatMoveOf } from './seat-moves'
 import { createSpring } from './sway'
 import { measureArm, thickness, trunkOf } from './trunk-surface'
 
@@ -813,7 +814,7 @@ export function createHangPose(vrm: VRM) {
       setCarry(carry, side?.to, side?.mirrored)
     }
     wayNext = side ? side.way : hangs ? 0 : wayNext
-    const sits = side?.to === 'perched'
+    const sits = side?.from === 'perched'
     satFor = sits ? satFor + dt : 0
     swingLowerArm(hangs && grip ? arm : undefined, legLag, dt)
     landed = hangs ? 0 : lead ? Math.min(1, landed + dt / LAND_SETTLE) : 1
@@ -857,6 +858,9 @@ export function createHangPose(vrm: VRM) {
       const life = sits ? seatedLife(name, satFor) : undefined
       if (life)
         layer.written.multiply(turn.setFromEuler(euler.set(life.nod * flip, 0, life.tilt * flip)))
+      const move = sits && side?.move ? seatMoveOf(side.move, name, side.mirrored ? 1 : -1) : undefined
+      if (move)
+        layer.written.multiply(turn.setFromEuler(euler.set(move.nod * flip, move.turn, move.tilt * flip)))
       if (layer.dangle && legLag) {
         axis.set(-Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(flip)
         if (layer.before)

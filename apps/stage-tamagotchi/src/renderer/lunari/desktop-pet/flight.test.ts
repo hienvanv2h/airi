@@ -180,6 +180,15 @@ describe('sitting on a window', () => {
     expect(flight.seat.share).toBe(1)
     expect(flight.turn).toBeCloseTo(FLIGHT_RULES.seatTurn, 2)
     expect(flight.lean).toBeCloseTo(0, 2)
+    // One move at a time, and each ends in the way she sits.
+    expect(flight.moveOnSeat('leans')).toBe(true)
+    expect(flight.moveOnSeat('looks')).toBe(false)
+    for (let i = 0; i < 180; i++)
+      flight.step(1 / 60)
+    expect(flight.seat.pose).toMatchObject({ from: 'perched', to: 'leansBack', way: 1, mirrored: true })
+    for (let i = 0; i < 60 * 8; i++)
+      flight.step(1 / 60)
+    expect(flight.seat.pose).toMatchObject({ to: 'perched', way: 0, move: undefined })
     // Taken off, she rises from her seat over a moment.
     flight.end()
     expect(flight.pose).toBeUndefined()

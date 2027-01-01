@@ -17,6 +17,7 @@ import type { PetBodyBox, PetColliderSet, PetGrabPoint } from './colliders'
 import type { HangPose } from './hang-pose'
 import type { PetChannelMessage } from './pet-channel'
 import type { ReactionTrigger } from './reactions'
+import type { SeatMoveKind } from './seat-moves'
 import type { CompanionIsland } from './use-companion-mode'
 import type { SaidLine } from './use-pet-reactions'
 import type { PreparedVoice } from './use-pet-voice'
@@ -42,6 +43,7 @@ import { attachHairFall } from './hair-fall'
 import { createHangPose } from './hang-pose'
 import { PET_CHANNEL } from './pet-channel'
 import { isBackOnFloor, pickLine } from './reactions'
+import { extraFor, lengthOf, nextSeatMove } from './seat-moves'
 import { useDesktopPetSettings } from './settings'
 import { attachSkirtCloth } from './skirt-cloth'
 import { useCompanionMode } from './use-companion-mode'
@@ -54,7 +56,7 @@ import { usePetVoice } from './use-pet-voice'
 import { usePetWalk } from './use-pet-walk'
 import { useScenarioPack } from './use-scenario-pack'
 import { useSpeechBubble } from './use-speech-bubble'
-import { createWalkSchedule } from './walk-schedule'
+import { createWalkSchedule, isAtRest, SEAT_QUIET, SEAT_WAITS } from './walk-schedule'
 
 const props = defineProps<{
   stage?: InstanceType<typeof WidgetStage>
@@ -168,6 +170,8 @@ watch(settings.walkFrequency, (frequency) => {
   if (frequency === 'never')
     walk.stop()
 }, { immediate: true })
+const seatSchedule = createWalkSchedule(Math.random, SEAT_WAITS, SEAT_QUIET)
+watch(settings.seatMoveFrequency, frequency => seatSchedule.setFrequency(frequency), { immediate: true })
 const sway = usePetSway({ strength: settings.swayStrength, flight, walk })
 let hangPose: HangPose | undefined
 /** She hangs in the pose of lunari: she was grabbed, and neither the line nor the pack brought a motion for it. */
@@ -339,7 +343,7 @@ function reportBodyBounds() {
   if (!camera || !canvas || !colliders)
     return
   const now = performance.now()
-  const interval = motionState === 'idle' || motionState === 'seated' ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
+  const interval = isAtRest(motionState) ? BOUNDS_INTERVAL_IDLE_MS : BOUNDS_INTERVAL_MOVING_MS
   if (lastBounds && now - lastBounds.at < interval)
     return
   const box = colliders.bounds(canvas, camera)
@@ -466,9 +470,22 @@ function heldArm(): DesktopPetArm | undefined {
   }
 }
 
-/** Whether something keeps her from a walk: a hand, a line, a reaction, her seat, or the user at the islands. */
+/** Whether something keeps her from acting by herself: a hand, a line, a reaction, or the user at the islands. */
 function isKept() {
-  return motionState !== 'idle' || !!hold || talking.value || flight.isDown || !lunariStageUiHidden.value || viewer.value?.motionMode === 'hold'
+  return !isAtRest(motionState) || !!hold || talking.value || flight.isDown || !lunariStageUiHidden.value || viewer.value?.motionMode === 'hold'
+}
+
+let lastSeatMove: SeatMoveKind | undefined
+
+/** She moves a little where she sits on a window. */
+function moveOnSeat() {
+  const kind = nextSeatMove(lastSeatMove)
+  const extra = extraFor(kind)
+  if (!flight.moveOnSeat(kind, extra))
+    return
+  lastSeatMove = kind
+  seatSchedule.next()
+  log.log(`on her seat: ${kind}, ${lengthOf({ kind, extra }).toFixed(1)} s`)
 }
 
 async function goForWalk() {
@@ -540,8 +557,13 @@ function onFrame(vrm: VRM) {
   }
   walk.lookBack(vrm)
   // A small move of hers, as a look around, ends first.
-  if (walkSchedule.update(dt, isKept()) && viewer.value?.motionMode === 'base')
+  const calm = viewer.value?.motionMode === 'base'
+  const sits = motionState === 'seated'
+  if (walkSchedule.update(dt, sits || isKept()) && calm)
     void goForWalk()
+  // The wait for the next one starts as the last one ends.
+  if (sits && !flight.seat.pose.move && seatSchedule.update(dt, isKept()) && calm)
+    moveOnSeat()
   voice.onFrame()
   packMotions.setVrm(vrm)
   if (vrm !== currentVrm) {

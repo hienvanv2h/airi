@@ -5,7 +5,7 @@
  * to 4 cm inside its cloth. Between them thighs and hands go straight through: in 29 % of the frames of the motion
  * library a leg did, measured with `vroid-stuffs\scripts\qa\skirt-sim\lab.mjs` on 2026-12-25, and in 3 % with this.
  */
-import type { Plane } from 'three'
+import type { Plane, Vector3 } from 'three'
 
 import type { StageVrm } from '../vrm-types'
 
@@ -14,7 +14,8 @@ import { readSkirtRig } from './rig'
 import { createSkirtCloth } from './solver'
 import { measureBody } from './surface'
 
-const known = new WeakSet<StageVrm>()
+/** The models seen so far, with the cloth of those that have a skirt. */
+const known = new WeakMap<StageVrm, ReturnType<typeof createSkirtCloth> | undefined>()
 
 /**
  * Takes over the skirt of a model, once. A model without a skirt on its hips is left alone, and other apps still get
@@ -31,7 +32,7 @@ const known = new WeakSet<StageVrm>()
 export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefined, lapOf?: () => number): boolean {
   if (known.has(vrm))
     return false
-  known.add(vrm)
+  known.set(vrm, undefined)
   const manager = vrm.springBoneManager
   if (!manager)
     return false
@@ -48,6 +49,7 @@ export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefin
     return false
   const arms = createArmClearance(vrm, rig, body)
   const cloth = createSkirtCloth(rig, body, groundOf, lapOf)
+  known.set(vrm, cloth)
 
   for (const joint of rig.joints)
     manager.deleteJoint(joint)
@@ -59,4 +61,9 @@ export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefin
     cloth.update(delta)
   }
   return true
+}
+
+/** How high her skirt lies at a place, in the world, see `topAt` in `solver.ts`; nothing where it does not reach. */
+export function skirtTop(vrm: StageVrm, point: Vector3, within: number): number | undefined {
+  return known.get(vrm)?.topAt(point, within)
 }

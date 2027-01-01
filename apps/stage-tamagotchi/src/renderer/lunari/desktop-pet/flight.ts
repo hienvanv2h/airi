@@ -10,7 +10,9 @@
  */
 import type { DesktopPetFlight } from '../../../shared/lunari/desktop-pet'
 import type { FallPose, SideMix } from './carry-pose'
+import type { SeatMove, SeatMoveKind } from './seat-moves'
 
+import { leaning as leansBy, lengthOf } from './seat-moves'
 import { createSpring } from './sway'
 
 const DEG = Math.PI / 180
@@ -167,6 +169,7 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
   let sitting: 1 | -1 | undefined
   let seated = 0
   let seat: SideMix = { from: 'perched', to: 'perched', way: 0 }
+  let move: SeatMove | undefined
 
   const keys = () => TUMBLES[tumble]
   const faces = () => tumble === 'back' ? -heading : heading
@@ -201,6 +204,13 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
       return
     leaning = lean.step(0, dt)
     turned = turn.step(FLIGHT_RULES.seatTurn * sitting, dt)
+    if (!move)
+      return
+    move = { ...move, time: move.time + dt }
+    if (move.time >= lengthOf(move))
+      move = undefined
+    const way = leansBy(move)
+    seat = { ...seat, to: way > 0 ? 'leansBack' : 'perched', way, move }
   }
 
   function stepFlight(dt: number) {
@@ -256,7 +266,21 @@ export function createFlight(straight: 'seat' | 'knees' = 'seat') {
     sit(side: 1 | -1) {
       end()
       sitting = side
+      move = undefined
       seat = { from: 'perched', to: 'perched', way: 0, mirrored: side > 0 }
+    },
+    /**
+     * She does something while she sits.
+     *
+     * @param kind - What she does.
+     * @param extra - How much longer than usual, see `extraFor`.
+     * @returns Whether she does: not before she has sat down, nor in the middle of another move.
+     */
+    moveOnSeat(kind: SeatMoveKind, extra = 0) {
+      if (!sitting || seated < 1 || move)
+        return false
+      move = { kind, time: 0, extra }
+      return true
     },
     /** She is in a hand, or falls off her seat. */
     end,

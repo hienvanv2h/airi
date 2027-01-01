@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Atajo del chat',
+    description: 'Trae el chat al frente desde cualquier aplicación; en el chat flotante, lo oculta. Haz clic en el atajo y pulsa uno nuevo. Pulsa Esc para cancelar.',
+  },
   'desktop-pet': {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',
@@ -55,6 +59,14 @@ export default {
       rare: 'Poco (cada 5–10 minutos)',
       normal: 'A veces (cada 2–4 minutos)',
       often: 'A menudo (cada 30–90 segundos)',
+    },
+    'seat-moves': {
+      title: 'Moverse mientras está sentada',
+      description: 'Sentada en una ventana, de vez en cuando mira alrededor, balancea las piernas o se apoya hacia atrás en las manos, en un momento y durante un tiempo al azar. No lo hace mientras la IA responde.',
+      never: 'Desactivado',
+      rare: 'Poco (cada 1–2 minutos)',
+      normal: 'A veces (cada 20–50 segundos)',
+      often: 'A menudo (cada 6–18 segundos)',
     },
     'scale': {
       title: 'Escala',

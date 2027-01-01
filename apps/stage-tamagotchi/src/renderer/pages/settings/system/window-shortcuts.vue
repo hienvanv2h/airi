@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import PushToTalkShortcut from '../../../components/settings/push-to-talk-shortcut.vue'
+import LunariChatShortcut from '../../../lunari/shared/LunariChatShortcut.vue'
 
 import {
   electronSpotlightShortcutGet,
@@ -134,6 +135,10 @@ onMounted(async () => {
       />
     </div>
   </section>
+
+  <!-- #region lunari:core — the shortcut that opens the chat -->
+  <LunariChatShortcut :class="['mt-4']" />
+  <!-- #endregion lunari:core -->
 
   <PushToTalkShortcut :class="['mt-4']" />
 </template>

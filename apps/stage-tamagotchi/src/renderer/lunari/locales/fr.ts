@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Raccourci du chat',
+    description: 'Affiche le chat au premier plan depuis n’importe quelle application ; dans le chat flottant, le masque. Cliquez sur le raccourci, puis appuyez sur le nouveau. Appuyez sur Échap pour annuler.',
+  },
   'desktop-pet': {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',
@@ -55,6 +59,14 @@ export default {
       rare: 'Rarement (toutes les 5 à 10 minutes)',
       normal: 'Parfois (toutes les 2 à 4 minutes)',
       often: 'Souvent (toutes les 30 à 90 secondes)',
+    },
+    'seat-moves': {
+      title: 'Bouger en position assise',
+      description: 'Assise sur une fenêtre, elle regarde parfois autour d’elle, balance les jambes ou s’appuie en arrière sur ses mains, à un moment et pour une durée choisis au hasard. Pas pendant que l’IA répond.',
+      never: 'Désactivé',
+      rare: 'Rarement (toutes les 1 à 2 minutes)',
+      normal: 'Parfois (toutes les 20 à 50 secondes)',
+      often: 'Souvent (toutes les 6 à 18 secondes)',
     },
     'scale': {
       title: 'Échelle',

@@ -28,6 +28,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Chat shortcut',
+    description: 'Brings the chat to the front from any app; in the floating chat, hides it. Click the shortcut, then press a new one. Press Esc to cancel.',
+  },
   'desktop-pet': {
     'title': 'Desktop companion',
     'description': 'Grab the character by a hand, the body, the head or the hips, throw her, and watch her land on the taskbar.',
@@ -58,6 +62,14 @@ export default {
       rare: 'Rarely (every 5–10 minutes)',
       normal: 'Sometimes (every 2–4 minutes)',
       often: 'Often (every 30–90 seconds)',
+    },
+    'seat-moves': {
+      title: 'Move while sitting',
+      description: 'On a window she now and then looks around, swings her legs or leans back on her hands, at a random moment and for a random time. Not while the AI replies.',
+      never: 'Off',
+      rare: 'Rarely (every 1–2 minutes)',
+      normal: 'Sometimes (every 20–50 seconds)',
+      often: 'Often (every 6–18 seconds)',
     },
     'scale': {
       title: 'Scale',
