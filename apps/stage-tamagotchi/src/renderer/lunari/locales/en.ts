@@ -28,6 +28,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Chat shortcut',
+    description: 'Brings the chat to the front from any app; in the floating chat, hides it. Click the shortcut, then press a new one. Press Esc to cancel.',
+  },
   'desktop-pet': {
     'title': 'Desktop companion',
     'description': 'Grab the character by a hand, the body, the head or the hips, throw her, and watch her land on the taskbar.',

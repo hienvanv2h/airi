@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: '聊天快捷鍵',
+    description: '在任何應用程式中都能把聊天帶到最前面；在懸浮聊天中則將其隱藏。點擊快捷鍵，然後按下新的快捷鍵。按 Esc 取消。',
+  },
   'desktop-pet': {
     'title': '桌面夥伴',
     'description': '抓住角色的手、肚子、頭或腰來拖動、丟出去，看她落在工作列上。',

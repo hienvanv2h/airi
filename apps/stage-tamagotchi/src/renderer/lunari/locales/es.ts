@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Atajo del chat',
+    description: 'Trae el chat al frente desde cualquier aplicación; en el chat flotante, lo oculta. Haz clic en el atajo y pulsa uno nuevo. Pulsa Esc para cancelar.',
+  },
   'desktop-pet': {
     'title': 'Compañera de escritorio',
     'description': 'Agarra al personaje por una mano, el vientre, la cabeza o la cadera, lánzalo y míralo aterrizar en la barra de tareas.',

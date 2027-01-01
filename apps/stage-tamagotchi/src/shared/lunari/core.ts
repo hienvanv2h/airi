@@ -5,6 +5,8 @@
  * a rebase on upstream touches as little as possible. Each module keeps its own contracts in `shared/lunari/<module>.ts`.
  */
 
+import type { ShortcutAccelerator, ShortcutFailureReason } from '@proj-airi/stage-shared/global-shortcut'
+
 import { defineInvokeEventa } from '@moeru/eventa'
 
 /** What the main process reports about lunari to its settings page. */
@@ -20,6 +22,21 @@ export interface LunariDiscreteGpu {
   needsRestart: boolean
 }
 
+/** The global shortcut that opens the full chat window. */
+export interface LunariChatShortcut {
+  enabled: boolean
+  accelerator: ShortcutAccelerator
+  /** It is on, but another app or another shortcut of AIRI holds the keys, so pressing them does nothing here. */
+  taken: boolean
+}
+
+/** What to change about the chat shortcut. What is absent stays. */
+export interface LunariChatShortcutChange {
+  enabled?: boolean
+  /** `null` goes back to the default keys. */
+  accelerator?: ShortcutAccelerator | null
+}
+
 export const lunariCoreGetInfo = defineInvokeEventa<LunariCoreInfo>('eventa:invoke:lunari:core:get-info')
 
 /** Creates the lunari data folder when it is missing, then opens it in the file manager. */
@@ -32,3 +49,7 @@ export const lunariCoreLowerWindow = defineInvokeEventa<void>('eventa:invoke:lun
 
 export const lunariCoreGetDiscreteGpu = defineInvokeEventa<LunariDiscreteGpu>('eventa:invoke:lunari:core:get-discrete-gpu')
 export const lunariCoreSetDiscreteGpu = defineInvokeEventa<LunariDiscreteGpu, { enabled: boolean }>('eventa:invoke:lunari:core:set-discrete-gpu')
+
+export const lunariCoreGetChatShortcut = defineInvokeEventa<LunariChatShortcut>('eventa:invoke:lunari:core:get-chat-shortcut')
+/** Answers with the shortcut as it is then. With `failure`, the new keys were refused and nothing changed. */
+export const lunariCoreSetChatShortcut = defineInvokeEventa<LunariChatShortcut & { failure?: ShortcutFailureReason }, LunariChatShortcutChange>('eventa:invoke:lunari:core:set-chat-shortcut')

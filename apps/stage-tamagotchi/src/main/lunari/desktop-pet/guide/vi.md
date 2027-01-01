@@ -8,7 +8,7 @@ Nhân vật bước ra khỏi khung AIRI và đứng trên taskbar. Bạn có th
 
 Vào **Cài đặt → Cài đặt Lunari**, bật **Nhân vật trên desktop**. Muốn chỉnh thêm thì bấm **Cấu hình** ngay bên dưới.
 
-Lúc này các nút của AIRI được ẩn đi. Cần dùng thì click vào nhân vật, nút sẽ hiện lại vài giây.
+Lúc này các nút của AIRI được ẩn đi. Cần dùng thì click vào nhân vật, nút sẽ hiện lại vài giây. Muốn mở hộp chat ngay thì bấm **Ctrl + Alt + C**, đổi phím ở **Cài đặt → Hệ thống → Phím tắt Windows**.
 
 ## Nắm và ném
 

@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Raccourci du chat',
+    description: 'Affiche le chat au premier plan depuis n’importe quelle application ; dans le chat flottant, le masque. Cliquez sur le raccourci, puis appuyez sur le nouveau. Appuyez sur Échap pour annuler.',
+  },
   'desktop-pet': {
     'title': 'Compagnon de bureau',
     'description': 'Attrapez le personnage par une main, le ventre, la tête ou les hanches, lancez-le et regardez-le atterrir sur la barre des tâches.',

@@ -8,7 +8,7 @@ The character steps out of the AIRI window and stands on your taskbar. You can g
 
 Go to **Settings → Lunari Settings** and turn on **Desktop companion**. To adjust it, click **Configure** right below.
 
-The AIRI buttons are hidden while it is on. Click the character to bring them back for a few seconds.
+The AIRI buttons are hidden while it is on. Click the character to bring them back for a few seconds. To open the chat right away, press **Ctrl + Alt + C**; change the keys under **Settings → System → Window Shortcuts**.
 
 ## Grab and throw
 

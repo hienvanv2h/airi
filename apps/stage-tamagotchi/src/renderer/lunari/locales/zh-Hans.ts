@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: '聊天快捷键',
+    description: '在任何应用中都能把聊天带到最前面；在悬浮聊天中则将其隐藏。点击快捷键，然后按下新的快捷键。按 Esc 取消。',
+  },
   'desktop-pet': {
     'title': '桌面伙伴',
     'description': '抓住角色的手、肚子、头或腰来拖动、扔出去，看她落在任务栏上。',

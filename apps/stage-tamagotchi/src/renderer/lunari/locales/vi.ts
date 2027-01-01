@@ -25,6 +25,10 @@ export default {
       },
     },
   },
+  'chat-shortcut': {
+    title: 'Phím tắt hộp chat',
+    description: 'Đưa hộp chat lên trước dù đang ở ứng dụng nào; đang ở trong hộp chat nổi thì ẩn đi. Bấm vào phím tắt, rồi nhấn phím tắt mới. Nhấn Esc để hủy.',
+  },
   'desktop-pet': {
     'title': 'Nhân vật trên desktop',
     'description': 'Nắm tay, bụng, đầu hoặc hông nhân vật để kéo, quăng đi và xem nhân vật đáp xuống taskbar.',

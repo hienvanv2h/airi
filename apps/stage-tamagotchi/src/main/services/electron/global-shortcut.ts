@@ -36,6 +36,9 @@ export interface RegisterMainShortcutParams {
 export interface GlobalShortcutService {
   registerWindow: (params: RegisterWindowParams) => void
   registerMainShortcut: (params: RegisterMainShortcutParams) => ShortcutRegistrationResult
+  // #region lunari:core — the chat shortcut can be turned off
+  unregisterMainShortcut: (id: string) => void
+  // #endregion lunari:core
   dispose: () => void
 }
 
@@ -190,6 +193,14 @@ export function setupGlobalShortcutService(): GlobalShortcutService {
     releaseEntry(id, entry)
   }
 
+  // #region lunari:core — the chat shortcut can be turned off
+  function unregisterMainShortcut(id: string): void {
+    const entry = active.get(id)
+    if (entry?.owner === 'main')
+      releaseEntry(id, entry)
+  }
+  // #endregion lunari:core
+
   // Renderer resets must not drop main-owned shortcuts such as Spotlight.
   function unregisterAll(includeMainOwned = false): void {
     for (const [id, entry] of active) {
@@ -254,5 +265,5 @@ export function setupGlobalShortcutService(): GlobalShortcutService {
 
   onAppBeforeQuit(() => dispose())
 
-  return { registerWindow, registerMainShortcut, dispose }
+  return { registerWindow, registerMainShortcut, unregisterMainShortcut, dispose }
 }
