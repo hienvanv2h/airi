@@ -20,9 +20,9 @@ Hold the mouse on a hand, the body, the head or the hips, then drag. Each spot g
 
 Too big or too small? Change **Scale**. If you don't want the character to fall, turn off **Fall when released**.
 
-## Walking around
+## Moving by itself
 
-Now and then the character walks along the taskbar, sometimes a few steps, sometimes all the way to the edge of the screen. Set how often with **Walk along the taskbar**, or turn it off there. If it gets in your way, drag it elsewhere or put it on a window: it never walks off while it sits.
+Now and then the character walks along the taskbar, sometimes a few steps, sometimes all the way to the edge of the screen. Set how often with **Walk along the taskbar**, or turn it off there. If it gets in your way, drag it elsewhere or put it on a window: it never walks off while it sits. There it looks around, swings its legs or leans back on its hands now and then; **Move while sitting** sets how often.
 
 ## Write your own lines
 

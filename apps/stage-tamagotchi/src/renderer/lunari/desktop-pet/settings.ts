@@ -12,6 +12,7 @@ export const DESKTOP_PET_DEFAULTS = {
   gravity: true,
   sitOnWindows: true,
   walkFrequency: 'normal' as WalkFrequency,
+  seatMoveFrequency: 'normal' as WalkFrequency,
   throwStrength: 1,
   scale: 1,
   footSink: 4.5,
@@ -37,6 +38,8 @@ export function useDesktopPetSettings() {
     sitOnWindows: useLocalStorage(key('sit-on-windows'), defaults.sitOnWindows),
     /** How often she walks along the taskbar by herself. */
     walkFrequency: useLocalStorage<WalkFrequency>(key('walk-frequency'), defaults.walkFrequency),
+    /** How often she looks around, swings her legs or leans back while she sits on a window. */
+    seatMoveFrequency: useLocalStorage<WalkFrequency>(key('seat-move-frequency'), defaults.seatMoveFrequency),
     /** Scales the speed of a throw. 0 never throws. */
     throwStrength: useLocalStorage(key('throw-strength'), defaults.throwStrength),
     /** The size of the companion against the real height of the model: at 1, a 1.6 m character stands 300 px tall. */

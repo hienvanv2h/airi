@@ -8,6 +8,7 @@
 import type { BoxGeometry, Mesh, Object3D } from 'three'
 
 import type { PetGrabPoint } from './colliders'
+import type { SeatMove } from './seat-moves'
 import type { StageVrmBoneName } from './vrm-types'
 
 import { Euler, Quaternion, Vector3 } from 'three'
@@ -31,7 +32,7 @@ export function carryZoneOf(zone: PetGrabPoint['zone'] | undefined): CarryZone |
  * The poses drawn from the side: carried by a zone, in flight after a throw, curled up as she hits an edge, and those of
  * a fall that hurts, from lying on her front or her back until she stands again.
  */
-export type SidePose = CarryZone | 'flight' | 'curled' | 'perched' | FallPose
+export type SidePose = CarryZone | 'flight' | 'curled' | 'perched' | 'leansBack' | FallPose
 export type FallPose = 'prone' | 'onHands' | 'braces' | 'holdsHead' | 'halfKneels' | 'supine' | 'sits' | 'folds' | 'flops' | 'sore' | 'stands'
 
 const DEG = Math.PI / 180
@@ -109,6 +110,19 @@ export const SHAPES: Record<SidePose, CarryShape> = {
     armDown: 74,
     elbow: [84, 84],
     shoulder: 6,
+  },
+  // Sitting there she leans back on her hands, her legs as they were. Only a little: farther back pulls up the hem of her skirt.
+  leansBack: {
+    trunk: { hips: -7, spine: -9, chest: -10, upperChest: -10, neck: -3, head: -1 },
+    upperLeg: [-84, -84],
+    lowerLeg: [2, 10],
+    legsApart: -7,
+    legsRoll: 10,
+    foot: [24, 28],
+    upperArm: [22, 22],
+    armDown: 70,
+    elbow: [8, 8],
+    shoulder: -4,
   },
   // The poses of a fall, for one that faces the left of the screen: her left side is the near one. `floor-contact.ts`
   // then puts what lies on the floor down on it, and her hands where they belong. Lying and on her hands these are
@@ -244,6 +258,7 @@ export const HEAD_BACK: Partial<Record<SidePose, Partial<Record<StageVrmBoneName
   flight: { neck: 0.15, head: 0.3 },
   curled: { neck: 0.15, head: 0.3 },
   perched: { neck: 0.25, head: 0.4 },
+  leansBack: { neck: 0.25, head: 0.4 },
   prone: { neck: 0.3, head: 0.42 },
   onHands: { neck: 0.25, head: 0.35 },
   braces: { neck: 0.2, head: 0.3 },
@@ -264,6 +279,8 @@ export interface SideMix {
   way: number
   /** She faces the right of the screen: the poses of a fall change sides, so that the same one is near. */
   mirrored?: boolean
+  /** What she does while she sits, over the pose. */
+  move?: SeatMove
 }
 
 /** How much of a turn to a side a bone of her neck takes back, between two poses. */
@@ -290,7 +307,11 @@ export interface CarriedBone {
 
 /** She sits for long: she breathes, looks about a little, and swings her feet. In degrees, and seconds for a round. */
 const SEATED_LIFE: Partial<Record<StageVrmBoneName, { nods?: readonly [by: number, every: number], tilts?: readonly [by: number, every: number], from?: number }>> = {
-  spine: { tilts: [0.8, 7.3] },
+  // Her weight goes slowly from one side to the other, and each thigh gives a little with its lower leg.
+  hips: { tilts: [-0.6, 7.3] },
+  spine: { tilts: [0.9, 7.3] },
+  leftUpperLeg: { nods: [0.7, 2.9] },
+  rightUpperLeg: { nods: [0.7, 2.9], from: 0.5 },
   chest: { nods: [0.9, 3.6] },
   neck: { nods: [-0.5, 3.6], tilts: [1.2, 9.1] },
   head: { nods: [1.2, 6.7], tilts: [2.2, 11.3] },

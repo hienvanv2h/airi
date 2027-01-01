@@ -197,6 +197,27 @@ describe('skirt cloth', () => {
     expect(depthInThigh(joints, nodes.rightUpperLeg)).toBeLessThan(0.005)
   })
 
+  it('says how high it lies on her lap, whatever her hands do, and nothing where it does not reach', () => {
+    const { vrm, nodes } = model()
+    const { cloth } = clothOf(vrm)
+    for (const side of ['left', 'right'] as const)
+      nodes[`${side}UpperLeg`].rotation.x = -Math.PI / 2
+    vrm.scene.updateMatrixWorld(true)
+    const lap = nodes.leftUpperLeg.getWorldPosition(new Vector3()).add(new Vector3(0, 0, 0.12))
+    expect(cloth.topAt(lap, 0.03)).toBeUndefined()
+    cloth.reset()
+    const top = cloth.topAt(lap, 0.03)!
+    expect(top).toBeGreaterThan(lap.y + 0.04)
+    expect(top).toBeLessThan(lap.y + 0.25)
+    expect(cloth.topAt(lap.clone().setY(5), 0.03)).toBeCloseTo(top)
+    expect(cloth.topAt(new Vector3(3, 0, 0), 0.03)).toBeUndefined()
+
+    nodes.leftHand.position.copy(nodes.leftHand.parent!.worldToLocal(lap.clone().setY(top - 0.02)))
+    vrm.scene.updateMatrixWorld(true)
+    cloth.reset()
+    expect(cloth.topAt(lap, 0.03)).toBeCloseTo(top)
+  })
+
   it('gives way to a hand from outside and holds still under it', () => {
     const { vrm, joints, nodes } = model()
     const { cloth } = clothOf(vrm)

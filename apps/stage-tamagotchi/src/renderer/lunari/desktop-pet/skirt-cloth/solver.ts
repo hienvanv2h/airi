@@ -48,6 +48,8 @@ export const SKIRT_CLOTH = {
   /** On her lap the cloth is not held up by its shape: it falls so much more, the more level it lies, in this many steps. */
   lapSag: 0.35,
   lapSteps: 6,
+  /** And so many as loose as it is near an arm: without them it would sink only once a hand is there, away from it. */
+  lapLoose: 8,
   /** The drape moves at most this much in a 60th of a second. */
   drapeSpeed: 0.03,
   /** The hips carry the cloth along above this speed (metres per second): it feels a sway, not a jump. */
@@ -102,6 +104,9 @@ function swingTurn(turn: Float64Array, ax: number, ay: number, az: number, bx: n
   turn[3] = w * tw - x * tx - y * ty - z * tz
 }
 
+/** Cloth counts as something to lie on from here: the cosine of its tilt. */
+const LOOKS_UP = 0.35
+
 /** Single pleats reach this much lower than the faces measured for the cloth, in meters. */
 const FLOOR_MARGIN = 0.012
 
@@ -138,6 +143,8 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
   const drape = new Float64Array(size)
   const lastDrape = new Float64Array(size)
   const undented = new Float64Array(size)
+  /** Whether the heights for `topAt` are those of this frame. */
+  let felt = false
   const dent = new Float64Array(size)
   const sheet = new Float64Array(size)
   const shown = new Float64Array(size)
@@ -579,13 +586,14 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
       settle(drape)
     }
 
-    const onLap = lap > 0 ? options.lapSteps : 0
+    const onLap = lap > 0 ? options.lapSteps + options.lapLoose : 0
     for (let step = 0; step < onLap; step++) {
-      keepShape(drape, options.shape)
+      keepShape(drape, step < options.lapSteps ? options.shape : options.shapeNearArms)
       settle(drape)
     }
 
     undented.set(drape)
+    felt = false
     findArms(drape)
     if (near.length > 0) {
       findContacts(drape)
@@ -761,5 +769,39 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
     remember(free)
   }
 
-  return { update, reset }
+  const topNormals = new Float64Array(normals.length)
+
+  /**
+   * How high the skirt lies at a place, as it would without her arms, so that a hand can come to rest on it.
+   *
+   * @param point - The place, in the world; its height does not count.
+   * @param within - Cloth so near to the line up through it counts, in meters.
+   * @returns The height in the world of the highest cloth that looks up there, as of the last frame; nothing where none does.
+   */
+  function topAt(point: Vector3, within: number) {
+    if (fresh)
+      return undefined
+    if (!felt) {
+      quadNormals(undented, chains.length, rows, topNormals)
+      felt = true
+    }
+    const at = v2.copy(point).applyMatrix4(toHips)
+    let highest = -Infinity
+    for (let i = 0; i < samples.count; i++) {
+      const q = quads[i]
+      const up = -(topNormals[q] * down.x + topNormals[q + 1] * down.y + topNormals[q + 2] * down.z)
+      if (up < LOOKS_UP)
+        continue
+      const to = samplePoint(samples, i, undented, topNormals, outer[i], v1).sub(at)
+      const high = -to.dot(down)
+      if (to.lengthSq() - high * high >= within * within)
+        continue
+      // On the line itself the cloth is as high as its slope says, not as high as beside it.
+      const there = (topNormals[q] * to.x + topNormals[q + 1] * to.y + topNormals[q + 2] * to.z) / up
+      highest = Math.max(highest, there)
+    }
+    return highest === -Infinity ? undefined : at.addScaledVector(down, -highest).applyMatrix4(lastHips).y
+  }
+
+  return { update, reset, topAt }
 }

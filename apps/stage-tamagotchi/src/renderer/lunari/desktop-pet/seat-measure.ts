@@ -4,9 +4,7 @@ import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 import { Vector3 } from 'three'
 
 import { carryTurns } from './carry-pose'
-
-/** The edge of the window crosses her this far under her hip joints, as a part of their height as she stands. */
-const UNDER_HIPS = 0.09
+import { UNDER_HIPS } from './floor-contact'
 
 /** How she sits, in meters of the model over her soles. */
 export interface SeatMeasure {

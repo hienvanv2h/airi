@@ -11,10 +11,13 @@ import type { StageVrmBoneName, StageVrm as VRM } from './vrm-types'
 
 import { Matrix4, Quaternion, Vector3 } from 'three'
 
+import { findRoom, restHands } from './body-clearance'
 import { HANDS } from './floor'
+import { skirtTop } from './skirt-cloth'
+import { measureArm, trunkOf } from './trunk-surface'
 
-type HandGoal = 'floor' | 'head' | 'seat' | 'knee' | 'lap'
-const HAND_GOALS = ['floor', 'head', 'seat', 'knee', 'lap'] as const satisfies readonly HandGoal[]
+type HandGoal = 'floor' | 'head' | 'seat' | 'knee' | 'lap' | 'edge'
+const HAND_GOALS = ['floor', 'head', 'seat', 'knee', 'lap', 'edge'] as const satisfies readonly HandGoal[]
 /** For the near side and the far one. */
 type Sides<T> = readonly [near: T, far: T]
 
@@ -29,13 +32,16 @@ interface Rest {
   leg?: Sides<boolean>
   shin?: Sides<boolean>
   hands?: Sides<HandGoal | undefined>
+  /** She sits on an edge, and her legs hang over it: they never move the rest of her. */
+  hangs?: boolean
   /** She props herself up on her hands: her elbows bend back along her sides, not out before her. */
   props?: boolean
 }
 
 const BOTH = [true, true] as const
 const RESTS: Partial<Record<SidePose, Rest>> = {
-  perched: { hands: ['lap', 'lap'] },
+  perched: { hangs: true, hands: ['lap', 'lap'] },
+  leansBack: { hangs: true, hands: ['edge', 'edge'] },
   prone: { trunk: true, head: true, thigh: BOTH, shin: BOTH, hands: ['floor', 'floor'] },
   onHands: { shin: BOTH, hands: ['floor', 'floor'], props: true },
   braces: { shin: BOTH, hands: ['floor', 'floor'], props: true },
@@ -67,15 +73,48 @@ const RAISE = 0.02
 /** The knee is about so thick. */
 const KNEE = 0.06
 /**
- * The hands on her lap: how far to the knee, over the bone of the thigh, to the middle, and how much turned that way.
- * They lie higher by a part of how far her thigh and what she wears on it reach forward: a long skirt folds there.
+ * The hands on her lap: how far to the knee, over the bone of the thigh, to the middle, how much turned that way,
+ * and how far the joints of the hand are over a skirt.
+ * Where her skirt is cloth they lie on it, see `feelLap`. Elsewhere they lie higher by a part of how far her thigh and
+ * what she wears on it reach forward: a long skirt folds there.
  */
-export const ON_LAP = { along: 0.6, over: 0.07, onClothes: 0.29, inward: 0.03, turned: 0.8 } as const
+export const ON_LAP = { along: 0.6, over: 0.07, onClothes: 0.29, inward: 0.03, turned: 0.8, onSkirt: 0.002 } as const
 /** The least and the most that counts for that, in meters. */
 const LAP_DEPTH = [0.05, 0.16] as const
+/** A joint of a hand feels for her skirt so near to it, in meters. */
+const FEELS_WITHIN = 0.018
+/** Half as thick as the hand is from the wrist to the knuckles, and as a finger is, in meters: one hand lies on the other. */
+export const THICK = { palm: 0.012, finger: 0.009 }
+/** How steep a hand lies there at most, along the fingers and across them. */
+const STEEPEST = [0.6, 0.4] as const
+/**
+ * Her hands on her lap are a pair: the near one lies on the other, always in the same way, so they move as one.
+ *
+ * How much the fingers of the two cross, in radians; where the palm of the upper hand is over that of the lower one, in
+ * meters along the fingers of the lower one, away from her, and back along its own fingers; how much a wide cuff between them gives. The upper hand comes down
+ * later and goes up sooner, by `waits` of the way, and from above, by `lift` in meters.
+ */
+export const PAIR = { crossed: 1.15, along: -0.01, ahead: 0, back: -0.02, cuffGives: 0.032, waits: 0.3, lift: 0.14 }
+/** How much each joint of the fingers bends there, in degrees from the knuckle to the tip, for the lower and the upper hand. */
+export const FINGERS_BEND = { lower: [10, 16, 10], upper: [16, 24, 14] }
+/** How much its thumb turns to the fingers and then under the palm, in degrees. */
+export const THUMB = { inward: [10, 20], under: [50, 0] }
+/** The steepest that the upper hand lies on the lower one, along its fingers and across them. */
+const PAIR_STEEPEST = [0.8, 0.5] as const
+/** Both lie so far ahead that her sleeves have room before her belly: at most, and how fast they go there, in meters and seconds. */
+const MOST_AHEAD = 0.08
+const GOES_AHEAD = 0.15
+/** How fast it follows the cloth, in seconds. Where the cloth comes up, it gives way under the hand until then. */
+const FOLLOWS = 0.3
 /** They come down only once her skirt has fallen on her thighs, or it would lie over them: after this long, and so slowly, in seconds. */
 const LAP_AFTER = 0.45
 const LAP_EASE = 0.5
+/**
+ * The hands on the edge she sits on, as she leans back: how far under her hip joints it is, as a part of their height as
+ * she stands, how far to her side and behind her, and where the fingers point: to her side and back, in meters.
+ */
+export const UNDER_HIPS = 0.09
+export const ON_EDGE = { out: 0.25, back: 0.19, fingers: [0.8, -0.35], bulge: 0.08 }
 /** The hand that lies on her head or where she fell rubs it: so far, and so many times a second. */
 const RUB = 0.02
 const RUB_RATE = 1.5
@@ -98,6 +137,29 @@ const ON_HER = {
 
 /** Where the elbow of an arm that props her up points: a little to her side, a little up, and back. */
 const ELBOW_BACK = [0.35, 0.25, -1] as const
+
+const UP = new Vector3(0, 1, 0)
+
+/** Undoes the ease of a pose that comes and goes, 0 to 1: with another ease on top of it a hand would dart. */
+function evenly(eased: number) {
+  return 0.5 - Math.sin(Math.asin(1 - 2 * Math.min(1, Math.max(0, eased))) / 3)
+}
+
+/** The plane nearest to points: how much its third number rises with each of the first two. */
+function slopeOf(points: [number, number, number][]): [number, number] {
+  const middle = [0, 1, 2].map(i => points.reduce((sum, point) => sum + point[i], 0) / points.length)
+  let [aa, ab, bb, ah, bh] = [0, 0, 0, 0, 0]
+  for (const point of points) {
+    const [a, b, h] = point.map((value, i) => value - middle[i])
+    aa += a * a
+    ab += a * b
+    bb += b * b
+    ah += a * h
+    bh += b * h
+  }
+  const by = aa * bb - ab * ab
+  return by < 1e-10 ? [0, 0] : [(ah * bb - bh * ab) / by, (bh * aa - ah * ab) / by]
+}
 
 /** All of her but her arms: the hands come down to the floor, she does not come up to them. */
 const BODY = ['hips', 'spine', 'chest', 'upperChest', 'head', ...(['left', 'right'] as const).flatMap(side => (['UpperLeg', 'LowerLeg', 'Foot', 'Toes'] as const).map(part => `${side}${part}` as const))] as const satisfies readonly StageVrmBoneName[]
@@ -131,6 +193,9 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
   let time = 0
   /** How long she has sat with her hands bound for her lap, in seconds. */
   let seated = 0
+  /** How high her hips are as she sits, from the first time: `measureSeat` puts her in the pose as she comes on stage. */
+  let perched: number | undefined
+  const edge = UNDER_HIPS * (vrm.humanoid?.normalizedRestPose?.hips?.position?.[1] ?? 0.9)
 
   const axis = new Vector3()
   const joint = new Vector3()
@@ -185,8 +250,196 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
   const bodyTurn = new Quaternion()
   const matrix = new Matrix4()
   const none = new Quaternion()
+  const underPalm = new Quaternion()
+  const along = new Vector3()
+  const flat = new Vector3()
+  const feels = new Vector3()
   /** How much her elbows bend back now, 0 to 1. */
   let props = 0
+  /** The length of this frame, in seconds. */
+  let lastStep = 0
+
+  /** How a hand lies on her skirt: how much higher than on her bare lap, and how steep along the fingers and across them. */
+  interface OnCloth { higher: number, along: number, across: number }
+  const onCloth: Record<'left' | 'right', OnCloth | undefined> = { left: undefined, right: undefined }
+  /** A part of a hand between two joints, and half its thickness. */
+  interface HandPart { from: Vector3, to: Vector3, thick: number }
+  /** How the upper hand lies on the lower one, in the space of the lower one: its palm, its fingers and its back. */
+  interface Pair { palm: Vector3, fingers: Vector3, back: Vector3 }
+  const pairs: { left?: Pair, right?: Pair } = {}
+  /** The lower hand of this frame, once it lies on her lap, and how the upper one lies on it. */
+  let liesOn: { hand: Object3D, pair: Pair } | undefined
+  /** How far ahead both hands are for the room of her sleeves, and how much is missing in this frame, in meters of the stage. */
+  let movedAhead = 0
+  /** Whether the hands on her lap keep their place, for she moves about: then her skirt gives way under them. */
+  let still = false
+  /** How far the upper hand is up on its way over the other one, 0 to 1. */
+  let passes = 0
+  let tooClose = 0
+  const fingerBones = (side: 'left' | 'right') => [
+    ...(['Index', 'Middle', 'Ring', 'Little'] as const).map(finger => (['Proximal', 'Intermediate', 'Distal'] as const).map(part => node(`${side}${finger}${part}`))),
+    // A thumb has no middle joint.
+    (['Proximal', 'Distal'] as const).map(part => node(`${side}Thumb${part}`)),
+  ].map(bones => bones.filter(bone => bone !== undefined))
+
+  /** The parts of a hand in its own space: from the wrist to each finger, and along it to its tip. */
+  function partsOf(side: 'left' | 'right'): HandPart[] {
+    const hand = node(`${side}Hand`)!
+    return fingerBones(side).flatMap((bones) => {
+      const places = bones.map(bone => hand.worldToLocal(bone.getWorldPosition(new Vector3())))
+      if (places.length > 1)
+        places.push(places.at(-1)!.clone().multiplyScalar(1.8).addScaledVector(places.at(-2)!, -0.8))
+      return places.map((to, i) => ({ from: places[i - 1] ?? new Vector3(), to, thick: i ? THICK.finger : THICK.palm }))
+    })
+  }
+
+  /** How high a part of the upper hand has to be at a place not to go into the lower one. */
+  function overHand(beneath: HandPart[], at: Vector3, thick: number) {
+    let top = -Infinity
+    for (const part of beneath) {
+      along.subVectors(part.to, part.from)
+      const level = along.x * along.x + along.z * along.z
+      const way = level > 0 ? Math.min(1, Math.max(0, ((at.x - part.from.x) * along.x + (at.z - part.from.z) * along.z) / level)) : 0
+      const beside = (at.x - part.from.x - along.x * way) ** 2 + (at.z - part.from.z - along.z * way) ** 2
+      const room = thick + part.thick
+      if (beside < room * room)
+        // Over a finger that points down it has to be higher than over a level one for the same room.
+        top = Math.max(top, part.from.y + along.y * way + Math.sqrt((room * room - beside) * Math.min(3, 1 + along.y * along.y / Math.max(level, 1e-9))))
+    }
+    return top
+  }
+
+  /** Bends the fingers of a hand as they lie on her lap, by a share of the way from the pose. The thumb lies beside them. */
+  function bendFingers(side: 'left' | 'right', bend: readonly number[], share: number) {
+    const mirror = (side === 'left' ? 1 : -1) * flip
+    for (const [finger, bones] of fingerBones(side).entries()) {
+      for (const [i, bone] of bones.entries()) {
+        const kept = turned.get(bone) ?? { base: bone.quaternion.clone(), written: new Quaternion() }
+        turned.set(bone, kept)
+        // The last one is the thumb.
+        if (finger === 4)
+          by.setFromAxisAngle(UP, THUMB.inward[i] * (side === 'left' ? 1 : -1) * DEG).premultiply(underPalm.setFromAxisAngle(axis.set(flip, 0, 0), THUMB.under[i] * DEG))
+        else
+          by.setFromAxisAngle(axis.set(0, 0, -mirror), bend[i] * DEG)
+        bone.quaternion.slerp(by, share)
+        kept.written.copy(bone.quaternion)
+      }
+      bones[0]?.updateWorldMatrix(false, true)
+    }
+  }
+
+  /**
+   * Finds how the upper hand lies on the lower one: it turns until its palm and its fingers are as near to it as they
+   * get without going in. Their fingers are bent already. It is done once, for the lap is the same in every frame.
+   */
+  function pairOf(side: 'left' | 'right', palmLength: number): Pair {
+    const other = side === 'left' ? 'right' : 'left'
+    const mirror = (other === 'left' ? 1 : -1) * flip
+    const beneath = partsOf(other)
+    const points = partsOf(side).flatMap(({ from, to, thick }) =>
+      [0.25, 0.5, 0.75, 1].map(way => ({ place: from.clone().lerp(to, way).sub(before.set(-mirror * palmLength, 0, 0)), thick, cuff: false })))
+    // A wide cuff hangs over the hand as far as its palm, and lies on the lower hand first.
+    const cuff = palms[side] - PAIR.cuffGives
+    if (cuff > THICK.palm) {
+      for (const way of [0, 0.35, 0.7]) {
+        for (const beside of [-0.02, 0, 0.02])
+          points.push({ place: new Vector3(mirror * palmLength * (1 - way), 0, beside), thick: cuff, cuff: true })
+      }
+    }
+    // In the space of the lower hand: its x runs along the fingers, the thumb is toward her, its little finger away from her.
+    const level = new Vector3(mirror * Math.cos(PAIR.crossed), 0, -flip * Math.sin(PAIR.crossed))
+    const beside = new Vector3().crossVectors(level, UP)
+    const palmAt = new Vector3(mirror * (palmLength + PAIR.along), 0, -flip * PAIR.ahead).addScaledVector(level, -PAIR.back)
+    let best: Pair & { gap: number } | undefined
+    const at = new Vector3()
+    let nearest: [number, number] = [0, 0]
+    const tries = (middle: readonly [number, number], step: number) => {
+      for (let i = -4; i <= 4; i++) {
+        for (let j = -4; j <= 4; j++) {
+          const steep = Math.max(-PAIR_STEEPEST[0], Math.min(PAIR_STEEPEST[0], middle[0] + i * step))
+          const slant = Math.max(-PAIR_STEEPEST[1], Math.min(PAIR_STEEPEST[1], middle[1] + j * step))
+          const fingersTo = level.clone().setY(steep).normalize()
+          const back = level.clone().multiplyScalar(-steep).addScaledVector(beside, -slant).setY(1).normalize()
+          const x = fingersTo.clone().multiplyScalar(-mirror)
+          by.setFromRotationMatrix(matrix.makeBasis(x, back, new Vector3().crossVectors(x, back)))
+          const over = points.flatMap(({ place, thick, cuff }) => {
+            at.copy(place).applyQuaternion(by)
+            const top = overHand(beneath, feels.copy(palmAt).add(at), thick) - at.y
+            return top > -Infinity ? [{ top, cuff }] : []
+          })
+          const height = Math.max(...over.map(({ top }) => top))
+          const bare = over.filter(({ cuff }) => !cuff)
+          const gap = bare.reduce((sum, { top }) => sum + height - top, 0) / bare.length
+          if (bare.length > 0 && (!best || gap < best.gap)) {
+            best = { gap, palm: palmAt.clone().setY(height), fingers: fingersTo, back }
+            nearest = [steep, slant]
+          }
+        }
+      }
+    }
+    tries(nearest, 0.2)
+    tries(nearest, 0.05)
+    return best ?? { palm: palmAt, fingers: level, back: UP.clone() }
+  }
+
+  const trunk = trunkOf(vrm)
+  const arms = trunk && { left: measureArm(vrm, 'left'), right: measureArm(vrm, 'right') }
+
+  /**
+   * Lays the hand on her lap on the cloth that is really under it: as steep as the cloth is, along and across, and so high
+   * that no joint of it is in the cloth. Works on `goal`, `normal` and `fingers`.
+   */
+  function feelLap(side: 'left' | 'right', size: number, mirror: number, palmLength: number) {
+    // Places on the hand against the palm, in the space of the hand, whose x runs along the fingers.
+    const palmAt = new Vector3(palmLength * mirror / size, 0, 0)
+    const joints = [palmAt.clone().negate(), new Vector3(), ...partsOf(side).map(({ to }) => to.sub(palmAt))]
+    flat.copy(fingers).setY(0).normalize()
+    const beside = new Vector3().crossVectors(flat, UP)
+    const turnTo = (along: number, across: number) => {
+      fingers.copy(flat).setY(along).normalize()
+      normal.copy(flat).multiplyScalar(-along).addScaledVector(beside, -across).setY(1).normalize()
+      const x = fingers.clone().multiplyScalar(mirror)
+      return new Quaternion().setFromRotationMatrix(matrix.makeBasis(x, normal, new Vector3().crossVectors(x, normal)))
+    }
+    const feel = (turn: Quaternion) => joints.flatMap((place) => {
+      const at = place.clone().multiplyScalar(size).applyQuaternion(turn)
+      const top = skirtTop(vrm, feels.copy(goal).add(at), FEELS_WITHIN * size)
+      return top === undefined ? [] : [{ at, top }]
+    })
+
+    const was = onCloth[side]
+    // Her fingers bend a little, so it is the joints that come to lie along the cloth, not the back of the hand.
+    const found = still && was ? [] : feel(turnTo(0, 0))
+    if (found.length > 3) {
+      const slope = slopeOf(found.map(({ at, top }) => [at.dot(flat), at.dot(beside), top - at.y]))
+      const [along, across] = slope.map((by, i) => Math.min(STEEPEST[i], Math.max(-STEEPEST[i], by)))
+      const keep = was ? Math.exp(-lastStep / FOLLOWS) : 0
+      const now = { higher: 0, along: along + ((was?.along ?? 0) - along) * keep, across: across + ((was?.across ?? 0) - across) * keep }
+      const under = feel(turnTo(now.along, now.across))
+      const higher = Math.max(...(under.length > 0 ? under : found).map(({ at, top }) => top - goal.y - at.y)) + ON_LAP.onSkirt * size
+      now.higher = higher + ((was?.higher ?? higher) - higher) * keep
+      onCloth[side] = now
+    }
+    const now = onCloth[side]
+    if (!now)
+      return
+    turnTo(now.along, now.across)
+    goal.y += now.higher
+  }
+
+  /** Measures how much farther ahead the hand on its way to `goal` has to be for its sleeve to have room before her belly. */
+  function feelBelly(side: 'left' | 'right', size: number, palmLength: number) {
+    if (!trunk || !arms)
+      return
+    trunk.update()
+    const first = elbow.distanceTo(shoulder)
+    const second = wrist.distanceTo(elbow)
+    const was = goal.clone().addScaledVector(fingers, -palmLength)
+    const wristTo = was.clone()
+    const elbowTo = pole.clone().normalize().multiplyScalar(first).add(shoulder)
+    findRoom({ trunk, shape: arms[side], more: 0, scale: size, shoulder, elbowTo, wristTo, elbow, first, second })
+    tooClose = Math.max(tooClose, wristTo.sub(was).dot(before.set(0, 0, flip).applyQuaternion(bodyTurn).setY(0).normalize()))
+  }
 
   /** Where the palm goes for a goal, into `goal`, `goalTurn` and `pole`, all in the world. */
   function aimFor(kind: HandGoal, side: 'left' | 'right', size: number, length: number, palmLength: number) {
@@ -228,6 +481,16 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
       goal.addScaledVector(fingers, -0.05 * size).addScaledVector(normal, (KNEE + PALM) * size)
       pole.set(0.7 * mirror, -0.5, -0.4 * flip).applyQuaternion(bodyTurn)
     }
+    else if (kind === 'lap' && liesOn) {
+      const { hand, pair } = liesOn
+      hand.updateWorldMatrix(true, false)
+      hand.getWorldQuaternion(by)
+      goal.copy(pair.palm).applyMatrix4(hand.matrixWorld)
+      fingers.copy(pair.fingers).applyQuaternion(by)
+      normal.copy(pair.back).applyQuaternion(by)
+      pole.set(0.8 * mirror, -0.2, -0.7 * flip).applyQuaternion(bodyTurn)
+      feelBelly(side, size, palmLength)
+    }
     else if (kind === 'lap') {
       const [thigh, shin] = [node(`${side}UpperLeg`), node(`${side}LowerLeg`)]
       if (!thigh || !shin)
@@ -239,9 +502,22 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
       goal.sub(joint).multiplyScalar(ON_LAP.along).add(joint).addScaledVector(normal, (laps[side] + PALM) * size)
       // The hands lie toward each other over the hem of her skirt.
       across.set(-mirror, 0, 0).applyQuaternion(bodyTurn)
-      goal.addScaledVector(across, ON_LAP.inward * size)
+      goal.addScaledVector(across, ON_LAP.inward * size).addScaledVector(before.set(0, 0, flip).applyQuaternion(bodyTurn).setY(0).normalize(), movedAhead)
       fingers.addScaledVector(across, ON_LAP.turned).normalize()
       pole.set(0.8 * mirror, -0.2, -0.7 * flip).applyQuaternion(bodyTurn)
+      feelLap(side, size, mirror, palmLength)
+      feelBelly(side, size, palmLength)
+    }
+    else if (kind === 'edge') {
+      if (!hips)
+        return false
+      const ahead = to.set(0, 0, flip).applyQuaternion(bodyTurn).setY(0).normalize()
+      across.set(mirror, 0, 0).applyQuaternion(bodyTurn).setY(0).normalize()
+      goal.setFromMatrixPosition(hips.matrixWorld).addScaledVector(across, ON_EDGE.out * size).addScaledVector(ahead, -ON_EDGE.back * size)
+      goal.y += (PALM - edge) * size
+      normal.set(0, 1, 0)
+      fingers.copy(across).multiplyScalar(ON_EDGE.fingers[0]).addScaledVector(ahead, ON_EDGE.fingers[1])
+      pole.copy(across).multiplyScalar(0.3).addScaledVector(ahead, -1)
     }
     else {
       const part = node(kind === 'head' ? 'head' : 'hips')
@@ -293,6 +569,11 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
     }
     if (done <= 0)
       return
+    // Between her lap and the edge the hand goes round her hip, not through it.
+    wantedPalm.addScaledVector(before.set(out, 0, 0).applyQuaternion(bodyTurn), 4 * shares.lap * shares.edge * ON_EDGE.bulge * size)
+    // And it comes down on the other hand from above.
+    if (liesOn)
+      wantedPalm.y += passes * PAIR.lift * size
     to.copy(wantedPalm).addScaledVector(before.set(out, 0, 0).applyQuaternion(handTurn), -palmLength).sub(shoulder)
     const first = elbow.distanceTo(shoulder)
     const second = wrist.distanceTo(elbow)
@@ -368,7 +649,18 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
       // What carries her goes down first: her seat, or the knees she is on. Her shoes come after, however thick they are.
       const sits = share(rest => rest.trunk || rest.seat)
       const kneels = share(rest => rest.shin === BOTH && !rest.trunk)
-      lift(floor.lowest() * (laid - sits - kneels) + floor.lowest(['hips']) * sits + floor.lowest(['leftUpperLeg', 'rightUpperLeg']) * kneels)
+      const hangs = share(rest => rest.hangs)
+      lift(floor.lowest() * (laid - sits - kneels - hangs) + floor.lowest(['hips']) * sits + floor.lowest(['leftUpperLeg', 'rightUpperLeg']) * kneels)
+      if (hangs > 0) {
+        if (perched === undefined) {
+          lift(floor.lowest() * hangs)
+          perched = hips.position.y
+        }
+        else {
+          hips.position.y += (perched - hips.position.y) * hangs
+          hips.updateWorldMatrix(false, true)
+        }
+      }
       putDown('spine', ['chest', 'upperChest'], MOST.trunk, lies, dt)
       putDown('neck', ['head'], MOST.head, share(rest => rest.head), dt)
       for (const side of ['left', 'right'] as const) {
@@ -379,22 +671,59 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
         // The knee lies on the floor already, so only the foot says how far the lower leg turns.
         putDown(`${side}LowerLeg`, [`${side}Foot`, `${side}Toes`], MOST.shin, share(rest => rest.shin?.[i]), dt)
       }
-      lift(floor.lowest(BODY) * laid)
+      lift(floor.lowest(BODY) * (laid - hangs))
 
       hips.getWorldQuaternion(bodyTurn)
       props = laid > 0 ? share(rest => rest.props) / laid : 0
-      seated = share(rest => rest.hands?.includes('lap')) > 0 ? seated + dt : 0
+      seated = hangs > 0 ? seated + dt : 0
+      lastStep = dt
       const down = Math.min(1, Math.max(0, (seated - LAP_AFTER) / LAP_EASE))
       const near = mix.mirrored ? 'right' : 'left'
-      for (const side of ['left', 'right'] as const) {
+      const rests = { left: 0, right: 0 }
+      liesOn = undefined
+      still = mix.move !== undefined
+      tooClose = 0
+      if (hangs <= 0)
+        movedAhead = 0
+      // The far hand first: the near one lies on it.
+      for (const side of [near === 'left' ? 'right' : 'left', near] as const) {
         const i = side === near ? 0 : 1
         const shares = Object.fromEntries(HAND_GOALS.map(kind => [kind, share(rest => rest.hands?.[i] === kind)])) as Record<HandGoal, number>
         shares.lap *= down * down * (3 - 2 * down)
+        passes = 0
+        if (shares.lap > 0 && shares.edge > 0) {
+          // One after the other: the lower hand is the first to come to her lap and the last to leave it.
+          const both = shares.lap + shares.edge
+          const way = Math.min(1, Math.max(0, (evenly(shares.lap / both) - (side === near ? PAIR.waits : 0)) / (1 - PAIR.waits)))
+          shares.lap = both * way ** 3 * (way * (6 * way - 15) + 10)
+          passes = both * 16 * (way * (1 - way)) ** 2
+          shares.edge = both - shares.lap
+        }
+        if (shares.lap <= 0)
+          onCloth[side] = undefined
+        if (shares.lap > 0) {
+          const bend = side === near ? FINGERS_BEND.upper : FINGERS_BEND.lower
+          bendFingers(side, bend, Math.min(1, shares.lap))
+          rests[side] = Math.min(1, 2 * shares.lap)
+        }
         reach(side, shares, size)
+        if (side !== near && shares.lap > 0) {
+          if (!pairs[near]) {
+            const knuckle = node(`${near}MiddleProximal`)
+            bendFingers(near, FINGERS_BEND.upper, 1)
+            bendFingers(side, FINGERS_BEND.lower, 1)
+            pairs[near] = pairOf(near, knuckle ? knuckle.position.length() * 0.8 : 0.06)
+          }
+          liesOn = { hand: node(`${side}Hand`)!, pair: pairs[near]! }
+        }
         // The wrist bends only so far, so the fingers of a steep arm point into the floor; a wide sleeve hangs into it.
         const under = shares.floor > 0 ? raised[side] - floor.lowest([`${side}LowerArm`, ...HANDS[side]]) : 0
         raised[side] += (Math.min(MOST_RAISED * size, Math.max(0, under)) - raised[side]) * (1 - Math.exp(-dt / RAISE))
       }
+      // They keep their place while she moves about: then her elbows give way, see `body-clearance`.
+      if (!still)
+        movedAhead = Math.min(MOST_AHEAD * size, movedAhead + tooClose * (1 - Math.exp(-dt / GOES_AHEAD)))
+      restHands(vrm, rests)
     },
   }
 }

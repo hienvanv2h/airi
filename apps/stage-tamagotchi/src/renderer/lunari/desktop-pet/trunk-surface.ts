@@ -217,7 +217,7 @@ export function trunkOf(vrm: VRM): TrunkSurface | undefined {
 export function measureTrunk(vrm: VRM): TrunkSurface | undefined {
   const { humanoid, scene } = vrm
   const hips = humanoid?.getNormalizedBoneNode('hips')
-  const hipsRest = humanoid?.normalizedRestPose.hips?.position
+  const hipsRest = humanoid?.normalizedRestPose?.hips?.position
   if (!scene || !hips || !hipsRest)
     return undefined
   const hipsAt = new Vector3(hipsRest[0], hipsRest[1], hipsRest[2])

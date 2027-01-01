@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createWalkSchedule } from './walk-schedule'
+import { createWalkSchedule, isAtRest, SEAT_QUIET, SEAT_WAITS } from './walk-schedule'
 
 /** Runs frames of a tenth of a second until she may go. @returns After how many seconds, or undefined within an hour. */
 function waits(schedule: ReturnType<typeof createWalkSchedule>, busyFor = 0) {
@@ -9,6 +9,12 @@ function waits(schedule: ReturnType<typeof createWalkSchedule>, busyFor = 0) {
       return frame / 10
   }
 }
+
+describe('isAtRest', () => {
+  it('lets her act by herself as she stands or sits on a window, and in no other state', () => {
+    expect((['idle', 'grabbed', 'falling', 'seated', 'walking'] as const).filter(isAtRest)).toEqual(['idle', 'seated'])
+  })
+})
 
 describe('createWalkSchedule', () => {
   it('waits for a random time within the range of the frequency', () => {
@@ -21,6 +27,17 @@ describe('createWalkSchedule', () => {
         expect(waits(schedule)).toBeCloseTo(expected, 0)
       }
     }
+  })
+
+  it('has shorter waits for what she does on her seat', () => {
+    for (const frequency of ['rare', 'normal', 'often'] as const) {
+      const schedule = createWalkSchedule(() => 1, SEAT_WAITS, SEAT_QUIET)
+      schedule.setFrequency(frequency)
+      expect(waits(schedule)).toBeCloseTo(SEAT_WAITS[frequency][1], 0)
+    }
+    const schedule = createWalkSchedule(() => 0, SEAT_WAITS, SEAT_QUIET)
+    schedule.setFrequency('often')
+    expect(waits(schedule, 30)).toBeCloseTo(30 + SEAT_QUIET, 0)
   })
 
   it('never lets her go when it is off, and stops waiting once it is turned off', () => {

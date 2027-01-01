@@ -59,6 +59,14 @@ export default {
       normal: 'Sometimes (every 2–4 minutes)',
       often: 'Often (every 30–90 seconds)',
     },
+    'seat-moves': {
+      title: 'Move while sitting',
+      description: 'On a window she now and then looks around, swings her legs or leans back on her hands, at a random moment and for a random time. Not while the AI replies.',
+      never: 'Off',
+      rare: 'Rarely (every 1–2 minutes)',
+      normal: 'Sometimes (every 20–50 seconds)',
+      often: 'Often (every 6–18 seconds)',
+    },
     'scale': {
       title: 'Scale',
       description: 'Her size against the real height of the model. At 100 %, a 1.6 m character stands 300 px tall.',

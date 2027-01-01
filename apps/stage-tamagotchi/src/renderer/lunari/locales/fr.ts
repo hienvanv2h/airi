@@ -56,6 +56,14 @@ export default {
       normal: 'Parfois (toutes les 2 à 4 minutes)',
       often: 'Souvent (toutes les 30 à 90 secondes)',
     },
+    'seat-moves': {
+      title: 'Bouger en position assise',
+      description: 'Assise sur une fenêtre, elle regarde parfois autour d’elle, balance les jambes ou s’appuie en arrière sur ses mains, à un moment et pour une durée choisis au hasard. Pas pendant que l’IA répond.',
+      never: 'Désactivé',
+      rare: 'Rarement (toutes les 1 à 2 minutes)',
+      normal: 'Parfois (toutes les 20 à 50 secondes)',
+      often: 'Souvent (toutes les 6 à 18 secondes)',
+    },
     'scale': {
       title: 'Échelle',
       description: 'Sa taille selon la hauteur réelle du modèle. À 100 %, un personnage de 1,6 m mesure 300 px.',

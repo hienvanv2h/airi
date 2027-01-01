@@ -56,6 +56,14 @@ export default {
       normal: 'A veces (cada 2–4 minutos)',
       often: 'A menudo (cada 30–90 segundos)',
     },
+    'seat-moves': {
+      title: 'Moverse mientras está sentada',
+      description: 'Sentada en una ventana, de vez en cuando mira alrededor, balancea las piernas o se apoya hacia atrás en las manos, en un momento y durante un tiempo al azar. No lo hace mientras la IA responde.',
+      never: 'Desactivado',
+      rare: 'Poco (cada 1–2 minutos)',
+      normal: 'A veces (cada 20–50 segundos)',
+      often: 'A menudo (cada 6–18 segundos)',
+    },
     'scale': {
       title: 'Escala',
       description: 'Su tamaño según la altura real del modelo. Al 100 %, un personaje de 1,6 m mide 300 px.',

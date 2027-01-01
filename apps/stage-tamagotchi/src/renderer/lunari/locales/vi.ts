@@ -56,6 +56,14 @@ export default {
       normal: 'Vừa (2–4 phút một lần)',
       often: 'Nhiều (30–90 giây một lần)',
     },
+    'seat-moves': {
+      title: 'Cử động khi ngồi',
+      description: 'Khi ngồi trên cửa sổ, thỉnh thoảng nhân vật nhìn quanh, đung đưa chân hoặc chống tay ngả ra sau, vào lúc ngẫu nhiên và lâu mau ngẫu nhiên. Không cử động khi AI đang trả lời.',
+      never: 'Tắt',
+      rare: 'Ít (1–2 phút một lần)',
+      normal: 'Vừa (20–50 giây một lần)',
+      often: 'Nhiều (6–18 giây một lần)',
+    },
     'scale': {
       title: 'Tỉ lệ',
       description: 'Kích thước theo chiều cao thật của model. Ở 100 %, nhân vật cao 1,6 m sẽ cao 300 px.',

@@ -51,6 +51,7 @@ const LOWER = [0.25, 0.5, 0.75, 1] as const
 const HAND = ['MiddleProximal', 'MiddleIntermediate'] as const
 
 interface Arm {
+  side: 'left' | 'right'
   upper: Object3D
   lower: Object3D
   hand: Object3D
@@ -63,6 +64,89 @@ interface Arm {
   wristBy: Vector3
 }
 
+/** An arm on its way out of her: all in the world, `elbowTo` and `wristTo` are moved. `elbow` is where it bends to by default. */
+export interface ArmRoom {
+  trunk: Pick<TrunkSurface, 'gap' | 'outward'>
+  shape: ArmShape
+  /** How much more than usual it may sink in, in meters of the model. */
+  more: number
+  scale: number
+  shoulder: Vector3
+  elbowTo: Vector3
+  wristTo: Vector3
+  elbow: Vector3
+  /** The lengths of the upper and of the lower arm. */
+  first: number
+  second: number
+  /** How far the hand rests on something, 0 to 1: then the wrist stays, and the elbow alone makes room. */
+  rests?: number
+}
+
+const toward = new Vector3()
+const checked = new Vector3()
+const wayOut = new Vector3()
+
+/** Moves the elbow to the nearest place that both halves of the arm reach; the wrist stays, unless it is too far off. */
+function reachWith(shoulder: Vector3, elbowTo: Vector3, wristTo: Vector3, elbow: Vector3, first: number, second: number) {
+  const options = BODY_CLEARANCE
+  toward.copy(wristTo).sub(shoulder)
+  const length = Math.min((first + second) * options.stretched, Math.max((first + second) * options.folded, Math.abs(first - second) * 1.01, toward.length()))
+  toward.normalize()
+  wristTo.copy(shoulder).addScaledVector(toward, length)
+  const along = (first * first - second * second + length * length) / (2 * length)
+  elbowTo.sub(shoulder)
+  elbowTo.addScaledVector(toward, -elbowTo.dot(toward))
+  if (elbowTo.lengthSq() < 1e-10)
+    elbowTo.copy(elbow).sub(shoulder).projectOnPlane(toward)
+  elbowTo.setLength(Math.sqrt(Math.max(0, first * first - along * along))).addScaledVector(toward, along).add(shoulder)
+}
+
+/** Moves the elbow and the wrist until the sleeve lies on her. `hand` does the same for the hand and tells whether it touched. */
+export function findRoom(arm: ArmRoom, hand?: () => boolean) {
+  const options = BODY_CLEARANCE
+  const { trunk, shape, more, scale, shoulder, elbowTo, wristTo, rests = 0 } = arm
+  const depth = (room: number) => {
+    const missing = room - trunk.gap(checked, false)
+    if (missing > 0)
+      trunk.outward(checked, wayOut, false)
+    return missing
+  }
+  reachWith(shoulder, elbowTo, wristTo, arm.elbow, arm.first, arm.second)
+  for (let pass = 0; pass < options.passes; pass++) {
+    let touched = false
+    for (const way of UPPER) {
+      checked.lerpVectors(shoulder, elbowTo, way)
+      const missing = depth(thickness(shape.upper, way) - options.upperGive - more)
+      if (missing > 0) {
+        elbowTo.addScaledVector(wayOut, missing * scale / way)
+        touched = true
+      }
+    }
+    for (const way of LOWER) {
+      checked.lerpVectors(elbowTo, wristTo, way)
+      const missing = depth(thickness(shape.lower, way) - options.lowerGive - more)
+      if (missing > 0) {
+        const share = missing * scale / ((1 - way) ** 2 + way ** 2)
+        elbowTo.addScaledVector(wayOut, share * (1 - way))
+        wristTo.addScaledVector(wayOut, share * way * (1 - rests))
+        touched = true
+      }
+    }
+    if (hand?.())
+      touched = true
+    if (!touched)
+      break
+    reachWith(shoulder, elbowTo, wristTo, arm.elbow, arm.first, arm.second)
+  }
+}
+
+const resting = new WeakMap<StageVrm, Record<'left' | 'right', number>>()
+
+/** Says how far each hand rests on something in this frame, 0 to 1. */
+export function restHands(vrm: StageVrm, rests: Record<'left' | 'right', number>) {
+  resting.set(vrm, rests)
+}
+
 export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'gap' | 'outward' | 'update'>, ledOf: (side: 'left' | 'right') => number = () => 0) {
   const options = BODY_CLEARANCE
   const arms = (['left', 'right'] as const).flatMap((side): Arm[] => {
@@ -71,7 +155,7 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
     if (!upper || !lower || !hand)
       return []
     const fingers = HAND.map(bone).filter(node => !!node)
-    return [{ upper, lower, hand, fingers, shape: measureArm(vrm, side), led: () => ledOf(side), elbowBy: new Vector3(), wristBy: new Vector3() }]
+    return [{ side, upper, lower, hand, fingers, shape: measureArm(vrm, side), led: () => ledOf(side), elbowBy: new Vector3(), wristBy: new Vector3() }]
   })
 
   const shoulder = new Vector3()
@@ -90,6 +174,7 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
   const lowerTurn = new Quaternion()
   const twist = new Quaternion()
   const parent = new Quaternion()
+  const handTurn = new Quaternion()
 
   /** How deep `point` lies, with its way out in `push`; 0 when it is clear. */
   function depth(room: number) {
@@ -124,40 +209,10 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
     const keep = Math.exp(-dt / options.comeBack)
     elbowTo.copy(elbow).addScaledVector(arm.elbowBy, keep)
     wristTo.copy(wrist).addScaledVector(arm.wristBy, keep)
-    /** The elbow goes to the nearest place that both halves of the arm reach; the wrist stays. */
-    const straighten = () => {
-      to.copy(wristTo).sub(shoulder)
-      const length = Math.min((first + second) * options.stretched, Math.max((first + second) * options.folded, Math.abs(first - second) * 1.01, to.length()))
-      to.normalize()
-      wristTo.copy(shoulder).addScaledVector(to, length)
-      const along = (first * first - second * second + length * length) / (2 * length)
-      elbowTo.sub(shoulder)
-      elbowTo.addScaledVector(to, -elbowTo.dot(to))
-      if (elbowTo.lengthSq() < 1e-10)
-        elbowTo.copy(elbow).sub(shoulder).projectOnPlane(to)
-      elbowTo.setLength(Math.sqrt(Math.max(0, first * first - along * along))).addScaledVector(to, along).add(shoulder)
-    }
-    straighten()
-    for (let pass = 0; pass < options.passes; pass++) {
+    const straighten = () => reachWith(shoulder, elbowTo, wristTo, elbow, first, second)
+    const rests = resting.get(vrm)?.[arm.side] ?? 0
+    findRoom({ trunk, shape: arm.shape, more, scale, shoulder, elbowTo, wristTo, elbow, first, second, rests }, () => {
       let touched = false
-      for (const way of UPPER) {
-        point.lerpVectors(shoulder, elbowTo, way)
-        const missing = depth(thickness(arm.shape.upper, way) - options.upperGive - more)
-        if (missing > 0) {
-          elbowTo.addScaledVector(push, missing * scale / way)
-          touched = true
-        }
-      }
-      for (const way of LOWER) {
-        point.lerpVectors(elbowTo, wristTo, way)
-        const missing = depth(thickness(arm.shape.lower, way) - options.lowerGive - more)
-        if (missing > 0) {
-          const share = missing * scale / ((1 - way) ** 2 + way ** 2)
-          elbowTo.addScaledVector(push, share * (1 - way))
-          wristTo.addScaledVector(push, share * way)
-          touched = true
-        }
-      }
       from.copy(wrist).sub(elbow).divideScalar(second)
       to.copy(wristTo).sub(elbowTo).normalize()
       lowerTurn.setFromUnitVectors(from, to)
@@ -165,14 +220,12 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
         point.copy(fingerAt[i]).applyQuaternion(lowerTurn).add(wristTo)
         const missing = depth(options.hand - options.clipHandGive * posed)
         if (missing > 0) {
-          wristTo.addScaledVector(push, missing * scale)
+          wristTo.addScaledVector(push, missing * scale * (1 - rests))
           touched = true
         }
       }
-      if (!touched)
-        break
-      straighten()
-    }
+      return touched
+    })
     const farthest = options.farthest * scale
     const step = options.fastest * scale * dt
     for (const [by, now, next] of [[arm.elbowBy, elbow, elbowTo], [arm.wristBy, wrist, wristTo]] as const) {
@@ -199,9 +252,16 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
     from.copy(wrist).sub(elbow).applyQuaternion(upperTurn).normalize()
     to.copy(wristTo).sub(elbowTo).normalize()
     lowerTurn.setFromUnitVectors(from, to)
+    arm.hand.getWorldQuaternion(handTurn)
     turnBone(arm.upper, upperTurn)
     arm.upper.updateWorldMatrix(false, false)
     turnBone(arm.lower, lowerTurn)
+    if (rests > 0) {
+      // The hand lies as it did, however the lower arm turns.
+      arm.lower.updateWorldMatrix(false, false)
+      arm.lower.getWorldQuaternion(parent)
+      arm.hand.quaternion.slerp(parent.invert().multiply(handTurn), rests)
+    }
   }
 
   /** Moves the arms for a frame. The pose is on the raw bones already, and the next frame overwrites it. */
