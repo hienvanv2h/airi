@@ -17,6 +17,7 @@ import type {
 import type { InvocationAttribution } from '../computer-use/attribution'
 import type { GroundingSnapshotLike } from '../computer-use/auto-policy'
 import type { TerminalApprovalOptions } from './terminal-approval'
+import type { McpTransport } from './transport'
 
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -25,7 +26,6 @@ import { env, execPath, platform } from 'node:process'
 
 import { useLogg } from '@guiiai/logg'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { defineInvokeHandler } from '@moeru/eventa'
 import { errorMessageFrom } from '@moeru/std'
@@ -41,6 +41,7 @@ import {
   electronMcpOpenConfigFile,
   electronMcpReadConfigText,
   electronMcpTestServer,
+  electronMcpToolsChanged,
   electronMcpWriteConfigText,
 } from '../../../../shared/eventa'
 import { isHttpServerConfig, parseElectronMcpConfigText } from '../../../../shared/mcp-config'
@@ -52,9 +53,7 @@ import { consultAuto } from '../computer-use/auto-review'
 import { McpClient } from './client'
 import { bindTerminalApproval } from './terminal-approval'
 import { defaultBundledToolExposure } from './tool-exposure'
-
-/** A transport that the MCP client can drive. Both kinds expose `close`. */
-type McpTransport = StdioClientTransport | StreamableHTTPClientTransport
+import { createTransport } from './transport'
 
 /**
  * Picks the Computer Use executor that the current host can actually construct.
@@ -118,6 +117,7 @@ export interface McpManager {
   ensureConfigFile: () => Promise<{ path: string }>
   openConfigFile: () => Promise<{ path: string }>
   applyAndRestart: () => Promise<ElectronMcpApplyResult>
+  onToolsChanged: (listener: (serverName: string) => void) => () => void
   /** Returns the current catalog, or a descriptor from only the named server for an exact tool name. */
   listTools: (name?: string) => Promise<ElectronMcpToolDescriptor[]>
   /** Dispatches the exact tool name once. A failed reply does not prove the absence of effects. */
@@ -221,35 +221,6 @@ async function closeSession(session: McpServerSession) {
 }
 
 /**
- * Creates the transport for one server configuration.
- *
- * Use when:
- * - Starting a server from `mcp.json` or from a connection test
- *
- * Expects:
- * - `config` already passed the MCP config schema
- *
- * Returns:
- * - A stdio transport that spawns `config.command`, or a streamable HTTP
- *   transport that reaches `config.url` and sends `config.headers` on every request
- */
-function createTransport(config: ElectronMcpServerConfig): McpTransport {
-  if (isHttpServerConfig(config)) {
-    return new StreamableHTTPClientTransport(new URL(config.url), {
-      requestInit: { headers: config.headers },
-    })
-  }
-
-  return new StdioClientTransport({
-    command: config.command,
-    args: config.args ?? [],
-    env: config.env,
-    cwd: config.cwd,
-    stderr: 'pipe',
-  })
-}
-
-/**
  * Builds the runtime status row for one server.
  *
  * Use when:
@@ -292,8 +263,11 @@ function describeRuntime(
  */
 export function createMcpManager(terminalApproval?: TerminalApprovalOptions): McpManager {
   const log = useLogg('main/mcp').useGlobalConfig()
+  const toolsChangedListeners = new Set<(serverName: string) => void>()
   const sessions = new Map<string, McpServerSession>()
   const computerUseApprovals = new Map<string, ComputerUseApprovalOwner>()
+  // The desktop outlives a server connection. Reconnecting cannot confirm that a dispatched action stopped.
+  let desktopLease: 'busy' | 'unknown' | undefined
   let toolExposureOverrides: Record<string, NonNullable<ElectronMcpToolDescriptor['exposure']>> = {}
   const runtimeStatuses = new Map<string, ElectronMcpServerRuntimeStatus>()
   let updatedAt = Date.now()
@@ -352,11 +326,24 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
       ? { ...config, env: { ...config.env, ...(terminalNonce ? { [terminalControlNonceEnv]: terminalNonce } : {}), ...(computerUseNonce ? { [computerUseControlNonceEnv]: computerUseNonce } : {}) } }
       : config
     const transport = createTransport(controlledConfig)
+    const lifetime = new AbortController()
     const client = new McpClient({
       name: `proj-airi:stage-tamagotchi:mcp:${name}`,
       version: app.getVersion(),
+    }, {
+      listChanged: {
+        tools: {
+          autoRefresh: false,
+          onChanged: () => {
+            const isActiveSession = !lifetime.signal.aborted && sessions.get(name)?.client === client
+            if (!isActiveSession)
+              return
+            for (const listener of toolsChangedListeners)
+              listener(name)
+          },
+        },
+      },
     })
-    const lifetime = new AbortController()
 
     try {
       await client.connect(transport)
@@ -605,7 +592,7 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
       if (computerUseApprovals.has(pendingActionId))
         throw new Error('The Computer Use approval is already bound to another Chat request.')
       computerUseApprovals.set(pendingActionId, owner)
-      const mode = terminalApproval.actions.grantMode('computer_use', attribution.sessionId, senderWebContentsId)
+      const mode = terminalApproval.actions.modeForRequest('computer_use', requestId!, attribution.sessionId, senderWebContentsId)
       const fullSignal = mode === 'full' ? terminalApproval.actions.computerUseTurboSignal(attribution.sessionId, senderWebContentsId) : undefined
       const autoGrant = mode === 'auto' ? terminalApproval.actions.autoGrant('computer_use', attribution.sessionId, senderWebContentsId) : undefined
       const authorizationSignal = combineSignals(callSignal, fullSignal, autoGrant?.signal)
@@ -623,6 +610,16 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
           maxTotalTimeout: mcpRequestMaxTotalTimeoutMsec,
         })
       }
+      if (desktopLease) {
+        computerUseApprovals.delete(pendingActionId)
+        const reason = desktopLease === 'busy'
+          ? 'Another desktop action is awaiting approval or execution.'
+          : 'A previous desktop action has an unknown outcome. Check the desktop and restart AIRI before continuing.'
+        await reject().catch(() => {})
+        return failedBeforeDispatchResult(new Error(reason))
+      }
+      desktopLease = 'busy'
+      let settled = false
       try {
         if (mode === 'auto') {
           const contextRecord = normalized.structuredContent.context
@@ -665,6 +662,7 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
             decision,
             signal: autoGrant?.signal ?? AbortSignal.abort(),
             sessionId: attribution.sessionId,
+            turnId: attribution.turnId,
             cacheScope: `${attribution.turnId ?? ''}\0${pendingActionId}`,
             timeoutMs: terminalApproval.reviewTimeoutMs,
             cacheGet: key => terminalApproval.actions.cachedReview('computer_use', attribution.sessionId, senderWebContentsId, key),
@@ -747,7 +745,19 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
           timeout: mcpRequestMaxTotalTimeoutMsec,
           maxTotalTimeout: mcpRequestMaxTotalTimeoutMsec,
         })
-        return normalizeCallToolResult(executed)
+        const reply = normalizeCallToolResult(executed)
+        const result = reply.structuredContent
+        if (result?.pendingActionId !== undefined && result.pendingActionId !== pendingActionId)
+          throw new Error('The Computer Use reply belongs to another action.')
+        const execution = result?.execution
+        const outcomeUnresolved = execution !== null
+          && typeof execution === 'object'
+          && 'doNotReplay' in execution
+          && execution.doNotReplay === true
+        settled = typeof result?.status === 'string'
+          && ['executed', 'rejected', 'denied', 'cancelled', 'failed', 'ok', 'error', 'unavailable'].includes(result.status)
+          && !outcomeUnresolved
+        return reply
       }
       catch (error) {
         if (!privateRequestSent && sessions.get(serverName) === session)
@@ -771,6 +781,7 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
         throw error
       }
       finally {
+        desktopLease = dispatched && !settled ? 'unknown' : undefined
         if (computerUseApprovals.get(pendingActionId) === owner)
           computerUseApprovals.delete(pendingActionId)
       }
@@ -972,6 +983,10 @@ export function createMcpManager(terminalApproval?: TerminalApprovalOptions): Mc
     ensureConfigFile,
     openConfigFile,
     applyAndRestart,
+    onToolsChanged(listener) {
+      toolsChangedListeners.add(listener)
+      return () => toolsChangedListeners.delete(listener)
+    },
     listTools,
     callTool,
     stopAll,
@@ -1006,6 +1021,11 @@ export async function setupMcpManager(terminalApproval?: TerminalApprovalOptions
 }
 
 export function createMcpServersService(params: { context: ReturnType<typeof createContext>['context'], manager: McpManager }) {
+  const unsubscribe = params.manager.onToolsChanged((serverName) => {
+    void params.context.emit(electronMcpToolsChanged, { serverName })
+  })
+  params.context.signal.addEventListener('abort', unsubscribe, { once: true })
+
   defineInvokeHandler(params.context, electronMcpOpenConfigFile, async () => {
     return params.manager.openConfigFile()
   })

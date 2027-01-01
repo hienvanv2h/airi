@@ -1,15 +1,12 @@
 /**
- * Analyzes a voice into a lip sync track, faster than it plays: the wLipSync node of upstream runs in an
+ * Analyzes a voice into a lip sync track, faster than it plays: the wLipSync node runs in an
  * `OfflineAudioContext`, which stops every 1/60 s so each frame can be read. A six-second voice takes about 1.5 s.
  */
-import type { Profile, WLipSyncAudioNode } from '@proj-airi/model-driver-lipsync/shared/wlipsync'
-
 import type { LipsyncTrack } from './lipsync-track'
-
-import { createWLipSyncNode } from '@proj-airi/model-driver-lipsync/runtime/wlipsync'
-import { wlipsyncProfile } from '@proj-airi/model-driver-lipsync/shared/wlipsync'
+import type { Profile, WLipSyncAudioNode } from './wlipsync'
 
 import { TRACK_FPS, trackFromFrames } from './lipsync-track'
+import { createWLipSyncNode, wlipsyncProfile } from './wlipsync'
 
 // NOTICE:
 // wlipsync types its factory for an `AudioContext`, but the node it makes is an AudioWorkletNode, which takes any

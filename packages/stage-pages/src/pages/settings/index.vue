@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translateMetadata } from '@proj-airi/i18n'
 import { IconItem, RippleGrid, SettingsNeedsAttention, SettingsSearchField, SettingsSearchResults } from '@proj-airi/stage-ui/components'
 import { useRippleGridState } from '@proj-airi/stage-ui/composables/use-ripple-grid-state'
 import { useSettingsNeedsAttention } from '@proj-airi/stage-ui/composables/use-settings-needs-attention'
@@ -17,8 +18,8 @@ const settings = computed(() => {
     .filter(route => route.meta?.settingsEntry)
     .sort((a, b) => (Number(a.meta?.order ?? 0) - Number(b.meta?.order ?? 0)))
     .map(route => ({
-      title: route.meta?.titleKey ? t(route.meta.titleKey as string) : (route.meta?.title as string | undefined),
-      description: route.meta?.descriptionKey ? t(route.meta.descriptionKey as string) : (route.meta?.description as string | undefined) || '',
+      title: route.meta?.titleKey ? translateMetadata(t, route.meta.titleKey as string) : (route.meta?.title as string | undefined),
+      description: route.meta?.descriptionKey ? translateMetadata(t, route.meta.descriptionKey as string) : (route.meta?.description as string | undefined) || '',
       icon: route.meta?.icon as string | undefined,
       to: route.path,
     }))
@@ -31,7 +32,12 @@ const { items: needsAttention, dismiss: dismissNeedsAttention } = useSettingsNee
 </script>
 
 <template>
-  <div flex="~ col gap-4" font-normal>
+  <div
+    :class="[
+      'flex flex-col gap-4',
+      'font-normal',
+    ]"
+  >
     <!-- The search stays at the top while the list scrolls under it, as the page header does above it. -->
     <!-- It is the first element, so it rests where it sticks and does not move when the list starts to scroll. -->
     <div :class="['sticky top-0 z-10', 'bg-$bg-color', 'pb-2']">
@@ -44,7 +50,7 @@ const { items: needsAttention, dismiss: dismissNeedsAttention } = useSettingsNee
       </p>
       <SettingsSearchResults v-else :results="searchResults" :query="searchQuery" />
     </div>
-    <div v-else pb-12>
+    <div v-else class="pb-12">
       <!-- Settings that keep a feature in use from working. It is secondary, so it scrolls with the list. -->
       <SettingsNeedsAttention
         :items="needsAttention"
@@ -71,15 +77,19 @@ const { items: needsAttention, dismiss: dismissNeedsAttention } = useSettingsNee
     </div>
     <div
       v-motion
-      text="neutral-200/50 dark:neutral-600/20" pointer-events-none
-      fixed top="[calc(100dvh-12rem)]" bottom-0 right--10 z--1
+      :class="[
+        'pointer-events-none',
+        'fixed bottom-0 right--10 top-[calc(100dvh-12rem)] z--1',
+        'size-60',
+        'flex items-center justify-center',
+        'text-neutral-200/50',
+        'dark:text-neutral-600/20',
+      ]"
       :initial="{ scale: 0.9, opacity: 0, rotate: 180 }"
       :enter="{ scale: 1, opacity: 1, rotate: 0 }"
       :duration="500"
-      size-60
-      flex items-center justify-center
     >
-      <div v-motion text="60" i-solar:settings-bold-duotone />
+      <div v-motion class="i-solar:settings-bold-duotone text-60" />
     </div>
   </div>
 </template>

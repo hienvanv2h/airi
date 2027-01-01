@@ -1,4 +1,4 @@
-import { cwd } from 'node:process'
+import { cwd, env } from 'node:process'
 
 import Vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
@@ -26,6 +26,7 @@ export default defineConfig({
       'embla-carousel-vue',
       'html2canvas',
       'node-vibrant/browser',
+      'pinia-plugin-synced',
       'reka-ui',
       'vaul-vue',
       'vue',
@@ -46,6 +47,8 @@ export default defineConfig({
         filesystem: [
           `${normalizePath(import.meta.dirname)}/src/**/*.vue`,
           `${normalizePath(import.meta.dirname)}/../ui/src/**/*.vue`,
+          // Shared class helpers, such as the dock classes, keep their classes in TypeScript.
+          `${normalizePath(import.meta.dirname)}/../ui/src/**/*.ts`,
           `${normalizePath(import.meta.dirname)}/../ui-panes/src/**/*.vue`,
           `${normalizePath(import.meta.dirname)}/../ui-timeline/src/**/*.vue`,
           `${normalizePath(import.meta.dirname)}/../ui-trace/src/**/*.vue`,
@@ -62,6 +65,7 @@ export default defineConfig({
           name: 'node',
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.browser.test.ts'],
+          setupFiles: ['./src/test/setup-client-storage.ts'],
           hookTimeout: 20_000,
           // Two workers leave CPU for other packages that Turbo runs at the same time.
           // More workers make the slow store imports exceed their timeouts.
@@ -79,10 +83,16 @@ export default defineConfig({
           sequence: { groupOrder: 1 },
           include: ['src/**/*.browser.test.ts'],
           exclude: ['**/node_modules/**'],
+          setupFiles: ['./src/test/setup-client-storage.ts'],
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } }),
+            provider: playwright({
+              launchOptions: {
+                executablePath: env.AIRI_TEST_CHROMIUM_PATH || undefined,
+                args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+              },
+            }),
             instances: [
               { browser: 'chromium' },
             ],

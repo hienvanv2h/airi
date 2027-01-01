@@ -1,5 +1,8 @@
 import type { RemovableRef } from '@vueuse/core'
 
+// NOTICE: AIRI keeps its own settings in IndexedDB since January 2027. The lunari settings stay in local storage, where the
+// ones of the user already are; AIRI does not touch keys that are not its own.
+// eslint-disable-next-line no-restricted-imports
 import { useLocalStorage } from '@vueuse/core'
 
 /** The lunari modules, by the id that names their folders, branch, routes and settings. */

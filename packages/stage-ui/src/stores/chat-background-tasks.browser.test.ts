@@ -1,11 +1,14 @@
 import type { Conversation } from '@proj-airi/core-agent'
 import type { GenerationProvider } from '@proj-airi/provider-inference'
+import type { ExecutableTool } from '@xsai/text'
 import type { SyncedPiniaRuntime } from 'pinia-plugin-synced'
 
 import type { LlmStreamOptions } from './ai/chat-llm/llm'
 
 import en from '@proj-airi/i18n/locales/en'
 
+import { seedCachedCharacters, seedProfileSetting } from '@proj-airi/stage-shared/storage'
+import { chat as createChatModel } from '@xsai/text-chat'
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
@@ -13,14 +16,13 @@ import { defineComponent, h, toRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { recipesRepo } from '../database/repos/recipes.repo'
-import { CONVERSATION_COMPACT_FLAG } from '../libs/feature-flags'
 import { MCP_AGENT_EXECUTION_PROMPT } from '../tools/mcp'
+import { USE_RECIPE_TOOL_NAME } from '../tools/use-recipe'
 import { useLLM } from './ai/chat-llm/llm'
 import { useLlmToolsStore } from './ai/chat-llm/tools'
 import { useLlmToolsetPromptsStore } from './ai/chat-llm/toolset-prompts'
 import { useChatStore } from './chat'
 import { useChatSessionStore } from './chat/session-store'
-import { useFeatureFlagsStore } from './feature-flags'
 import { useModsServerChannelStore } from './mods/api/channel-server'
 import { useConsciousnessStore } from './modules/consciousness'
 import { useRecipesStore } from './recipes'
@@ -28,7 +30,7 @@ import { useRecipesStore } from './recipes'
 const pinias: ReturnType<typeof createPinia>[] = []
 
 const provider: GenerationProvider = {
-  generation: model => ({ protocol: 'chat-completions', config: { model, baseURL: 'https://example.com/' } }),
+  generation: model => ({ protocol: 'chat-completions', model: createChatModel({ model, baseURL: 'https://example.com/' }), config: { model, baseURL: 'https://example.com/' } }),
 }
 
 /**
@@ -42,8 +44,8 @@ async function setupChat(reply: (prompt: string, options?: LlmStreamOptions) => 
     vision: { provider: '', model: '' },
     speech: { provider: '', model: '', voice_id: '' },
   }
-  localStorage.setItem('airi-cards', JSON.stringify([['default', { name: 'Character', version: '1.0', extensions: { airi: { agents: {}, modules, contextWindow } } }]]))
-  localStorage.setItem('airi-card-module-defaults', JSON.stringify(modules))
+  seedCachedCharacters([['default', { name: 'Character', version: '1.0', extensions: { airi: { agents: {}, modules, contextWindow } } }]])
+  seedProfileSetting('card.legacy-module-defaults', modules)
   const pinia = createPinia()
   pinias.push(pinia)
   render(defineComponent({
@@ -93,7 +95,7 @@ afterEach(async () => {
   await recipesRepo.clear()
 })
 
-it.each(['off', 'cleanup', 'delete', 'leadership'] as const)('invalidates the correct summary on %s without aborting an unrelated request', async (change) => {
+it.each(['cleanup', 'delete', 'leadership'] as const)('invalidates the correct summary on %s without aborting an unrelated request', async (change) => {
   const started = [Promise.withResolvers<AbortSignal>(), Promise.withResolvers<AbortSignal>()]
   const prepared = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
   const summaryGate = Promise.withResolvers<void>()
@@ -106,7 +108,7 @@ it.each(['off', 'cleanup', 'delete', 'leadership'] as const)('invalidates the co
     toolInvocations: [],
     projectionIssues: [],
   })) }] }
-  const { pinia, chat, sessions } = await setupChat(async (_prompt, options) => {
+  const { chat, sessions } = await setupChat(async (_prompt, options) => {
     const signal = options?.abortSignal
     if (!signal)
       throw new Error('Missing fixture signal')
@@ -126,9 +128,6 @@ it.each(['off', 'cleanup', 'delete', 'leadership'] as const)('invalidates the co
     await mainGate.promise
     return 'Fixture finished'
   })
-  const flags = useFeatureFlagsStore(pinia)
-  flags.setVariant(CONVERSATION_COMPACT_FLAG.key, 'background')
-  flags.setPreference(CONVERSATION_COMPACT_FLAG.key, true)
   let leadershipChanged: ((leader: boolean) => void) | undefined
   if (change === 'leadership') {
     const leadership: SyncedPiniaRuntime = {
@@ -165,8 +164,6 @@ it.each(['off', 'cleanup', 'delete', 'leadership'] as const)('invalidates the co
     await expect.poll(() => summaries).toBe(1)
     const signalA = await started[0]!.promise
 
-    if (change === 'off')
-      flags.setPreference(CONVERSATION_COMPACT_FLAG.key, false)
     if (change === 'cleanup')
       cleanup = chat.cleanup(a)
     if (change === 'delete')
@@ -205,20 +202,28 @@ it.each([
   const names = ['computer_use', 'computer_use_read_image', 'unrelated_tool']
   useLlmToolsStore(pinia).addTools(...names.map(name => ({
     id: `fixture:${name}`,
-    type: 'function' as const,
-    function: { name, description: 'Controlled read-only fixture.', parameters: { type: 'object' as const, properties: {} } },
+    name,
+    description: 'Controlled read-only fixture.',
+    inputSchema: { schema: { type: 'object' as const, properties: {} } },
     requiresExplicitSelection: true,
     execute,
   })))
   const requests: Array<{ tools?: Array<{ function: { name: string } }> }> = []
-  const recordingProvider: GenerationProvider = { generation: model => ({ protocol: 'chat-completions', config: {
-    model,
-    baseURL: 'https://example.com/v1/',
-    fetch: async (_url: RequestInfo | URL, init?: RequestInit) => {
-      requests.push(JSON.parse(String(init?.body)))
-      return new Response('data: {"choices":[{"index":0,"delta":{"content":"Observed."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+  const recordingProvider: GenerationProvider = { generation: model => ({
+    protocol: 'chat-completions',
+    model: createChatModel({
+      model,
+      baseURL: 'https://example.com/v1/',
+      fetch: async (request: Request) => {
+        requests.push(await request.json() as { tools?: Array<{ function: { name: string } }> })
+        return new Response('data: {"choices":[{"index":0,"delta":{"content":"Observed."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+      },
+    }),
+    config: {
+      model,
+      baseURL: 'https://example.com/v1/',
     },
-  } }) }
+  }) }
   vi.mocked(useLLM(pinia).stream).mockImplementation(async (model, _provider, conversation, options) => {
     const resolveStep = options?.resolveStep
     await stream(model, recordingProvider, conversation, {
@@ -311,17 +316,91 @@ it('runs a keyword-triggered background recipe and keeps its result as a notice'
   await recipes.add({ name: 'Game night', description: 'Starts a game when the owner wants to play.', instructions: 'Ask which game, then start it.', keywords: ['想玩粥了'], background: true, enabled: true })
   const parent = sessions.activeSessionId
 
-  await chat.send({ sessionId: parent, text: '今天想玩粥了' })
+  await chat.send({ sessionId: parent, text: '/想玩粥了 今天' })
 
   const ownerMessages = () => sessions.getSessionMessages(parent).filter(message => message.role === 'user')
   await waitForNotices(chat, sessions, parent, 1)
   expect(ownerMessages().filter(message => message.role === 'user' && !message.notice)).toHaveLength(1)
   expect(ownerMessages().find(message => message.role === 'user' && message.notice)).toMatchObject({ notice: { source: 'recipe:Game night' } })
-  expect(prompts.find(prompt => prompt.includes('Ask which game, then start it.'))).toContain('The owner said: 今天想玩粥了')
+  expect(prompts.find(prompt => prompt.includes('Ask which game, then start it.'))).toContain('The owner said: /想玩粥了 今天')
   // The conversation knows that the recipe runs, and never reads its steps.
   const conversation = prompts[0]!
   expect(conversation).toContain('It runs in the background for this message')
   expect(conversation).not.toContain('Ask which game, then start it.')
+})
+
+/**
+ * Answers the reply with one recipe tool call, like a model that hands the rest of the message to the recipe.
+ * `name` runs at call time, so a test can name a recipe by an ID that exists only after setup.
+ */
+function replyWithRecipeCall(name: () => string) {
+  let result: string | undefined
+  return {
+    result: () => JSON.parse(result!),
+    reply: async (prompt: string, options?: LlmStreamOptions) => {
+      if (result === undefined && prompt.includes('It runs in the background for this message')) {
+        const tools = typeof options?.tools === 'function' ? await options.tools() : options?.tools
+        const useRecipe = tools?.find(tool => tool.name === USE_RECIPE_TOOL_NAME) as ExecutableTool | undefined
+        result = String(await useRecipe!.execute({ recipe: name(), task: 'Tell a story about the sea.' }, { callId: 'call' }))
+      }
+      return 'done'
+    },
+  }
+}
+
+/** Lists the recipe IDs of the task sessions that a conversation started. */
+function taskRecipeIds(sessions: ReturnType<typeof useChatSessionStore>, parentSessionId: string) {
+  return Object.values(sessions.sessionMetas).filter(meta => meta.parentSessionId === parentSessionId && meta.task).map(meta => meta.recipeId)
+}
+
+// ROOT CAUSE:
+// The code word started the recipe, and the reply called the recipe tool to start it again.
+// Each run sent its own notice, so the character answered the same request twice.
+it('refuses a second start of a background recipe that the code word of the message started', async () => {
+  const call = replyWithRecipeCall(() => 'Quick check')
+  const { chat, sessions, recipes } = await setupChat(call.reply)
+  await recipes.add({ name: 'Quick check', description: 'Counts to five.', instructions: 'Count to five.', keywords: ['/quick-check'], background: true, enabled: true })
+  const parent = sessions.activeSessionId
+
+  await chat.send({ sessionId: parent, text: '/quick-check, and tell me a story about the sea.' })
+
+  await waitForNotices(chat, sessions, parent, 1)
+  expect(call.result()).toMatchObject({ status: 'refused', name: 'Quick check' })
+  expect(taskRecipeIds(sessions, parent)).toHaveLength(1)
+})
+
+// A code word start that fails leaves no task, so the recipe tool can still start the recipe.
+it('lets the recipe tool start a background recipe when the code word start failed', async () => {
+  const call = replyWithRecipeCall(() => 'Quick check')
+  const { chat, sessions, recipes } = await setupChat(call.reply)
+  await recipes.add({ name: 'Quick check', description: 'Counts to five.', instructions: 'Count to five.', keywords: ['/quick-check'], background: true, enabled: true })
+  const parent = sessions.activeSessionId
+  vi.spyOn(sessions, 'createSession').mockRejectedValueOnce(new Error('The task session could not open.'))
+
+  await chat.send({ sessionId: parent, text: '/quick-check, and tell me a story about the sea.' })
+
+  await waitForNotices(chat, sessions, parent, 1)
+  expect(call.result()).toMatchObject({ status: 'started', name: 'Quick check' })
+  expect(taskRecipeIds(sessions, parent)).toHaveLength(1)
+})
+
+// The guard follows the recipe ID that the code word started.
+it('starts a background recipe that the tool names by id beside the one that the code word started', async () => {
+  let weatherId = ''
+  const call = replyWithRecipeCall(() => weatherId)
+  const { chat, sessions, recipes } = await setupChat(call.reply)
+  await recipes.add({ name: 'Check', description: 'Checks the weather.', instructions: 'Check the weather.', keywords: [], background: true, enabled: true })
+  await recipes.add({ name: 'Count', description: 'Counts to five.', instructions: 'Count to five.', keywords: ['/quick-check'], background: true, enabled: true })
+  const weather = recipes.recipes.find(recipe => recipe.instructions === 'Check the weather.')!
+  const count = recipes.recipes.find(recipe => recipe.instructions === 'Count to five.')!
+  weatherId = weather.id
+  const parent = sessions.activeSessionId
+
+  await chat.send({ sessionId: parent, text: '/quick-check, and tell me a story about the sea.' })
+
+  await waitForNotices(chat, sessions, parent, 2)
+  expect(call.result()).toMatchObject({ status: 'started', name: 'Check' })
+  expect(taskRecipeIds(sessions, parent).sort()).toEqual([weather.id, count.id].sort())
 })
 
 // ROOT CAUSE:
@@ -333,8 +412,9 @@ it('runs a recipe with every registered tool', async () => {
   toolsetPrompts.registerToolsetPrompts('mcp-tools', [{ id: 'agent-execution', content: MCP_AGENT_EXECUTION_PROMPT }])
   useLlmToolsStore(pinia).addTools({
     id: 'computer-use',
-    type: 'function',
-    function: { name: 'computer_use', description: 'Controls the desktop.', parameters: { type: 'object', properties: {} } },
+    name: 'computer_use',
+    description: 'Controls the desktop.',
+    inputSchema: { schema: { type: 'object', properties: {} } },
     requiresExplicitSelection: true,
     execute: async () => 'ok',
   })
@@ -350,19 +430,8 @@ it('runs a recipe with every registered tool', async () => {
   await waitForNotices(chat, sessions, parent, 1)
 })
 
-it.each([
-  { mode: 'off', prefix: 'settled' },
-  { mode: 'synchronous', prefix: 'settled' },
-  { mode: 'background', prefix: 'settled' },
-  { mode: 'background', prefix: 'in-flight' },
-  { mode: 'background', prefix: 'edited' },
-] as const)('uses $mode scheduling with a $prefix prefix and preserves the session history', async ({ mode, prefix }) => {
+it.each(['settled', 'in-flight', 'edited'] as const)('compacts in the background with a %s prefix and preserves the session history', async (prefix) => {
   const { pinia, chat, sessions, stream } = await setupChat(async () => '')
-  const flags = useFeatureFlagsStore(pinia)
-  if (mode === 'synchronous' || prefix === 'in-flight') {
-    flags.setVariant(CONVERSATION_COMPACT_FLAG.key, mode)
-    flags.setPreference(CONVERSATION_COMPACT_FLAG.key, true)
-  }
   const releaseForeground = Promise.withResolvers<void>()
   const releaseFourthTool = Promise.withResolvers<void>()
   const note = 'Earlier fixture visual facts.'
@@ -377,31 +446,38 @@ it.each([
     observations++
     if (prefix === 'in-flight' && observations === 4)
       await releaseFourthTool.promise
-    return [{ type: 'image_url' as const, image_url: { url: `data:image/png;base64,${'A'.repeat(100000)}` } }, { type: 'text' as const, text: `Observation ${observations}. Read-only receipt.` }]
+    return [{ type: 'image' as const, data: `data:image/png;base64,${'A'.repeat(100000)}` }, { type: 'text' as const, text: `Observation ${observations}. Read-only receipt.` }]
   })
-  useLlmToolsStore(pinia).addTools({ id: 'fixture-read', type: 'function', function: { name: 'fixture_read', parameters: { type: 'object', properties: {} } }, execute: observer })
-  const recordingProvider: GenerationProvider = { generation: model => ({ protocol: 'chat-completions', config: {
-    model,
-    baseURL: 'https://example.com/v1/',
-    fetch: async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body))
-      const summary = String(body.messages[0]?.content).startsWith('Summarize earlier observations')
-      requests.push({ summary, body })
-      if (summary) {
-        summaryRequests++
-      }
-      else {
-        foregroundRequests++
-        if (mode === 'background' && foregroundRequests === 6)
-          await releaseForeground.promise
-      }
-      const callsTool = !summary && foregroundRequests < 5
-      const chunk = { choices: [{ index: 0, delta: callsTool
-        ? { tool_calls: [{ index: 0, id: `observe-${foregroundRequests}`, type: 'function', function: { name: 'fixture_read', arguments: '{}' } }] }
-        : { content: summary ? (changed && summaryRequests > 1 ? replacement : note) : 'Observed the fixture.' }, finish_reason: callsTool ? 'tool_calls' : 'stop' }] }
-      return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } })
+  useLlmToolsStore(pinia).addTools({ id: 'fixture-read', name: 'fixture_read', inputSchema: { schema: { type: 'object', properties: {} } }, execute: observer })
+  const recordingProvider: GenerationProvider = { generation: model => ({
+    protocol: 'chat-completions',
+    model: createChatModel({
+      model,
+      baseURL: 'https://example.com/v1/',
+      fetch: async (request: Request) => {
+        const body = await request.json() as { messages: Array<{ role: string, content?: unknown }>, tools?: Array<{ function: { name: string } }> }
+        const summary = String(body.messages[0]?.content).startsWith('Summarize earlier observations')
+        requests.push({ summary, body })
+        if (summary) {
+          summaryRequests++
+        }
+        else {
+          foregroundRequests++
+          if (foregroundRequests === 6)
+            await releaseForeground.promise
+        }
+        const callsTool = !summary && foregroundRequests < 5
+        const chunk = { choices: [{ index: 0, delta: callsTool
+          ? { tool_calls: [{ index: 0, id: `observe-${foregroundRequests}`, type: 'function', function: { name: 'fixture_read', arguments: '{}' } }] }
+          : { content: summary ? (changed && summaryRequests > 1 ? replacement : note) : 'Observed the fixture.' }, finish_reason: callsTool ? 'tool_calls' : 'stop' }] }
+        return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } })
+      },
+    }),
+    config: {
+      model,
+      baseURL: 'https://example.com/v1/',
     },
-  } }) }
+  }) }
   vi.mocked(useLLM(pinia).stream).mockImplementation(async (model, _provider, conversation, options) => {
     const resolveStep = options?.resolveStep
     await stream(model, recordingProvider, conversation, {
@@ -435,59 +511,53 @@ it.each([
   expect(JSON.stringify(history)).not.toContain('Earlier fixture visual facts.')
   expect(JSON.stringify(history)).toContain('A'.repeat(100000))
   const currentWireHas = (value: string) => JSON.stringify(requests.findLast(request => !request.summary)?.body).includes(value)
-  if (mode === 'background') {
-    const storedRows = history.length
-    let original = JSON.stringify(history)
-    if (prefix === 'in-flight')
-      await expect.poll(() => completedSummaries).toBe(1)
-    flags.setVariant(CONVERSATION_COMPACT_FLAG.key, 'background')
-    flags.setPreference(CONVERSATION_COMPACT_FLAG.key, true)
-    const foreground = chat.send({ sessionId: owner, text: 'Read the settled observations without tools.' })
-    try {
-      await expect.poll(() => foregroundRequests).toBe(6)
-      // The old snapshot can finish, but no new summary can start during the live foreground request.
-      await new Promise(resolve => setTimeout(resolve, 100))
-      expect(summaryRequests).toBe(prefix === 'in-flight' ? 1 : 0)
-      expect(currentWireHas(note)).toBe(false)
-    }
-    finally {
-      releaseForeground.resolve()
-      await foreground
-    }
-
-    if (prefix === 'edited') {
-      await expect.poll(() => completedSummaries).toBe(1)
-      const saved = sessions.getSessionMessages(owner).map(message => toRaw(message))
-      const before = saved.find(message => message.role === 'user')
-      expect(before?.id).toBeDefined()
-      await sessions.replaceSessionHistory(owner, saved.map(message => message.role === 'user' && message.id === before?.id
-        ? { ...message, content: 'Observe the revised fixture.' }
-        : message))
-      original = JSON.stringify(sessions.getSessionMessages(owner).slice(0, storedRows))
-      await chat.send({ sessionId: owner, text: 'Read the edited observations.' })
-      expect(currentWireHas(note)).toBe(false)
-      expect(currentWireHas('Observe the revised fixture.')).toBe(true)
-    }
-
-    // A changed prefix must not reuse the first result. The next settled snapshot can still compact.
-    await expect.poll(() => completedSummaries).toBe(changed ? 2 : 1)
-    await chat.send({ sessionId: owner, text: 'Continue without another tool call.' })
-    expect(observer).toHaveBeenCalledTimes(4)
-    expect(JSON.stringify(sessions.getSessionMessages(owner).slice(0, storedRows)) === original).toBe(true)
+  const storedRows = history.length
+  let original = JSON.stringify(history)
+  if (prefix === 'in-flight')
+    await expect.poll(() => completedSummaries).toBe(1)
+  const foreground = chat.send({ sessionId: owner, text: 'Read the settled observations without tools.' })
+  try {
+    await expect.poll(() => foregroundRequests).toBe(6)
+    // The old snapshot can finish, but no new summary can start during the live foreground request.
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(summaryRequests).toBe(prefix === 'in-flight' ? 1 : 0)
+    expect(currentWireHas(note)).toBe(false)
   }
-  const expectedSummaries = mode === 'off' ? 0 : mode === 'background' && !changed ? 1 : 2
+  finally {
+    releaseForeground.resolve()
+    await foreground
+  }
+
+  if (prefix === 'edited') {
+    await expect.poll(() => completedSummaries).toBe(1)
+    const saved = sessions.getSessionMessages(owner).map(message => toRaw(message))
+    const before = saved.find(message => message.role === 'user')
+    expect(before?.id).toBeDefined()
+    await sessions.replaceSessionHistory(owner, saved.map(message => message.role === 'user' && message.id === before?.id
+      ? { ...message, content: 'Observe the revised fixture.' }
+      : message))
+    original = JSON.stringify(sessions.getSessionMessages(owner).slice(0, storedRows))
+    await chat.send({ sessionId: owner, text: 'Read the edited observations.' })
+    expect(currentWireHas(note)).toBe(false)
+    expect(currentWireHas('Observe the revised fixture.')).toBe(true)
+  }
+
+  // A changed prefix must not reuse the first result. The next settled snapshot can still compact.
+  await expect.poll(() => completedSummaries).toBe(changed ? 2 : 1)
+  await chat.send({ sessionId: owner, text: 'Continue without another tool call.' })
+  expect(observer).toHaveBeenCalledTimes(4)
+  expect(JSON.stringify(sessions.getSessionMessages(owner).slice(0, storedRows)) === original).toBe(true)
+  const expectedSummaries = changed ? 2 : 1
   await expect.poll(() => completedSummaries).toBe(expectedSummaries)
   const summaries = requests.filter(request => request.summary)
   expect(summaries).toHaveLength(expectedSummaries)
   expect(summaries.every(request => !request.body.tools?.length)).toBe(true)
-  if (mode === 'synchronous')
-    expect(JSON.stringify(summaries[1]!.body.messages).includes(note)).toBe(true)
   if (changed)
     expect(currentWireHas(note)).toBe(false)
-  expect(currentWireHas(changed ? replacement : note)).toBe(mode !== 'off')
+  expect(currentWireHas(changed ? replacement : note)).toBe(true)
   const other = await sessions.createSession(sessions.sessionMetas[owner]!.characterId)
   await chat.send({ sessionId: other, text: 'Another session question.' })
   expect(JSON.stringify(requests.at(-1)?.body)).not.toContain('Earlier fixture visual facts.')
   expect(JSON.stringify(requests.at(-1)?.body)).not.toContain('Read-only receipt.')
-  console.info(JSON.stringify({ boundary: 'Real Chat stores, resolver, SDK and summary stream. Controlled provider and read-only fixture.', mode, observations, foregroundRequests, summaryRequests: summaries.length, summaryTools: summaries[0]?.body.tools, persistedMessages: history.length }))
+  console.info(JSON.stringify({ boundary: 'Real Chat stores, resolver, SDK and summary stream. Controlled provider and read-only fixture.', prefix, observations, foregroundRequests, summaryRequests: summaries.length, summaryTools: summaries[0]?.body.tools, persistedMessages: history.length }))
 })

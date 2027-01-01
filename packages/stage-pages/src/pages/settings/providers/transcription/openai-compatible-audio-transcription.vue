@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { TranscriptionProvider } from '@proj-airi/provider-inference'
 import type { RemovableRef } from '@vueuse/core'
-import type { TranscriptionProviderWithExtraOptions } from '@xsai-ext/providers/utils'
 
 import {
   ProviderAdvancedSettings,
@@ -74,7 +74,7 @@ const apiKeyConfigured = computed(() => !!providers.value[providerId]?.apiKey)
 
 // Generate transcription
 async function handleGenerateTranscription(file: File) {
-  const provider = await providersStore.getProviderInstance<TranscriptionProviderWithExtraOptions<string, any>>(providerId)
+  const provider = await providersStore.getProviderInstance<TranscriptionProvider>(providerId)
   if (!provider)
     throw new Error('Failed to initialize transcription provider')
 
@@ -200,7 +200,12 @@ watch(model, () => {
     :provider-icon-color="providerMetadata?.iconColor"
     :on-back="() => router.back()"
   >
-    <div flex="~ col md:row gap-6">
+    <div
+      :class="[
+        'flex flex-col gap-6',
+        'md:flex-row',
+      ]"
+    >
       <ProviderSettingsContainer class="w-full md:w-[40%]">
         <ProviderBasicSettings
           :title="t('settings.pages.providers.common.section.basic.title')"
@@ -216,17 +221,17 @@ watch(model, () => {
           <FieldCombobox
             v-if="providerModels.length > 0"
             v-model="model"
-            label="Model"
-            description="Select the transcription model to use"
+            :label="t('settings.pages.providers.provider.common.fields.field.model.label')"
+            :description="t('settings.pages.providers.provider.common.fields.field.model.transcription-description')"
             :options="providerModels.map(m => ({ value: m.id, label: m.name }))"
             :disabled="isLoadingModels"
-            placeholder="Select a model..."
+            :placeholder="t('settings.pages.providers.provider.common.fields.field.model.placeholder')"
           />
           <FieldInput
             v-else
             v-model="model"
             :label="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_name')"
-            :description="apiKey && baseUrl ? 'Enter model name manually, or wait for models to load...' : 'Enter the transcription model name (e.g., whisper-1)'"
+            :description="apiKey && baseUrl ? t('settings.pages.providers.provider.common.fields.field.model.transcription-description-loading') : t('settings.pages.providers.provider.common.fields.field.model.transcription-description-manual')"
             :placeholder="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_placeholder')"
           />
         </ProviderBasicSettings>
@@ -257,8 +262,14 @@ watch(model, () => {
       </ProviderSettingsContainer>
 
       <!-- Playground section -->
-      <div flex="~ col gap-6" class="w-full md:w-[60%]">
-        <div w-full rounded-xl>
+      <div
+        :class="[
+          'w-full',
+          'flex flex-col gap-6',
+          'md:w-[60%]',
+        ]"
+      >
+        <div class="w-full rounded-xl">
           <TranscriptionPlayground
             :generate-transcription="handleGenerateTranscription"
             :api-key-configured="apiKeyConfigured"

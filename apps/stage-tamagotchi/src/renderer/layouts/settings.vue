@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translateMetadata } from '@proj-airi/i18n'
 import { isStageTamagotchi } from '@proj-airi/stage-shared'
 import { PageHeader } from '@proj-airi/stage-ui/components'
 import { useSettingsSearchReveal } from '@proj-airi/stage-ui/composables/use-settings-search'
@@ -46,8 +47,8 @@ const providerTitle = computed(() => {
 // const activeSettingsTutorial = ref('default')
 const routeHeaderMetadata = computed(() => {
   const { titleKey, subtitleKey, title, subtitle } = routeMeta.value
-  const resolvedTitle = titleKey ? t(titleKey) : title
-  const resolvedSubtitle = subtitleKey ? t(subtitleKey) : subtitle
+  const resolvedTitle = titleKey ? translateMetadata(t, titleKey) : title
+  const resolvedSubtitle = subtitleKey ? translateMetadata(t, subtitleKey) : subtitle
 
   if (resolvedTitle || resolvedSubtitle) {
     return {
@@ -68,7 +69,13 @@ const routeHeaderMetadata = computed(() => {
 </script>
 
 <template>
-  <div h-full w-full bg="$bg-color" flex="~ col">
+  <div
+    :class="[
+      'h-full w-full',
+      'flex flex-col',
+      'bg-$bg-color',
+    ]"
+  >
     <WindowTitleBar v-if="!inFullscreenPanel" :title="routeHeaderMetadata?.title ?? ''" icon="i-solar:settings-bold" />
     <div
       :style="{
@@ -78,17 +85,31 @@ const routeHeaderMetadata = computed(() => {
         paddingLeft: 'env(safe-area-inset-left, 0px)',
       }"
 
-      min-h-0 flex-1
+      class="min-h-0 flex-1"
     >
-      <div ref="scrollContainer" relative h-full w-full overflow-y-auto scrollbar-none>
-        <div flex="~ col" mx-auto h-full max-w-screen-xl>
+      <div
+        ref="scrollContainer"
+        :class="[
+          'relative',
+          'h-full w-full',
+          'overflow-y-auto',
+          'scrollbar-none',
+        ]"
+      >
+        <div
+          :class="[
+            'mx-auto',
+            'h-full max-w-screen-xl',
+            'flex flex-col',
+          ]"
+        >
           <PageHeader
             :title="routeHeaderMetadata?.title ?? ''"
             :subtitle="routeHeaderMetadata?.subtitle ?? ''"
             :disable-back-button="isStageTamagotchi() && route.path === '/settings'"
-            px-4
+            class="px-4"
           />
-          <div min-h-0 flex-1 px-4>
+          <div class="min-h-0 flex-1 px-4">
             <RouterView />
           </div>
         </div>

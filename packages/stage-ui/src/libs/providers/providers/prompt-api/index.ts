@@ -1,5 +1,8 @@
+import type { GenerationRequest } from '@proj-airi/provider-inference'
+import type { LanguageModelExpected } from 'xsai-chromium-prompt'
+
 import { errorMessageFrom } from '@moeru/std'
-import { checkPromptAvailability, createChatProvider } from 'xsai-chromium-prompt'
+import { checkPromptAvailability, createLanguageModel } from 'xsai-chromium-prompt'
 import { z } from 'zod'
 
 import { defineProvider } from '../registry'
@@ -28,7 +31,21 @@ export const providerPromptAPICompatible = defineProvider<OpenAICompatibleConfig
   requiresCredentials: false,
   createProviderConfig: () => openAICompatibleConfigSchema,
   createProvider() {
-    return createChatProvider()
+    const expectedInputs: LanguageModelExpected[] = [{ type: 'image' }]
+    const promptApiModel = createLanguageModel({ expectedInputs })
+    const generation = (model: string): GenerationRequest => ({
+      protocol: 'chat-completions',
+      model: promptApiModel,
+      config: {
+        baseURL: 'http://localhost/',
+        model,
+      },
+    })
+
+    return {
+      chat: generation,
+      generation,
+    }
   },
   validationRequiredWhen: () => true,
   validators: {

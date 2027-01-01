@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { SpeechProviderWithExtraOptions } from '@xsai-ext/providers/utils'
-import type { UnElevenLabsOptions } from 'unspeech'
+import type { SpeechProvider } from '@proj-airi/provider-inference'
 
 import {
   SpeechPlayground,
@@ -50,7 +49,7 @@ const availableVoices = computed(() => {
 
 // Generate speech with ElevenLabs-specific parameters
 async function handleGenerateSpeech(input: string, voiceId: string, _useSSML: boolean) {
-  const provider = await providersStore.getProviderInstance(providerId) as SpeechProviderWithExtraOptions<string, UnElevenLabsOptions>
+  const provider = await providersStore.getProviderInstance(providerId) as SpeechProvider
   if (!provider) {
     throw new Error('Failed to initialize speech provider')
   }
@@ -110,7 +109,7 @@ watchDebounced([
   >
     <!-- Voice settings specific to ElevenLabs -->
     <template #basic-settings>
-      <div flex="~ col gap-4">
+      <div class="flex flex-col gap-4">
         <FieldInput
           v-model="appId"
           :label="t('settings.pages.providers.provider.volcengine.fields.field.appId.label')"
@@ -137,7 +136,6 @@ watchDebounced([
         :available-voices="availableVoices"
         :generate-speech="handleGenerateSpeech"
         :api-key-configured="apiKeyConfigured"
-        default-text="Hello! This is a test of the ElevenLabs voice synthesis."
       />
     </template>
   </SpeechProviderSettings>

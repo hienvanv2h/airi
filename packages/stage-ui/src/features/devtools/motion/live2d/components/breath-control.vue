@@ -7,6 +7,8 @@ import { useRafFn } from '@vueuse/core'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatPercent } from '../../../../../utils/format-percent'
+
 const props = defineProps<{
   enabled: boolean
   options: Live2DBreathControlOptions
@@ -20,6 +22,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const stageLabels = {
+  inhale: () => t('tamagotchi.settings.devtools.pages.live2d-motion.breath.stage.inhale'),
+  exhale: () => t('tamagotchi.settings.devtools.pages.live2d-motion.breath.stage.exhale'),
+  dwell: () => t('tamagotchi.settings.devtools.pages.live2d-motion.breath.stage.dwell'),
+}
 const nowMs = shallowRef(Date.now())
 
 useRafFn(() => {
@@ -66,10 +74,6 @@ function formatSeconds(value: number): string {
 
 function formatBreathValue(value: number): string {
   return value.toFixed(2)
-}
-
-function formatRatio(value: number): string {
-  return `${Math.round(value * 100)}%`
 }
 </script>
 
@@ -119,7 +123,7 @@ function formatRatio(value: number): string {
         :max="0.9"
         :step="0.01"
         :default-value="defaultLive2DBreathControlOptions.inhaleRatio"
-        :format-value="formatRatio"
+        :format-value="formatPercent"
         as="div"
       />
       <FieldRange
@@ -163,7 +167,7 @@ function formatRatio(value: number): string {
           {{ t('tamagotchi.settings.devtools.pages.live2d-motion.breath.diagnostics.stage') }}
         </div>
         <div :class="['mt-1 font-mono text-neutral-700 dark:text-neutral-200']">
-          {{ props.enabled ? t(`tamagotchi.settings.devtools.pages.live2d-motion.breath.stage.${sample.stage}`) : '—' }}
+          {{ props.enabled ? stageLabels[sample.stage]() : '—' }}
         </div>
       </div>
       <div :class="['rounded-lg bg-white/70 px-3 py-2 dark:bg-neutral-950/40']">
@@ -171,7 +175,7 @@ function formatRatio(value: number): string {
           {{ t('tamagotchi.settings.devtools.pages.live2d-motion.breath.diagnostics.phase') }}
         </div>
         <div :class="['mt-1 font-mono tabular-nums text-neutral-700 dark:text-neutral-200']">
-          {{ props.enabled ? formatRatio(sample.phase) : '—' }}
+          {{ props.enabled ? formatPercent(sample.phase) : '—' }}
         </div>
       </div>
       <div :class="['rounded-lg bg-white/70 px-3 py-2 dark:bg-neutral-950/40']">

@@ -35,9 +35,10 @@ export function useScrollStrip(track: Readonly<ShallowRef<HTMLElement | null>>, 
 
   const heights = shallowRef<number[]>([])
   const pages = computed(() => [...(track.value?.children ?? [])] as HTMLElement[])
-  useResizeObserver(pages, () => {
+  function measureHeights() {
     heights.value = pages.value.map(page => page.offsetHeight)
-  })
+  }
+  useResizeObserver(pages, measureHeights)
   const height = computed(() => {
     const all = heights.value
     if (!all.length)
@@ -54,11 +55,30 @@ export function useScrollStrip(track: Readonly<ShallowRef<HTMLElement | null>>, 
       position.value = element.scrollLeft / element.clientWidth
   }, { passive: true })
 
-  // A page other than the first shows from the first frame, without a scroll to it.
-  onMounted(() => {
+  /** The last page that a strip in a hidden place got. It goes there once it has a width. */
+  let waiting: MaybeRefOrGetter<number> | undefined
+
+  /** Shows a page at once, without a scroll to it. A strip that scrolls over this page now goes on. */
+  function jump(page: MaybeRefOrGetter<number>) {
     const element = track.value
-    if (element)
-      element.scrollLeft = clamp(toValue(start)) * element.clientWidth
+    if (!element?.clientWidth) {
+      waiting = page
+      return
+    }
+    waiting = undefined
+    if (Math.round(element.scrollLeft / element.clientWidth) !== clamp(toValue(page)))
+      element.scrollLeft = clamp(toValue(page)) * element.clientWidth
+  }
+
+  // The first frame shows the start page at its height, without a scroll to it. A resize reports after the first layout,
+  // where a virtual list around the row, such as the chat history, measures it and moves its scroll by the difference.
+  onMounted(() => {
+    jump(start)
+    measureHeights()
+  })
+  useResizeObserver(track, () => {
+    if (waiting !== undefined)
+      jump(waiting)
   })
 
   function show(page: number) {
@@ -89,5 +109,5 @@ export function useScrollStrip(track: Readonly<ShallowRef<HTMLElement | null>>, 
       event.stopPropagation()
   }, { passive: true })
 
-  return { position, index, height, show }
+  return { position, index, height, show, jump }
 }

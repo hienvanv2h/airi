@@ -65,7 +65,10 @@ jobs:
           docs_only=false godot=true swift=true lockfile=true markdown='[]'
 
           if [ "$EVENT_NAME" = pull_request ]; then
-            files_json=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$PR_NUMBER/files" | jq 'add')
+            if ! files_json=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$PR_NUMBER/files" | jq 'add // []'); then
+              echo "::warning::Cannot list pull request files. Use the default checks."
+              files_json='[]'
+            fi
             listed=$(jq 'length' <<<"$files_json")
             # A rename also changes its old path, so check both names.
             paths=$(jq -r '.[] | .filename, (.previous_filename // empty)' <<<"$files_json")
@@ -376,7 +379,7 @@ jobs:
           fetch-depth: 0
           # The check reads only the lockfile, so Git can get other file contents on demand.
           filter: blob:none
-      - uses: danielroe/provenance-action@main
+      - uses: danielroe/provenance-action@07826d751fe1e66d8cc8efd7d523fc14c9e7c2f2 # main
         id: check
         with:
           fail-on-provenance-change: true # optional, default: false

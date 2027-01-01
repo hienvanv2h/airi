@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useHostEventaInvoke } from '@proj-airi/stage-host-context'
-import { useAnalytics } from '@proj-airi/stage-ui/composables/use-analytics'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -22,7 +21,6 @@ const props = withDefaults(defineProps<Props>(), {
 const uiStore = useControlsIslandStore()
 const enabled = computed(() => uiStore.fadeOnHoverEnabled)
 const { t } = useI18n()
-const { trackControlsIslandAction } = useAnalytics()
 
 const requestNotice = useHostEventaInvoke(noticeWindowEventa.openWindow)
 const NOTICE_WINDOW_ID = 'fade-on-hover'
@@ -32,10 +30,6 @@ function setFadeOnHoverEnabled(value: boolean) {
     uiStore.enableFadeOnHover()
   else
     uiStore.disableFadeOnHover()
-
-  trackControlsIslandAction({
-    action: value ? 'enable_fade_on_hover' : 'disable_fade_on_hover',
-  })
 }
 
 async function handleToggle() {
@@ -74,8 +68,24 @@ async function handleToggle() {
       @click="handleToggle"
     >
       <Transition name="fade" mode="out-in">
-        <div v-if="enabled" i-ph:eye :class="props.iconClass" text="primary-700 dark:primary-300" />
-        <div v-else i-ph:eye-slash :class="props.iconClass" text="neutral-800 dark:neutral-300" />
+        <div
+          v-if="enabled"
+          :class="[
+            'i-ph:eye',
+            'text-primary-700',
+            'dark:text-primary-300',
+            props.iconClass,
+          ]"
+        />
+        <div
+          v-else
+          :class="[
+            'i-ph:eye-slash',
+            'text-neutral-800',
+            'dark:text-neutral-300',
+            props.iconClass,
+          ]"
+        />
       </Transition>
     </ControlButton>
 

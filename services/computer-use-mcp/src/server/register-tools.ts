@@ -118,7 +118,6 @@ export async function resolvePendingAction(params: {
     result = await executeChromeEnsure(
       runtime,
       pending.action.input,
-      pending.policy.estimatedOperationUnits,
       decision.signal,
     )
   }
@@ -385,8 +384,6 @@ export function registerComputerUseTools(params: RegisterComputerUseToolsOptions
             denyApps: runtime.config.denyApps,
             denyWindowTitles: runtime.config.denyWindowTitles,
             openableApps: runtime.config.openableApps,
-            maxOperations: runtime.config.maxOperations,
-            maxOperationUnits: runtime.config.maxOperationUnits,
             defaultCaptureAfter: runtime.config.defaultCaptureAfter,
           },
           session: snapshot,

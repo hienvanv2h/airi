@@ -42,6 +42,13 @@ interface ProviderBlockConfig {
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const filterLabels = computed(() => ({
+  all: t('settings.pages.providers.filters.all'),
+  free: t('settings.pages.providers.filters.free'),
+  paid: t('settings.pages.providers.filters.paid'),
+  local: t('settings.pages.providers.filters.local'),
+  cloud: t('settings.pages.providers.filters.cloud'),
+}))
 const providersStore = useProviderStore()
 const providerConfigStore = useProviderConfigStore()
 const artistryStore = useArtistryStore()
@@ -49,10 +56,12 @@ const { lastClickedIndex, setLastClickedIndex } = useRippleGridState()
 
 const {
   allChatProvidersMetadata,
+  configuredChatProvidersMetadata,
   allAudioSpeechProvidersMetadata,
   allAudioTranscriptionProvidersMetadata,
   allVisionProvidersMetadata,
 } = storeToRefs(providersStore)
+// A quiet state shows nothing. Only a provider that is known not to sync gets a mark.
 const { replicaSyncState } = storeToRefs(providerConfigStore)
 
 const allArtistryProvidersMetadata = computed<ProviderSourceCard[]>((): ProviderSourceCard[] => {
@@ -201,16 +210,39 @@ const providerBlocks = computed(() => {
 
 <template>
   <div :class="['mb-6', 'flex', 'flex-col', 'gap-5', 'pb-10']">
-    <div bg="primary-500/10 dark:primary-800/25" rounded-lg p-4>
-      <div mb-2 text-xl font-normal text="primary-800 dark:primary-100">
+    <!-- The hint explains the first step, so it shows until a chat provider is configured. -->
+    <div
+      v-if="!configuredChatProvidersMetadata.length" :class="[
+        'rounded-lg',
+        'bg-primary-500/10',
+        'p-4',
+        'dark:bg-primary-800/25',
+      ]"
+    >
+      <div
+        :class="[
+          'mb-2',
+          'text-xl text-primary-800 font-normal',
+          'dark:text-primary-100',
+        ]"
+      >
         {{ $t('settings.pages.providers.helpinfo.title') }}
       </div>
-      <div text="primary-700 dark:primary-300">
+      <div class="text-primary-700 dark:text-primary-300">
         <i18n-t keypath="settings.pages.providers.helpinfo.description">
           <template #chat>
-            <div bg="primary-500/10 dark:primary-800/25" inline-flex items-center gap-1 rounded-lg px-2 py-0.5 translate-y="[0.25lh]">
-              <div i-solar:chat-square-like-bold-duotone />
-              <strong class="font-normal">Chat</strong>
+            <div
+              :class="[
+                'inline-flex items-center gap-1',
+                'translate-y-[0.25lh]',
+                'rounded-lg',
+                'bg-primary-500/10',
+                'px-2 py-0.5',
+                'dark:bg-primary-800/25',
+              ]"
+            >
+              <div class="i-solar:chat-square-like-bold-duotone" />
+              <strong class="font-normal">{{ $t('settings.pages.providers.helpinfo.chat') }}</strong>
             </div>
           </template>
         </i18n-t>
@@ -218,47 +250,103 @@ const providerBlocks = computed(() => {
     </div>
 
     <!-- Tabs Container -->
-    <div class="flex flex-row flex-wrap gap-2 pb-2">
+    <div
+      :class="[
+        'flex flex-row flex-wrap gap-2',
+        'pb-2',
+      ]"
+    >
       <button
         v-for="block in providerBlocksConfig"
         :key="block.id"
-        class="flex items-center gap-2 rounded-xl px-4 py-2 outline-none transition-colors duration-200"
-        :class="activeTabId === block.id ? 'bg-primary-500/15 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300 font-semibold' : 'hover:bg-neutral-200/50 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-400'"
+        :class="[
+          'flex items-center gap-2',
+          'rounded-xl',
+          'px-4 py-2',
+          'outline-none',
+          'transition-colors duration-200',
+          activeTabId === block.id ? 'bg-primary-500/15 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300 font-semibold' : 'hover:bg-neutral-200/50 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-400',
+        ]"
         @click="setActiveTab(block.id)"
       >
-        <div :class="block.icon" class="text-xl" />
+        <div
+          :class="[
+            'text-xl',
+            block.icon,
+          ]"
+        />
         {{ block.title }}
       </button>
     </div>
 
     <!-- Filters Container -->
-    <div flex="~ row items-center gap-4 wrap" pb-2 text-xs>
-      <div flex="~ row items-center gap-2">
-        <span text="neutral-400 dark:neutral-500" font-medium>{{ $t('settings.pages.providers.filters.pricing') }}:</span>
-        <div flex="~ row items-center gap-1" bg="neutral-100 dark:neutral-800" rounded-lg p-0.5>
+    <div
+      :class="[
+        'flex flex-row flex-wrap items-center gap-4',
+        'pb-2',
+        'text-xs',
+      ]"
+    >
+      <div
+        :class="[
+          'flex',
+          'flex-row items-center gap-2',
+        ]"
+      >
+        <span class="text-neutral-400 font-medium dark:text-neutral-500">{{ $t('settings.pages.providers.filters.pricing') }}:</span>
+        <div
+          :class="[
+            'flex flex-row items-center gap-1',
+            'rounded-lg',
+            'bg-neutral-100',
+            'p-0.5',
+            'dark:bg-neutral-800',
+          ]"
+        >
           <button
             v-for="opt in ['all', 'free', 'paid'] as const"
             :key="opt"
-            rounded-md px-2 py-0.5 transition-all
-            :class="filterPricing === opt ? 'bg-white dark:bg-neutral-700 shadow-sm text-primary-600 dark:text-primary-400 font-semibold' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'"
+            :class="[
+              'rounded-md',
+              'px-2 py-0.5',
+              'transition-all',
+              filterPricing === opt ? 'bg-white dark:bg-neutral-700 shadow-sm text-primary-600 dark:text-primary-400 font-semibold' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300',
+            ]"
             @click="filterPricing = opt"
           >
-            {{ $t(`settings.pages.providers.filters.${opt}`) }}
+            {{ filterLabels[opt] }}
           </button>
         </div>
       </div>
 
-      <div flex="~ row items-center gap-2">
-        <span text="neutral-400 dark:neutral-500" font-medium>{{ $t('settings.pages.providers.filters.deployment') }}:</span>
-        <div flex="~ row items-center gap-1" bg="neutral-100 dark:neutral-800" rounded-lg p-0.5>
+      <div
+        :class="[
+          'flex',
+          'flex-row items-center gap-2',
+        ]"
+      >
+        <span class="text-neutral-400 font-medium dark:text-neutral-500">{{ $t('settings.pages.providers.filters.deployment') }}:</span>
+        <div
+          :class="[
+            'flex flex-row items-center gap-1',
+            'rounded-lg',
+            'bg-neutral-100',
+            'p-0.5',
+            'dark:bg-neutral-800',
+          ]"
+        >
           <button
             v-for="opt in ['all', 'local', 'cloud'] as const"
             :key="opt"
-            rounded-md px-2 py-0.5 transition-all
-            :class="filterDeployment === opt ? 'bg-white dark:bg-neutral-700 shadow-sm text-primary-600 dark:text-primary-400 font-semibold' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'"
+            :class="[
+              'rounded-md',
+              'px-2 py-0.5',
+              'transition-all',
+              filterDeployment === opt ? 'bg-white dark:bg-neutral-700 shadow-sm text-primary-600 dark:text-primary-400 font-semibold' : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300',
+            ]"
             @click="filterDeployment = opt"
           >
-            {{ $t(`settings.pages.providers.filters.${opt}`) }}
+            {{ filterLabels[opt] }}
           </button>
         </div>
       </div>
@@ -272,13 +360,36 @@ const providerBlocks = computed(() => {
       @item-click="({ globalIndex }) => setLastClickedIndex(globalIndex)"
     >
       <template #header="{ section: block }">
-        <div flex="~ row items-center gap-2">
-          <div :id="block.id" :class="block.icon" text="neutral-500 dark:neutral-400 4xl" />
+        <div
+          :class="[
+            'flex',
+            'flex-row items-center gap-2',
+          ]"
+        >
+          <div
+            :id="block.id" :class="[
+              'text-4xl',
+              'text-neutral-500 dark:text-neutral-400',
+              block.icon,
+            ]"
+          />
           <div>
             <div>
-              <span text="neutral-300 dark:neutral-500 sm sm:base">{{ block.description }}</span>
+              <span
+                :class="[
+                  'text-sm text-neutral-300',
+                  'sm:text-base',
+                  'dark:text-neutral-500',
+                ]"
+              >{{ block.description }}</span>
             </div>
-            <div flex text-nowrap text="2xl sm:3xl" font-normal>
+            <div
+              :class="[
+                'flex',
+                'text-nowrap text-2xl font-normal',
+                'sm:text-3xl',
+              ]"
+            >
               <div>
                 {{ block.title }}
               </div>
@@ -296,7 +407,7 @@ const providerBlocks = computed(() => {
           :icon-image="provider.iconImage"
           :to="providerSettingsRouteOf(provider)"
           :configured="provider.configured"
-          :sync-state="replicaSyncState[provider.id]"
+          :sync-state="replicaSyncState[provider.id] === 'not-uploaded' ? 'not-uploaded' : undefined"
           :pricing="provider.pricing"
           :deployment="provider.deployment"
           :beginner-recommended="provider.beginnerRecommended"
@@ -306,15 +417,20 @@ const providerBlocks = computed(() => {
   </div>
   <div
     v-motion
-    text="neutral-500/5 dark:neutral-600/20" pointer-events-none
-    fixed top="[calc(100dvh-15rem)]" bottom-0 right--5 z--1
+    :class="[
+      'pointer-events-none',
+      'fixed bottom-0 right--5 top-[calc(100dvh-15rem)] z--1',
+      'size-60',
+      'flex items-center justify-center',
+      'text-neutral-500/5',
+      'dark:text-neutral-600/20',
+    ]"
+
     :initial="{ scale: 0.9, opacity: 0, y: 20 }"
     :enter="{ scale: 1, opacity: 1, y: 0 }"
     :duration="500"
-    size-60
-    flex items-center justify-center
   >
-    <div text="60" i-solar:box-minimalistic-bold-duotone />
+    <div class="i-solar:box-minimalistic-bold-duotone text-60" />
   </div>
 </template>
 

@@ -2,12 +2,14 @@
  * Speaks a line with the voice of the character in use, for the scenario editor: the speech provider, model and voice
  * of the active card, through the same provider instance and `generateSpeech` call as the speech of upstream.
  */
-import type { SpeechProviderWithExtraOptions } from '@xsai-ext/providers/utils'
+import type { SpeechProvider } from '@proj-airi/provider-inference'
 
 import { useAiriCardStore } from '@proj-airi/stage-ui/stores/modules/airi-card'
+import { toSpeechRequestOptions } from '@proj-airi/stage-ui/stores/modules/speech'
 import { useProviderConfigStore } from '@proj-airi/stage-ui/stores/providers/config'
 import { useProviderStore } from '@proj-airi/stage-ui/stores/providers/provider'
-import { generateSpeech } from '@xsai/generate-speech'
+import { generateSpeech } from '@xsai/audio'
+import { XSAIError } from '@xsai/shared'
 import { computed, toRaw } from 'vue'
 
 /** The speech of a card, as `getModules` resolves it, with the model and voice it falls back to. */
@@ -57,17 +59,31 @@ export function useCardVoice() {
     const current = speech.value
     if (!current)
       throw new Error('the character in use has no speech voice')
-    const client = await providers.getProviderInstance<SpeechProviderWithExtraOptions<string, Record<string, unknown>>>(current.provider)
-    const request = client.speech(current.model, current.config)
+    const client = await providers.getProviderInstance<SpeechProvider>(current.provider)
+    const compatible = current.provider.startsWith('openai-compatible')
+    // NOTICE: `emotion` is no OpenAI field. Only an OpenAI-compatible server gets it: OpenAI itself refuses unknown fields.
+    const { extraOptions, providerOptions } = toSpeechRequestOptions({ ...current.config, ...(compatible && emotion ? { emotion } : {}) })
+    const model = client.speech(current.model, extraOptions)
+    const request = { input: text, voice: current.voice, providerOptions }
+    const speak = async (options: typeof request) => new Uint8Array(await (await generateSpeech(model, options)).arrayBuffer())
     try {
-      // NOTICE: `emotion` is no OpenAI field. Only an OpenAI-compatible server gets it: OpenAI itself refuses unknown fields.
-      const hint = emotion && current.provider.startsWith('openai-compatible') ? { emotion } : {}
-      return new Uint8Array(await generateSpeech({ ...request, ...hint, input: text, voice: current.voice }))
+      if (!compatible)
+        return await speak(request)
+      // NOTICE: xsAI asks for mp3 unless told otherwise, and refuses an answer of any other type after the server made it.
+      // The local voice server only speaks wav, so ask for that first: each line is then made once.
+      try {
+        return await speak({ ...request, providerOptions: { ...providerOptions, speech: { ...providerOptions?.speech, outputFormat: 'wav' } } })
+      }
+      catch (error) {
+        if (!(error instanceof XSAIError) || error.code !== 'invalid-response')
+          throw error
+        return await speak(request)
+      }
     }
     catch (error) {
-      // NOTICE: `fetch` rejects with a TypeError only when no answer came at all: the server is down or the address is wrong.
-      if (error instanceof TypeError)
-        throw new TtsUnreachableError(String(request.baseURL ?? ''), error)
+      // No answer came at all: the server is down or the address is wrong.
+      if (error instanceof XSAIError && error.code === 'network-error')
+        throw new TtsUnreachableError(String(current.config.baseUrl ?? current.config.baseURL ?? ''), error)
       throw error
     }
   }

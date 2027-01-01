@@ -8,18 +8,18 @@ import { useI18n } from 'vue-i18n'
 
 import { useBackdropSurface } from '../../composables/backdrop-surface'
 import { useCharacterPreviews } from '../../composables/use-character-previews'
-import { useAuthStore } from '../../stores/auth'
+import { useListReorderMotion } from '../../composables/use-list-reorder-motion'
+import { useWindowCharacterStore } from '../../stores/character/window-character'
 import { useChatSessionStore } from '../../stores/chat/session-store'
 import { useAiriCardStore } from '../../stores/modules/airi-card'
-import { useListReorderMotion } from '../scenarios/chat/composables/use-list-reorder-motion'
 
 const props = withDefaults(defineProps<{
   /**
    * The form of the rail.
    * - `floating` floats over the stage as a pill and opens on hover to show names.
    * - `docked` is a column at the edge of a window: avatars only, no surface of its own, and it does not open.
-   * - `island` is an island beside the floating chat: a rounded rectangle with avatars only. Its height comes from the
-   *   host.
+   * - `island` is an island beside the floating chat: a column with round ends and avatars only. Its height comes from
+   *   the host.
    * @default 'floating'
    */
   variant?: 'floating' | 'docked' | 'island'
@@ -43,17 +43,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { cards, activeCardId } = storeToRefs(useAiriCardStore())
+const { windowCharacterId } = storeToRefs(useWindowCharacterStore())
 const { sessionMetas } = storeToRefs(useChatSessionStore())
-const { userId } = storeToRefs(useAuthStore())
 const previews = useCharacterPreviews()
 
 /** The time of the latest visible conversation of each character. */
 const lastActivityByCharacter = computed(() => {
-  const effectiveUserId = userId.value || 'local'
   const activity = new Map<string, number>()
   for (const meta of Object.values(sessionMetas.value)) {
     // A hidden conversation is a background task. It is not a chat with the character.
-    if (meta.userId !== effectiveUserId || meta.hidden)
+    if (meta.hidden)
       continue
     activity.set(meta.characterId, Math.max(activity.get(meta.characterId) ?? 0, meta.updatedAt))
   }
@@ -65,12 +64,15 @@ const entries = computed(() => Array.from(cards.value, ([id, card], order) => ({
   id,
   name: card.name,
   preview: previews.value.get(id),
+  selected: id === windowCharacterId.value,
   onStage: id === activeCardId.value,
   lastActivity: lastActivityByCharacter.value.get(id) ?? 0,
   order,
 })).sort((first, second) => second.lastActivity - first.lastActivity || first.order - second.order))
 
 const floating = computed(() => props.variant === 'floating')
+// One character needs no marks: it is the character of the window and the character on the stage.
+const marked = computed(() => entries.value.length > 1)
 const island = computed(() => props.variant === 'island')
 
 const rail = useTemplateRef<HTMLElement>('rail')
@@ -147,9 +149,9 @@ const rowClasses = [
   '[&_.basic-button-content]:w-full [&_.basic-button-content]:min-w-0 [&_.basic-button-content]:justify-start',
   'focus-visible:outline-2 focus-visible:outline-primary-500 focus-visible:outline-offset-1',
 ]
-// The square of the row is 12px round, concentric with the island radius (20px) minus its 8px padding.
+// The row is a circle 4px inside the island, so the first and the last row share their center with the round ends.
 const islandRowClasses = [
-  'group size-10 shrink-0 rounded-xl p-1 outline-none',
+  'group relative size-10 shrink-0 rounded-full p-1 outline-none',
   rowTransition,
   'focus-visible:outline-2 focus-visible:outline-primary-500',
 ]
@@ -161,9 +163,9 @@ const labelClasses = computed(() => [
 
 /**
  * The fill of a row. With the theme color, it marks the character on the stage, the avatar with an open menu, and the
- * avatar under the pointer. On the desktop, the island draws no fill, because an avatar is a solid picture, heavier
- * than an icon. The docked rail and the open floating rail fill the row under the pointer and the row of the character
- * on the stage.
+ * avatar under the pointer. On the desktop, the island fills the row under the pointer, the row with an open menu, and,
+ * when it has more than one character, the row of the character of the window. The docked rail and the open floating
+ * rail fill the row under the pointer and the row of the character on the stage.
  */
 function rowStateClasses(onStage: boolean, menuShown: boolean) {
   if (themed) {
@@ -173,8 +175,11 @@ function rowStateClasses(onStage: boolean, menuShown: boolean) {
         ? 'bg-primary-500/12 dark:bg-primary-400/15'
         : 'hover:bg-primary-500/12 dark:hover:bg-primary-400/15'
   }
-  if (island.value)
-    return []
+  if (island.value) {
+    if (onStage && marked.value)
+      return 'bg-neutral-500/15'
+    return menuShown ? 'bg-neutral-500/10' : 'hover:bg-neutral-500/10'
+  }
   const filled = open.value || props.variant === 'docked'
   return [
     filled ? 'hover:bg-neutral-500/10' : '',
@@ -185,9 +190,9 @@ function rowStateClasses(onStage: boolean, menuShown: boolean) {
 
 /**
  * The marks of an avatar. A closed rail shows the avatars of the other characters fainter. With the theme color, they
- * brighten under the pointer or while their menu is open. On the desktop, the island rings the character on the stage
- * in the theme color, and the avatar under the pointer in a neutral color. The other rails ring the character on the
- * stage while they are closed.
+ * brighten under the pointer or while their menu is open, also in the island on the desktop. The island has no rings,
+ * so it stays quiet beside the window buttons, and it marks nothing while it holds one character. The other rails ring
+ * the character on the stage while they are closed.
  */
 function avatarStateClasses(onStage: boolean, menuShown: boolean) {
   if (themed) {
@@ -199,13 +204,8 @@ function avatarStateClasses(onStage: boolean, menuShown: boolean) {
   const faint = !onStage && !open.value ? 'opacity-70' : ''
   if (island.value) {
     return [
-      'ring-offset-1 ring-offset-neutral-50 transition-[box-shadow,opacity] duration-150 motion-reduce:transition-none dark:ring-offset-neutral-800',
-      onStage
-        ? 'ring-2 ring-primary-500'
-        : menuShown
-          ? 'ring-2 ring-neutral-400/40 dark:ring-neutral-500/50'
-          : 'group-hover:ring-2 group-hover:ring-neutral-400/40 dark:group-hover:ring-neutral-500/50',
-      faint,
+      'transition-opacity duration-150 ease-in-out motion-reduce:transition-none',
+      marked.value && !onStage && !menuShown ? 'opacity-70 group-hover:opacity-100' : '',
     ]
   }
   return [
@@ -226,11 +226,10 @@ function avatarStateClasses(onStage: boolean, menuShown: boolean) {
       ? ['h-full w-16 flex shrink-0 flex-col items-center gap-2 overflow-x-hidden overflow-y-auto px-3 py-3 [scrollbar-width:none]']
       : island
         ? [
-          // The surface of a blurry `Dock`. The island is a rounded rectangle, because the avatars need room around them. It
-          // meets the edge of the floating chat window, which would cut a shadow, so it has none. Its avatars scroll inside
-          // it, and Manage stays at its end.
-          'w-14 flex shrink-0 flex-col items-center gap-1 overflow-hidden rounded-[20px] py-1.5',
-          themed ? 'bg-primary-50/75 backdrop-blur-[12px] dark:bg-primary-950/75' : 'bg-neutral-50/80 backdrop-blur-[12px] dark:bg-neutral-800/70',
+          // The fill of the chat panel beside it. The ends are half circles, as in a `Dock`, and the avatars keep 4px of room.
+          // The window edge cuts a shadow, so the rail has none. The avatars scroll inside it, and Manage stays at its end.
+          'w-12 flex shrink-0 flex-col items-center gap-1 overflow-hidden rounded-[24px] py-0.5',
+          themed ? 'bg-primary-50/75 backdrop-blur-[12px] dark:bg-primary-950/75' : 'bg-neutral-50/80 backdrop-blur-[12px] dark:bg-neutral-900/80',
         ]
         : [
           // The corner radius is half the closed width, so the closed rail is a pill like a `Dock`. The open rail keeps the
@@ -245,13 +244,13 @@ function avatarStateClasses(onStage: boolean, menuShown: boolean) {
   >
     <!--
       Only the island scrolls its avatars apart from Manage. It pads the scroll area, so the focus rings of the rows are
-      not cut, and the rows stay 8px inside the island. The other rails keep the gaps of the rail. The rows move inside
+      not cut, and the rows stay 4px inside the island. The other rails keep the gaps of the rail. The rows move inside
       this box when the order changes, so it is the positioned parent of the rows.
     -->
     <div
       ref="items"
       :class="island
-        ? ['relative min-h-0 w-full flex flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-2 py-0.5 [scrollbar-width:none]']
+        ? ['relative min-h-0 w-full flex flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-1 py-0.5 [scrollbar-width:none]']
         : variant === 'docked'
           ? ['relative w-full flex shrink-0 flex-col items-center gap-2']
           : ['relative w-full flex shrink-0 flex-col gap-1']"
@@ -263,17 +262,17 @@ function avatarStateClasses(onStage: boolean, menuShown: boolean) {
         :side="props.tooltipSide"
         :disabled="floating"
       >
-        <!-- The fill of the row and the ring of the avatar mark the character on the stage. See `rowStateClasses`. -->
+        <!-- The fill of the row and the marks of the avatar show the character on the stage. See `rowStateClasses`. -->
         <BasicButton
           size="unset"
           data-testid="character-rail-item"
           :data-character-key="entry.id"
           :aria-label="labelOf(entry)"
-          :aria-pressed="entry.onStage"
+          :aria-pressed="entry.selected"
           :title="floating && !open ? labelOf(entry) : undefined"
           :class="[
             island ? islandRowClasses : rowClasses,
-            rowStateClasses(entry.onStage, menuCharacterId === entry.id),
+            rowStateClasses(entry.selected, menuCharacterId === entry.id),
           ]"
           @click="emit('select', entry.id)"
           @contextmenu="openMenu($event, entry.id)"
@@ -285,19 +284,25 @@ function avatarStateClasses(onStage: boolean, menuShown: boolean) {
               // The avatar root is an inline element. It takes a size only as a block.
               'block size-8 shrink-0 rounded-full bg-neutral-200/70 text-neutral-600 dark:bg-neutral-700/70 dark:text-neutral-300',
               '[&_[data-avatar-image]]:object-top',
-              avatarStateClasses(entry.onStage, menuCharacterId === entry.id),
+              avatarStateClasses(entry.selected, menuCharacterId === entry.id),
             ]"
           >
             <template #fallback>
               <span :class="['text-sm font-semibold']">{{ entry.name.slice(0, 1) }}</span>
             </template>
           </Avatar>
+          <!-- In an island with more than one character, a dot in the theme color marks the character on the stage. -->
+          <span
+            v-if="island && marked && entry.onStage"
+            aria-hidden="true"
+            :class="['pointer-events-none absolute bottom-0.5 right-0.5 size-2.5 rounded-full bg-primary-500 ring-2 ring-neutral-50 dark:ring-neutral-900']"
+          />
           <span
             v-if="floating"
             aria-hidden="true"
             :class="[
               labelClasses,
-              entry.onStage ? 'font-semibold text-primary-900 dark:text-primary-50' : 'font-medium text-neutral-600 dark:text-neutral-300',
+              entry.selected ? 'font-semibold text-primary-900 dark:text-primary-50' : 'font-medium text-neutral-600 dark:text-neutral-300',
             ]"
           >
             {{ entry.name }}

@@ -1,6 +1,31 @@
 import type { InferOutput } from 'valibot'
 
+import type { ClientVersionProvider } from './client-version'
+
 import { array, boolean, object, picklist, record, string } from 'valibot'
+
+import { normalizeClientVersion, registerClientVersionProvider, resolveClientVersion } from './client-version'
+
+export type FeatureFlagClient = 'web' | 'desktop' | 'mobile'
+export type FeatureFlagClientVersionProvider = ClientVersionProvider
+
+export const normalizeFeatureFlagClientVersion = normalizeClientVersion
+export const registerFeatureFlagClientVersionProvider = registerClientVersionProvider
+export const resolveFeatureFlagClientVersion = resolveClientVersion
+
+/**
+ * Builds the Cloud feature-flag query path with client platform and optional clientVersion.
+ * Web clients omit clientVersion because Cloud treats `client=web` as always running the latest release.
+ */
+export function buildFeatureFlagsPath(client: FeatureFlagClient, clientVersion?: string | null): string {
+  const params = new URLSearchParams({ client })
+  if (client !== 'web') {
+    const normalized = normalizeClientVersion(clientVersion)
+    if (normalized)
+      params.set('clientVersion', normalized)
+  }
+  return `/v1/feature-flags?${params.toString()}`
+}
 
 export const featureFlagPolicySchema = object({
   key: string(),
@@ -62,23 +87,6 @@ export const FULLSCREEN_WORKSPACE_FLAG = {
   },
 } as const satisfies FeatureFlag
 
-/** Device opt-in selects one scheduler. Disabling the experiment leaves the request byte gate active. */
-export const CONVERSATION_COMPACT_FLAG: FeatureFlag = {
-  key: 'conversation-compact',
-  titleKey: 'settings.pages.system.experimental.features.conversation_compact.title',
-  descriptionKey: 'settings.pages.system.experimental.features.conversation_compact.description',
-  defaultEnabled: false,
-  availability: 'local',
-  variants: {
-    titleKey: 'settings.pages.system.experimental.features.conversation_compact.mode.title',
-    descriptionKey: 'settings.pages.system.experimental.features.conversation_compact.mode.description',
-    options: [
-      { value: 'synchronous', titleKey: 'settings.pages.system.experimental.features.conversation_compact.mode.synchronous' },
-      { value: 'background', titleKey: 'settings.pages.system.experimental.features.conversation_compact.mode.background' },
-    ],
-  },
-}
-
 /** Public Cloud announcements on the stage surface. This feature starts disabled until Cloud grants rollout access. */
 export const CLOUD_ANNOUNCEMENTS_FLAG: FeatureFlag = {
   key: 'cloud-announcements',
@@ -112,8 +120,45 @@ export const MARKET_CHARACTER_TEMPLATE_FLAG: FeatureFlag = {
   availability: 'cloud',
 }
 
+/**
+ * The notice of a new version on a character from the market, and its update action. The source of the card shows
+ * without the flag. Without it, the card detail page makes no Cloud request for the market.
+ */
+export const MARKET_CARD_UPDATES_FLAG: FeatureFlag = {
+  key: 'market-card-updates',
+  titleKey: 'settings.pages.system.experimental.features.market_card_updates.title',
+  descriptionKey: 'settings.pages.system.experimental.features.market_card_updates.description',
+  defaultEnabled: false,
+  availability: 'cloud',
+}
+
+/**
+ * The account sync: one engine reads the change feed of the account and sends local changes in batch requests.
+ * While it is off, each kind of data keeps the sync from before it. It starts disabled until Cloud grants rollout
+ * access, because it needs the change feed of the API. See `docs/ai/adr/2026-12-06-account-sync.md`.
+ */
+export const ACCOUNT_SYNC_FLAG: FeatureFlag = {
+  key: 'account-sync',
+  titleKey: 'settings.pages.system.experimental.features.account_sync.title',
+  descriptionKey: 'settings.pages.system.experimental.features.account_sync.description',
+  defaultEnabled: false,
+  availability: 'cloud',
+}
+
+/**
+ * The sync of long-term memory to the account, under the `characters` sync switch. Memory holds what a character
+ * learned about its owner, so the sync starts disabled until Cloud grants rollout access.
+ */
+export const MEMORY_SYNC_FLAG: FeatureFlag = {
+  key: 'memory-sync',
+  titleKey: 'settings.pages.system.experimental.features.memory_sync.title',
+  descriptionKey: 'settings.pages.system.experimental.features.memory_sync.description',
+  defaultEnabled: false,
+  availability: 'cloud',
+}
+
 /** Only implemented experiments belong here. An empty catalog produces an empty settings page. */
-export const featureFlags: readonly FeatureFlag[] = [FULLSCREEN_WORKSPACE_FLAG, CONVERSATION_COMPACT_FLAG, CLOUD_ANNOUNCEMENTS_FLAG, CHAT_MIGRATION_FLAG, MARKET_CHARACTER_TEMPLATE_FLAG]
+export const featureFlags: readonly FeatureFlag[] = [FULLSCREEN_WORKSPACE_FLAG, CLOUD_ANNOUNCEMENTS_FLAG, CHAT_MIGRATION_FLAG, MARKET_CHARACTER_TEMPLATE_FLAG, MARKET_CARD_UPDATES_FLAG, MEMORY_SYNC_FLAG, ACCOUNT_SYNC_FLAG]
 
 /** The variant of a feature: the saved one while the feature still offers it, otherwise the first one. */
 export function resolveFeatureVariant(feature: FeatureFlag | undefined, saved: string | undefined): string | undefined {
@@ -143,4 +188,29 @@ export function resolveFeatureFlag(feature: FeatureFlag, preference: boolean | u
     return { enabled: false, source: 'default', selectable: false }
 
   return { enabled: preference ?? false, source: preference === undefined ? policy.source : 'local', selectable: true }
+}
+
+const knownClientFlagKeys = new Set(featureFlags.map(feature => feature.key))
+
+/**
+ * Collects the sorted, deduplicated keys of currently effective feature flags for analytics super properties.
+ * Includes every offered client flag whose resolved decision is enabled, plus cloud-controlled policies
+ * outside the client catalog (for example server-scoped Cloud flags such as `daily-checkin`).
+ * Desktop-only client flags remain excluded on non-desktop platforms.
+ */
+export function collectActiveFeatureFlagKeys(
+  offered: readonly FeatureFlag[],
+  policies: readonly InferOutput<typeof featureFlagPolicySchema>[],
+  isOfferedEnabled: (feature: FeatureFlag) => boolean,
+): string[] {
+  const active = new Set<string>()
+  for (const feature of offered) {
+    if (isOfferedEnabled(feature))
+      active.add(feature.key)
+  }
+  for (const policy of policies) {
+    if (policy.mode === 'cloud-controlled' && !knownClientFlagKeys.has(policy.key))
+      active.add(policy.key)
+  }
+  return [...active].sort()
 }

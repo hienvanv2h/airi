@@ -1,8 +1,9 @@
-import type { Tool } from '@xsai/shared-chat'
+import type { ExecutableTool } from '@proj-airi/stage-ui/stores/ai/chat-llm/tools'
 
 import type { ElectronMcpConfigText, ElectronMcpToolDescriptor } from '../../../shared/eventa'
 
 import { PiniaColada } from '@pinia/colada'
+import { useElectronEventaContext } from '@proj-airi/electron-vueuse'
 import { setupSynced, usePiniaSynced } from '@proj-airi/stage-ui/libs/pinia/setup-synced'
 import { useLlmToolsStore } from '@proj-airi/stage-ui/stores/ai/chat-llm/tools'
 import { useLlmToolsetPromptsStore } from '@proj-airi/stage-ui/stores/ai/chat-llm/toolset-prompts'
@@ -11,11 +12,13 @@ import { MCP_AGENT_EXECUTION_PROMPT } from '@proj-airi/stage-ui/tools/mcp'
 import { createPinia, disposePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h } from 'vue'
+import { defineComponent, effectScope, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import McpSettings from '../../pages/settings/modules/mcp.vue'
 
+import { electronMcpToolsChanged } from '../../../shared/eventa'
+import { resolveToolExposure, useMcpToolCatalog } from '../../pages/settings/modules/mcp-tool-catalog'
 import { useTamagotchiMcpToolsStore } from './mcp'
 
 const invokeMocks = vi.hoisted(() => ({
@@ -90,6 +93,60 @@ describe('useTamagotchiMcpToolsStore', () => {
     invokeMocks.registerRequest.mockReset().mockResolvedValue({})
   })
 
+  it('clears a failed initial catalog read when a notification refresh succeeds', async () => {
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const catalog = scope.run(useMcpToolCatalog)!
+    invokeMocks.listMcpTools.mockRejectedValueOnce(new Error('offline'))
+    await catalog.refreshToolCatalog()
+    expect(catalog.catalogError.value).toContain('offline')
+
+    invokeMocks.listMcpTools.mockResolvedValueOnce([directTerminal])
+    await useElectronEventaContext().value.emit(electronMcpToolsChanged, { serverName: 'airi-terminal' })
+    expect(catalog.catalogError.value).toBe('')
+    expect(catalog.availableTools.value).toEqual([directTerminal])
+  })
+
+  it('keeps the latest catalog across overlapping reads, failures and disposal (Issue #3956)', async () => {
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const catalog = scope.run(useMcpToolCatalog)!
+    const context = useElectronEventaContext().value
+    const notify = () => context.emit(electronMcpToolsChanged, { serverName: 'airi-terminal' })
+    const first = Promise.withResolvers<ElectronMcpToolDescriptor[]>()
+    invokeMocks.listMcpTools.mockReturnValueOnce(first.promise).mockResolvedValueOnce([directTerminal])
+    const initial = catalog.refreshToolCatalog()
+    await notify()
+    first.resolve([])
+    await initial
+    expect(catalog.availableTools.value).toEqual([directTerminal])
+
+    invokeMocks.listMcpTools.mockRejectedValueOnce(new Error('offline'))
+    await notify()
+    expect(catalog.catalogError.value).toContain('offline')
+    expect(catalog.availableTools.value).toEqual([directTerminal])
+    invokeMocks.listMcpTools.mockResolvedValueOnce([])
+    await notify()
+    expect(catalog.availableTools.value).toEqual([])
+    expect(catalog.catalogError.value).toBe('')
+
+    const pending = catalog.refreshToolCatalog()
+    scope.stop()
+    await pending
+    await notify()
+    expect(catalog.availableTools.value).toEqual([])
+    expect(invokeMocks.listMcpTools).toHaveBeenCalledTimes(5)
+    expect(invokeMocks.callMcpTool).not.toHaveBeenCalled()
+  })
+
+  it('respects unsaved exposure edits and host restrictions after a catalog change', () => {
+    const disabled = { ...directTerminal, exposure: 'disabled', defaultExposure: 'direct' } as const
+    expect(resolveToolExposure(disabled)).toBe('direct')
+    expect(resolveToolExposure(disabled, 'router-only')).toBe('router-only')
+    expect(resolveToolExposure(directTerminal, 'disabled')).toBe('disabled')
+    expect(resolveToolExposure({ ...disabled, defaultExposure: 'disabled' }, 'direct')).toBe('disabled')
+  })
+
   it('loads MCP tools, proxies execution, and clears them from the shared llm-tools store', async () => {
     const pinia = createPinia()
     let llmToolsStore!: ReturnType<typeof useLlmToolsStore>
@@ -105,7 +162,7 @@ describe('useTamagotchiMcpToolsStore', () => {
       view.unmount()
       disposePinia(pinia)
     })
-    const toolOptions = {} as Parameters<Tool['execute']>[1]
+    const toolOptions = {} as Parameters<ExecutableTool['execute']>[1]
 
     await store.refresh()
 
@@ -117,22 +174,18 @@ describe('useTamagotchiMcpToolsStore', () => {
     expect(mcpDefinitions).toEqual([
       expect.objectContaining({
         id: 'mcp:builtIn_mcpListTools',
-        function: expect.objectContaining({ name: 'builtIn_mcpListTools' }),
-        defaultActive: false,
-        requiresExplicitSelection: true,
+        name: 'builtIn_mcpListTools',
       }),
       expect.objectContaining({
         id: 'mcp:builtIn_mcpCallTool',
-        function: expect.objectContaining({ name: 'builtIn_mcpCallTool' }),
-        defaultActive: false,
-        requiresExplicitSelection: true,
+        name: 'builtIn_mcpCallTool',
       }),
     ])
-    expect(llmToolsStore.activeTools.map(tool => tool.function.name)).not.toEqual(expect.arrayContaining(['builtIn_mcpListTools', 'builtIn_mcpCallTool']))
+    expect(llmToolsStore.activeTools.map(tool => tool.name)).toEqual(expect.arrayContaining(['builtIn_mcpListTools', 'builtIn_mcpCallTool']))
     expect(toolsetPrompts.activeToolsetPrompt).toContain(MCP_AGENT_EXECUTION_PROMPT)
     expect(JSON.stringify(llmToolsStore.$state)).not.toContain('execute')
-    expect(listTools?.function.description).toContain('Servers at registration: ["filesystem"]')
-    expect(listTools?.function.description).not.toContain('filesystem::search')
+    expect(listTools?.description).toContain('Servers at registration: ["filesystem"]')
+    expect(listTools?.description).not.toContain('filesystem::search')
     expect(invokeMocks.callMcpTool).not.toHaveBeenCalled()
 
     const listResult = await listTools?.execute({}, toolOptions)
@@ -150,7 +203,7 @@ describe('useTamagotchiMcpToolsStore', () => {
       requestId: undefined,
       attribution: undefined,
     }, { signal: undefined })
-    expect(listResult).toEqual([{
+    expect(listResult).toEqual(JSON.stringify([{
       serverName: 'filesystem',
       name: 'filesystem::search',
       toolName: 'search',
@@ -159,16 +212,74 @@ describe('useTamagotchiMcpToolsStore', () => {
         type: 'object',
         properties: {},
       },
-    }])
-    expect(callResult).toEqual({
+    }]))
+    expect(callResult).toEqual(JSON.stringify({
       content: [{ type: 'text', text: 'ok' }],
       isError: false,
-    })
+    }))
 
     store.dispose()
 
     expect(llmToolsStore.tools.filter(tool => tool.id.startsWith('mcp:'))).toEqual([])
     expect(toolsetPrompts.activeToolsetPrompt).not.toContain(MCP_AGENT_EXECUTION_PROMPT)
+  })
+
+  // https://github.com/moeru-ai/airi/issues/3925
+  // ROOT CAUSE:
+  // The runtime registered the proxies with `proxy: 'explicit'`, and no chat control selects them.
+  // The runtime now registers them with `proxy: 'active'` for external servers only.
+  it('gives the chat model a route to external servers only (Issue #3925)', async () => {
+    const pinia = createPinia()
+    const view = render(defineComponent({ setup() {
+      useTamagotchiMcpToolsStore()
+      return () => h('div')
+    } }), { global: { plugins: rendererPlugins(pinia) } })
+    onTestFinished(() => {
+      view.unmount()
+      disposePinia(pinia)
+    })
+    const externalSearch: ElectronMcpToolDescriptor = {
+      serverName: 'filesystem',
+      name: 'filesystem::search',
+      toolName: 'search',
+      exposure: 'router-only',
+      inputSchema: { type: 'object', properties: {} },
+    }
+    const catalog = [directTerminal, externalSearch]
+    invokeMocks.getRuntimeStatus.mockResolvedValueOnce({ servers: [{ name: 'airi-terminal', state: 'running' }, { name: 'filesystem', state: 'running' }] })
+    invokeMocks.listMcpTools.mockResolvedValueOnce(catalog)
+
+    await useTamagotchiMcpToolsStore(pinia).refresh()
+
+    const { activeTools } = useLlmToolsStore(pinia)
+    expect(activeTools.map(tool => tool.name)).toEqual(expect.arrayContaining(['builtIn_mcpListTools', 'builtIn_mcpCallTool', 'terminal_exec']))
+    const list = activeTools.find(tool => tool.name === 'builtIn_mcpListTools')!
+    const call = activeTools.find(tool => tool.name === 'builtIn_mcpCallTool')!
+    invokeMocks.listMcpTools.mockResolvedValueOnce(catalog)
+    expect(JSON.parse(String(await list.execute({ name: null }, { callId: 'list' })))).toEqual([externalSearch])
+
+    const refused = await call.execute({ name: directTerminal.name, arguments: '{}' }, { callId: 'bundled' })
+
+    expect(JSON.parse(String(refused))).toMatchObject({ isError: true, dispatchOutcome: 'failed_before_dispatch' })
+    expect(invokeMocks.callMcpTool).not.toHaveBeenCalled()
+  })
+
+  it('registers no MCP proxies without a connected server', async () => {
+    const pinia = createPinia()
+    const view = render(defineComponent({ setup() {
+      useTamagotchiMcpToolsStore()
+      return () => h('div')
+    } }), { global: { plugins: rendererPlugins(pinia) } })
+    onTestFinished(() => {
+      view.unmount()
+      disposePinia(pinia)
+    })
+    invokeMocks.getRuntimeStatus.mockResolvedValueOnce({ servers: [] })
+    invokeMocks.listMcpTools.mockResolvedValueOnce([])
+
+    await useTamagotchiMcpToolsStore(pinia).refresh()
+
+    expect(useLlmToolsStore(pinia).tools.filter(tool => tool.id.startsWith('mcp:'))).toEqual([])
   })
 
   // https://github.com/moeru-ai/airi/pull/3496
@@ -199,7 +310,7 @@ describe('useTamagotchiMcpToolsStore', () => {
     expect(nextHook).toHaveBeenCalledOnce()
 
     const list = useLlmToolsStore(pinia).getToolsByNames('builtIn_mcpListTools')[0]!
-    await expect(list.execute({}, {} as Parameters<Tool['execute']>[1])).resolves.toEqual([expect.objectContaining({ name: 'filesystem::search' })])
+    await expect(list.execute({}, { callId: 'call-1' })).resolves.toContain('filesystem::search')
   })
 
   // https://github.com/moeru-ai/airi/pull/3496
@@ -207,8 +318,8 @@ describe('useTamagotchiMcpToolsStore', () => {
   // The settings page restarted the servers without updating the leader's tool definitions.
   // The page now calls the existing leader action after restart.
   it('refreshes the Chat leader tools after Terminal changes in the settings window', async () => {
-    const leader = setupSynced({ leadership: 'leader-only' })
-    const follower = setupSynced({ leadership: 'follower-only' })
+    const leader = setupSynced({ leadership: 'leader-only', profileId: 'test-profile' })
+    const follower = setupSynced({ leadership: 'follower-only', profileId: 'test-profile' })
     const leaderPinia = createPinia().use(leader.pinia)
     const followerPinia = createPinia().use(follower.pinia)
     let leaderRuntime!: ReturnType<typeof usePiniaSynced>
@@ -242,7 +353,7 @@ describe('useTamagotchiMcpToolsStore', () => {
     await vi.waitFor(() => expect(leaderRuntime.isLeader()).toBe(true))
     await useTamagotchiMcpToolsStore(leaderPinia).refresh()
     const leaderTools = useLlmToolsStore(leaderPinia)
-    const terminalIsVisible = () => leaderTools.activeTools.some(tool => tool.function.name === 'terminal_exec')
+    const terminalIsVisible = () => leaderTools.activeTools.some(tool => tool.name === 'terminal_exec')
     expect(terminalIsVisible()).toBe(false)
 
     let followerRuntime!: ReturnType<typeof usePiniaSynced>
@@ -294,11 +405,11 @@ describe('useTamagotchiMcpToolsStore', () => {
     await useTamagotchiMcpToolsStore(pinia).refresh()
 
     const registered = useLlmToolsStore(pinia).tools.filter(item => item.id.startsWith('mcp:'))
-    expect(registered.map(item => item.function.name)).toEqual(['computer_observe'])
+    expect(registered.map(item => item.name)).toEqual(['computer_observe'])
 
-    const tool = useLlmToolsStore(pinia).activeTools.find(item => item.function.name === 'computer_observe')
+    const tool = useLlmToolsStore(pinia).activeTools.find(item => item.name === 'computer_observe')
     expect(tool).toBeDefined()
-    await tool?.execute({}, { messages: [], toolCallId: 'capabilities' })
+    await tool?.execute({}, { callId: 'capabilities' })
     expect(invokeMocks.callMcpTool).toHaveBeenCalledWith(expect.objectContaining({ name: directComputerUse.name, arguments: {} }), expect.any(Object))
   })
 
@@ -324,6 +435,6 @@ describe('useTamagotchiMcpToolsStore', () => {
     stale.resolve([directTerminal])
     await earlier
 
-    expect(useLlmToolsStore(pinia).activeTools.map(tool => tool.function.name)).not.toContain('terminal_exec')
+    expect(useLlmToolsStore(pinia).activeTools.map(tool => tool.name)).not.toContain('terminal_exec')
   })
 })

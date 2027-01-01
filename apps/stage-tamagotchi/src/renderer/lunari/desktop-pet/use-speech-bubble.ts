@@ -156,7 +156,7 @@ export function useSpeechBubble(options: SpeechBubbleOptions) {
   // === Replies without voice: the chat stream, cut into sentences ===
 
   /** The text of a message, whose content can also be a list of parts. */
-  function textOf(content: string | readonly unknown[] | undefined) {
+  function textOf(content: string | readonly unknown[] | null | undefined) {
     if (typeof content === 'string')
       return content
     return (content ?? [])

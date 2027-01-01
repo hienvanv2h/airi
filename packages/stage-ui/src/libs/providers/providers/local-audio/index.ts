@@ -1,8 +1,6 @@
 import type { ComposerTranslation } from 'vue-i18n'
 
-import { isStageTamagotchi } from '@proj-airi/stage-shared'
-import { isWebGPUSupported } from '@proj-airi/stage-shared/webgpu'
-import { createOpenAI } from '@xsai-ext/providers/create'
+import { createOpenAICompatibleProvider } from '@proj-airi/provider-inference'
 import { z } from 'zod'
 
 import { defineProvider } from '../registry'
@@ -36,17 +34,14 @@ function normalizeBaseUrl(baseUrl: string | undefined) {
 }
 
 function createLocalAudioProvider(config: LocalAudioConfig) {
-  return createOpenAI(config.apiKey?.trim() ?? '', normalizeBaseUrl(config.baseUrl))
+  return createOpenAICompatibleProvider({
+    apiKey: config.apiKey?.trim() ?? '',
+    baseURL: normalizeBaseUrl(config.baseUrl),
+  })
 }
 
 function createLocalTranscriptionProvider(config: LocalAudioConfig) {
-  const provider = createLocalAudioProvider(config)
-  const transcription = provider.transcription.bind(provider)
-  provider.transcription = (model: string, extraOptions?: Record<string, unknown>) => ({
-    ...transcription(model),
-    ...extraOptions,
-  })
-  return provider
+  return createLocalAudioProvider(config)
 }
 
 function createLocalAudioValidators() {
@@ -72,18 +67,12 @@ function createLocalAudioValidators() {
   }
 }
 
-async function isBrowserAndMemoryEnough() {
-  if (isStageTamagotchi())
-    return false
-
-  if (await isWebGPUSupported())
-    return true
-
-  if ('navigator' in globalThis && globalThis.navigator != null && 'deviceMemory' in globalThis.navigator && typeof globalThis.navigator.deviceMemory === 'number') {
-    // The browser model needs at least 8 GB of system memory without WebGPU.
-    return globalThis.navigator.deviceMemory >= 8
-  }
-
+// NOTICE:
+// The settings pages of these four providers render only <WIP />, so users cannot configure them.
+// Reported in https://github.com/moeru-ai/airi/issues/1342.
+// Browser transcription: https://github.com/moeru-ai/airi/issues/2297 (item 6).
+// Removal condition: when a page is implemented, replace this with a runtime check for its provider.
+function hasSettingsPage() {
   return false
 }
 
@@ -95,7 +84,7 @@ export const providerAppLocalAudioSpeech = defineProvider<LocalAudioConfig, 'app
   descriptionLocalize: ({ t }) => t('settings.pages.providers.provider.app-local-audio-speech.description'),
   tasks: ['text-to-speech', 'tts'],
   icon: 'i-lobe-icons:huggingface',
-  isAvailableBy: isStageTamagotchi,
+  isAvailableBy: hasSettingsPage,
   createProviderConfig: ({ t }) => createLocalAudioConfigSchema(t),
   createProvider: createLocalAudioProvider,
   validators: createLocalAudioValidators(),
@@ -109,7 +98,7 @@ export const providerAppLocalAudioTranscription = defineProvider<LocalAudioConfi
   descriptionLocalize: ({ t }) => t('settings.pages.providers.provider.app-local-audio-transcription.description'),
   tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt'],
   icon: 'i-lobe-icons:huggingface',
-  isAvailableBy: isStageTamagotchi,
+  isAvailableBy: hasSettingsPage,
   capabilities: {
     transcription: {
       protocol: 'http',
@@ -131,7 +120,7 @@ export const providerBrowserLocalAudioSpeech = defineProvider<LocalAudioConfig, 
   descriptionLocalize: ({ t }) => t('settings.pages.providers.provider.browser-local-audio-speech.description'),
   tasks: ['text-to-speech', 'tts'],
   icon: 'i-lobe-icons:huggingface',
-  isAvailableBy: isBrowserAndMemoryEnough,
+  isAvailableBy: hasSettingsPage,
   createProviderConfig: ({ t }) => createLocalAudioConfigSchema(t),
   createProvider: createLocalAudioProvider,
   validators: createLocalAudioValidators(),
@@ -145,12 +134,7 @@ export const providerBrowserLocalAudioTranscription = defineProvider<LocalAudioC
   descriptionLocalize: ({ t }) => t('settings.pages.providers.provider.browser-local-audio-transcription.description'),
   tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt'],
   icon: 'i-lobe-icons:huggingface',
-  // NOTICE:
-  // Hiding the provider keeps users from selecting one they cannot configure.
-  // Its settings page (browser-local-audio-transcription.vue) renders <WIP />.
-  // Reported in https://github.com/moeru-ai/airi/issues/2297 (item 6).
-  // Removal condition: restore isBrowserAndMemoryEnough once the settings page is implemented.
-  isAvailableBy: () => false,
+  isAvailableBy: hasSettingsPage,
   capabilities: {
     transcription: {
       protocol: 'http',

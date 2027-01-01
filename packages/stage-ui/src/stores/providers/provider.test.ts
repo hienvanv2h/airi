@@ -1,6 +1,7 @@
 import type { Session, User } from 'better-auth'
 
 import { isGenerationProvider } from '@proj-airi/provider-inference'
+import { seedProfileSetting } from '@proj-airi/stage-shared/storage'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -179,25 +180,19 @@ describe('provider store synchronization boundary', () => {
   })
 
   it('uses the current interface language when Sherpaw is first configured', async () => {
-    let storedLanguage = 'en'
-    vi.stubGlobal('localStorage', { getItem: () => storedLanguage })
+    seedProfileSetting('app.language', 'en')
 
-    try {
-      const store = useProviderStore()
-      const configStore = useProviderConfigStore()
+    const store = useProviderStore()
+    const configStore = useProviderConfigStore()
 
-      await store.initializeProvider('speech-noop')
-      storedLanguage = 'zh-Hans'
-      await store.initializeProvider('sherpaw-transcription')
+    await store.initializeProvider('speech-noop')
+    seedProfileSetting('app.language', 'zh-Hans')
+    await store.initializeProvider('sherpaw-transcription')
 
-      expect(configStore.getProviderConfig('sherpaw-transcription')).toMatchObject({
-        model: 'paraformer-zh-en',
-        modelLanguageFilter: 'zh',
-      })
-    }
-    finally {
-      vi.unstubAllGlobals()
-    }
+    expect(configStore.getProviderConfig('sherpaw-transcription')).toMatchObject({
+      model: 'paraformer-zh-en',
+      modelLanguageFilter: 'zh',
+    })
   })
 
   // ROOT CAUSE:
@@ -280,13 +275,13 @@ describe('provider store synchronization boundary', () => {
     expect(reasoningDisabledProvider).not.toBe(baseProvider)
     expect(reasoningEnabledProvider).not.toBe(baseProvider)
     // Use a catalog model that supports both efforts; unknown models omit reasoning fields.
-    expect(reasoningDisabledProvider.generation('gpt-5.1').config).toMatchObject({ reasoning: { effort: 'none' } })
-    expect(reasoningEnabledProvider.generation('gpt-5.1').config).toMatchObject({ reasoning: { effort: 'medium', summary: 'auto' } })
-    expect(reasoningDisabledProvider.generation('any-model').config).not.toHaveProperty('reasoning')
-    expect(reasoningEnabledProvider.generation('any-model').config).not.toHaveProperty('reasoning')
+    expect(reasoningDisabledProvider.generation('gpt-5.1').config).toMatchObject({ reasoningEffort: 'none' })
+    expect(reasoningEnabledProvider.generation('gpt-5.1').config).toMatchObject({ reasoningEffort: 'medium' })
+    expect(reasoningDisabledProvider.generation('any-model').config).not.toHaveProperty('reasoningEffort')
+    expect(reasoningEnabledProvider.generation('any-model').config).not.toHaveProperty('reasoningEffort')
     if (!isGenerationProvider(baseProvider))
       throw new Error('Expected generation provider')
-    expect(baseProvider.generation('gpt-5.1').config).not.toHaveProperty('reasoning')
+    expect(baseProvider.generation('gpt-5.1').config).not.toHaveProperty('reasoningEffort')
   })
 
   // https://github.com/moeru-ai/airi/pull/2471#discussion_r3948440504
@@ -413,6 +408,7 @@ describe('provider store synchronization boundary', () => {
     expect(store.providerRuntimeState['official-provider']?.modelError).toBeNull()
     expect(store.providerRuntimeState['official-provider']?.models).toEqual([
       expect.objectContaining({ id: 'auto' }),
+      expect.objectContaining({ id: 'asr-rewrite' }),
     ])
   })
 
@@ -594,6 +590,46 @@ describe('provider store synchronization boundary', () => {
     }
     finally {
       finish?.(Response.json({ voices: [] }))
+      await loading
+      vi.unstubAllGlobals()
+    }
+  })
+
+  // https://github.com/moeru-ai/airi/issues/3896
+  // ROOT CAUSE:
+  //
+  // An interrupted voice request ended without a retry after a token refresh.
+  // The request ownership contained the session ID, which is the `jti` of a JWT.
+  //
+  // We fixed this by using the catalog owner for the request ownership.
+  it('keeps the voice request of a JWT login when a refresh changes the session ID — Issue #3896', async () => {
+    const store = useProviderStore()
+    const auth = useAuthStore()
+    const authenticated = createAuthenticatedState()
+    auth.$patch({ ...authenticated, token: 'eyJhbGciOiJFZERTQSJ9.eyJqdGkiOiJ0b2tlbi0xIn0.' })
+    const owners = { ...store.voiceCatalogOwners }
+    const signals: Array<AbortSignal | null | undefined> = []
+    const { promise: response, resolve: finish } = Promise.withResolvers<Response>()
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (_input, options) => {
+      signals.push(options?.signal)
+      return Promise.race([response, new Promise<never>((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(options.signal?.reason), { once: true })
+      })])
+    }))
+    const loading = store.listProviderVoices(OFFICIAL_SPEECH_PROVIDER_ID, 'auto')
+    try {
+      await vi.waitFor(() => expect(signals).toHaveLength(1))
+      auth.token = 'eyJhbGciOiJFZERTQSJ9.eyJqdGkiOiJ0b2tlbi0yIn0.'
+      await vi.waitFor(() => expect(signals).toHaveLength(2))
+      auth.session = { ...authenticated.session, id: 'token-2' }
+
+      expect(signals[1]?.aborted).toBe(false)
+      expect(store.voiceCatalogOwners).toEqual(owners)
+      finish(Response.json({ voices: [{ id: 'renewed', name: 'Renewed', languages: [] }] }))
+      expect((await loading)?.[0]?.id).toBe('renewed')
+    }
+    finally {
+      finish(Response.json({ voices: [] }))
       await loading
       vi.unstubAllGlobals()
     }

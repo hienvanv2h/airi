@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { RadioCardManySelect, RadioCardSimple } from '@proj-airi/stage-ui/components'
+import type { ChatReasoningChoice } from '@proj-airi/provider-inference'
+
+import { RadioCardManySelect, RadioCardSimple, ScrollRow } from '@proj-airi/stage-ui/components'
 import { useAnalytics } from '@proj-airi/stage-ui/composables'
 import { useAiriCardStore } from '@proj-airi/stage-ui/stores/modules/airi-card'
 import { useConsciousnessStore } from '@proj-airi/stage-ui/stores/modules/consciousness'
 import { useConsciousnessSettingsStore } from '@proj-airi/stage-ui/stores/modules/consciousness-settings'
 import { useProviderConfigStore } from '@proj-airi/stage-ui/stores/providers/config'
 import { useProviderStore } from '@proj-airi/stage-ui/stores/providers/provider'
-import { Alert, FieldCheckbox, FieldRange, SettingsCard } from '@proj-airi/ui'
+import { Alert, FieldCheckbox, FieldRange, FieldSelect, SettingsCard } from '@proj-airi/ui'
 import { storeToRefs } from 'pinia'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -21,7 +23,7 @@ const consciousnessStore = useConsciousnessStore()
 const consciousnessSettingsStore = useConsciousnessSettingsStore()
 const { configuredProviders } = storeToRefs(providerStore)
 const { moduleChatProvidersMetadata } = storeToRefs(providersStore)
-const { reasoning, temperatureEnabled, topPEnabled } = storeToRefs(consciousnessSettingsStore)
+const { temperatureEnabled, topPEnabled } = storeToRefs(consciousnessSettingsStore)
 const {
   activeProvider,
   activeModel,
@@ -63,8 +65,43 @@ async function handleDeleteProvider(providerId: string) {
   await providersStore.deleteProvider(providerId)
 }
 
-async function updateReasoning(value: boolean) {
-  await consciousnessSettingsStore.setReasoning(value)
+/** The levels that have a name of their own. Another level that a provider lists shows as it is. */
+function choiceLabel(choice: ChatReasoningChoice) {
+  switch (choice) {
+    case 'disabled': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.disabled')
+    case 'enabled': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.enabled')
+    case 'minimal': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.minimal')
+    case 'low': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.low')
+    case 'medium': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.medium')
+    case 'high': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.high')
+    case 'xhigh': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.xhigh')
+    case 'max': return t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.max')
+    default: return choice
+  }
+}
+
+/** The thinking of the selected model, as each request of it carries it. */
+const reasoning = computed(() => consciousnessStore.reasoningOf(activeProvider.value, activeModel.value))
+
+/** The choice that requests of the selected model carry. A request without a choice shows as the default. */
+const shownReasoning = computed(() => reasoning.value.requested ?? 'default')
+
+const reasoningOptions = computed(() => {
+  const byDefault = reasoning.value.default
+  return [
+    {
+      label: byDefault
+        ? t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.default-with-level', { level: choiceLabel(byDefault) })
+        : t('settings.pages.modules.consciousness.sections.section.model-options.thinking.options.default'),
+      value: 'default',
+    },
+    ...reasoning.value.choices.map(choice => ({ label: choiceLabel(choice), value: choice })),
+  ]
+})
+
+async function updateReasoning(value: string | undefined) {
+  if (value)
+    await consciousnessSettingsStore.setReasoningLevel(activeProvider.value, activeModel.value, value)
 }
 
 async function updateTemperatureEnabled(value: boolean) {
@@ -79,25 +116,25 @@ async function updateTopPEnabled(value: boolean) {
 <template>
   <SettingsCard>
     <div>
-      <div flex="~ col gap-4">
+      <div class="flex flex-col gap-4">
         <div>
-          <h2 class="text-lg text-neutral-500 md:text-2xl dark:text-neutral-500">
+          <h2
+            :class="[
+              'text-lg text-neutral-500',
+              'md:text-2xl',
+              'dark:text-neutral-500',
+            ]"
+          >
             {{ t('settings.pages.providers.title') }}
           </h2>
-          <div text="neutral-400 dark:neutral-400">
+          <div class="text-neutral-400 dark:text-neutral-400">
             <span>{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.description') }}</span>
           </div>
         </div>
-        <div max-w-full>
-          <!--
-          fieldset has min-width set to --webkit-min-container, in order to use over flow scroll,
-          we need to set the min-width to 0.
-          See also: https://stackoverflow.com/a/33737340
-        -->
-          <fieldset
+        <div class="max-w-full">
+          <ScrollRow
             v-if="moduleChatProvidersMetadata.length > 0"
-            flex="~ row gap-4"
-            min-w-0 overflow-x-auto scroll-smooth
+            as="fieldset"
             role="radiogroup"
           >
             <RadioCardSimple
@@ -114,15 +151,32 @@ async function updateTopPEnabled(value: boolean) {
               <template v-if="!metadata.id.startsWith('official-provider')" #topRight>
                 <button
                   type="button"
-                  class="rounded bg-neutral-100 p-1 text-neutral-600 transition-colors dark:bg-neutral-800/60 hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-700/60"
+                  :class="[
+                    'rounded',
+                    'bg-neutral-100',
+                    'p-1',
+                    'text-neutral-600',
+                    'transition-colors',
+                    'dark:bg-neutral-800/60 dark:text-neutral-300',
+                    'hover:bg-neutral-200',
+                    'dark:hover:bg-neutral-700/60',
+                  ]"
                   @click.stop.prevent="handleDeleteProvider(metadata.id)"
                 >
-                  <div i-solar:trash-bin-trash-bold-duotone class="text-base" />
+                  <div class="i-solar:trash-bin-trash-bold-duotone text-base" />
                 </button>
               </template>
 
               <template v-if="configuredProviders[metadata.id] === false" #bottomRight>
-                <div class="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700 font-medium dark:bg-amber-900/30 dark:text-amber-300">
+                <div
+                  :class="[
+                    'rounded',
+                    'bg-amber-100',
+                    'px-2 py-0.5',
+                    'text-xs text-amber-700 font-medium',
+                    'dark:bg-amber-900/30 dark:text-amber-300',
+                  ]"
+                >
                   {{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.health_check_failed') }}
                 </div>
               </template>
@@ -130,33 +184,65 @@ async function updateTopPEnabled(value: boolean) {
             <RouterLink
               to="/settings/providers"
               :class="[
-                'relative min-w-50 w-fit flex flex-col items-center justify-center rounded-xl p-4',
-                'border-2 border-solid border-neutral-100 bg-white dark:border-neutral-900 dark:bg-neutral-900/20',
+                'relative min-w-50 w-fit',
+                'flex flex-col items-center justify-center',
+                'rounded-xl p-4',
+                'border-2 border-solid border-neutral-100',
+                'bg-white dark:border-neutral-900',
+                'dark:bg-neutral-900/20',
                 'hover:bg-neutral-50 dark:hover:bg-neutral-900/50',
                 'transition-all duration-200 ease-in-out',
               ]"
             >
-              <div i-solar:add-circle-line-duotone class="text-2xl text-neutral-500 dark:text-neutral-500" />
               <div
-                class="bg-dotted-neutral-200/80 dark:bg-dotted-neutral-700/50"
-                absolute inset-0 z--1
+                :class="[
+                  'i-solar:add-circle-line-duotone',
+                  'text-2xl text-neutral-500',
+                  'dark:text-neutral-500',
+                ]"
+              />
+              <div
+                :class="[
+                  'bg-dotted-neutral-200/80',
+                  'dark:bg-dotted-neutral-700/50',
+                  'absolute inset-0 z--1',
+                ]"
+
                 style="background-size: 10px 10px; mask-image: linear-gradient(165deg, white 30%, transparent 50%);"
               />
             </RouterLink>
-          </fieldset>
+          </ScrollRow>
           <div v-else>
             <RouterLink
-              class="flex items-center gap-3 rounded-lg p-4"
-              bg="neutral-50 dark:neutral-800"
-              transition="colors duration-200 ease-in-out"
+              :class="[
+                'flex items-center gap-3',
+                'rounded-lg',
+                'bg-neutral-50',
+                'p-4',
+                'transition-colors duration-200 ease-in-out',
+                'dark:bg-neutral-800',
+              ]"
               to="/settings/providers"
             >
-              <div i-solar:warning-circle-line-duotone class="text-2xl text-amber-500 dark:text-amber-400" />
+              <div
+                :class="[
+                  'i-solar:warning-circle-line-duotone',
+                  'text-2xl text-amber-500',
+                  'dark:text-amber-400',
+                ]"
+              />
               <div class="flex flex-col">
                 <span class="font-medium">{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.no_providers_configured_title') }}</span>
                 <span class="text-sm text-neutral-400 dark:text-neutral-500">{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.no_providers_configured_description') }}</span>
               </div>
-              <div i-solar:arrow-right-line-duotone class="ml-auto text-xl text-neutral-400 dark:text-neutral-500" />
+              <div
+                :class="[
+                  'i-solar:arrow-right-line-duotone',
+                  'ml-auto',
+                  'text-xl text-neutral-400',
+                  'dark:text-neutral-500',
+                ]"
+              />
             </RouterLink>
           </div>
         </div>
@@ -165,21 +251,45 @@ async function updateTopPEnabled(value: boolean) {
 
     <!-- Model selection section -->
     <div v-if="activeProvider && supportsModelListing">
-      <div flex="~ col gap-4">
+      <div class="flex flex-col gap-4">
         <div>
-          <h2 class="text-lg md:text-2xl">
+          <h2
+            :class="[
+              'text-lg',
+              'text-neutral-500',
+              'md:text-2xl',
+              'dark:text-neutral-400',
+            ]"
+          >
             {{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.title') }}
           </h2>
-          <div class="flex flex-col items-start gap-1 text-neutral-400 md:flex-row md:items-center md:justify-between dark:text-neutral-400">
+          <div
+            :class="[
+              'flex flex-col items-start gap-1',
+              'text-neutral-400',
+              'md:flex-row md:items-center md:justify-between',
+              'dark:text-neutral-400',
+            ]"
+          >
             <span>{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.subtitle') }}</span>
-            <span v-if="activeModel" class="text-sm text-neutral-400 font-medium dark:text-neutral-400">{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.current_model_label') }} {{ activeModel }}</span>
+            <span
+              v-if="activeModel" :class="[
+                'text-sm text-neutral-400 font-medium',
+                'dark:text-neutral-400',
+              ]"
+            >{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.current_model_label') }} {{ activeModel }}</span>
           </div>
         </div>
 
         <!-- Loading state -->
-        <div v-if="isLoadingActiveProviderModels" class="flex items-center justify-center py-4">
+        <div
+          v-if="isLoadingActiveProviderModels" :class="[
+            'flex items-center justify-center',
+            'py-4',
+          ]"
+        >
           <div class="mr-2 animate-spin">
-            <div i-solar:spinner-line-duotone text-xl />
+            <div class="i-solar:spinner-line-duotone text-xl" />
           </div>
           <span>{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.loading') }}</span>
         </div>
@@ -191,12 +301,24 @@ async function updateTopPEnabled(value: boolean) {
           </Alert>
           <!-- Manual model input fallback when model list fails to load -->
           <div class="mt-2">
-            <label class="mb-1 block text-sm font-medium">
+            <label
+              :class="[
+                'mb-1',
+                'block',
+                'text-sm font-medium',
+              ]"
+            >
               {{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_name') }}
             </label>
             <input
               v-model="activeModel" type="text"
-              class="w-full border border-neutral-300 rounded bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
+              :class="[
+                'w-full',
+                'border border-neutral-300 rounded',
+                'bg-white',
+                'px-3 py-2',
+                'dark:border-neutral-700 dark:bg-neutral-900',
+              ]"
               :placeholder="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_placeholder')"
             >
           </div>
@@ -254,12 +376,19 @@ async function updateTopPEnabled(value: boolean) {
 
     <!-- Provider doesn't support model listing -->
     <div v-else-if="activeProvider && !supportsModelListing">
-      <div flex="~ col gap-4">
+      <div class="flex flex-col gap-4">
         <div>
-          <h2 class="text-lg text-neutral-500 md:text-2xl dark:text-neutral-400">
+          <h2
+            :class="[
+              'text-lg',
+              'text-neutral-500',
+              'md:text-2xl',
+              'dark:text-neutral-400',
+            ]"
+          >
             {{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.title') }}
           </h2>
-          <div text="neutral-400 dark:neutral-500">
+          <div class="text-neutral-400 dark:text-neutral-500">
             <span>{{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.subtitle') }}</span>
           </div>
         </div>
@@ -270,12 +399,24 @@ async function updateTopPEnabled(value: boolean) {
 
         <!-- Manual model input for providers without model listing -->
         <div class="mt-2">
-          <label class="mb-1 block text-sm font-medium">
+          <label
+            :class="[
+              'mb-1',
+              'block',
+              'text-sm font-medium',
+            ]"
+          >
             {{ t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_name') }}
           </label>
           <input
             v-model="activeModel" type="text"
-            class="w-full border border-neutral-300 rounded bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
+            :class="[
+              'w-full',
+              'border border-neutral-300 rounded',
+              'bg-white',
+              'px-3 py-2',
+              'dark:border-neutral-700 dark:bg-neutral-900',
+            ]"
             :placeholder="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_placeholder')"
           >
         </div>
@@ -301,12 +442,25 @@ async function updateTopPEnabled(value: boolean) {
           {{ t('settings.pages.modules.consciousness.sections.section.model-options.thinking.provider-default-description') }}
         </span>
       </div>
-      <FieldCheckbox
+      <div
+        v-else-if="!reasoning.choices.length"
+        :class="['flex', 'flex-col', 'gap-1']"
+      >
+        <span class="text-sm font-medium">
+          {{ t('settings.pages.modules.consciousness.sections.section.model-options.thinking.label') }}
+        </span>
+        <span :class="['text-xs', 'text-neutral-500', 'dark:text-neutral-400']">
+          {{ t('settings.pages.modules.consciousness.sections.section.model-options.thinking.no-control-description') }}
+        </span>
+      </div>
+      <FieldSelect
         v-else
-        :model-value="reasoning || activeModelRequiresReasoning"
+        :model-value="shownReasoning"
         :label="t('settings.pages.modules.consciousness.sections.section.model-options.thinking.label')"
-        :description="activeModelRequiresReasoning ? t('settings.pages.modules.consciousness.sections.section.model-options.thinking.required-description') : undefined"
-        :disabled="activeModelRequiresReasoning"
+        :description="activeModelRequiresReasoning
+          ? t('settings.pages.modules.consciousness.sections.section.model-options.thinking.required-description')
+          : t('settings.pages.modules.consciousness.sections.section.model-options.thinking.description')"
+        :options="reasoningOptions"
         @update:model-value="updateReasoning"
       />
     </section>
@@ -351,15 +505,20 @@ async function updateTopPEnabled(value: boolean) {
 
   <div
     v-motion
-    text="neutral-200/50 dark:neutral-600/20" pointer-events-none
-    fixed top="[calc(100dvh-15rem)]" bottom-0 right--5 z--1
+    :class="[
+      'pointer-events-none',
+      'fixed bottom-0 right--5 top-[calc(100dvh-15rem)] z--1',
+      'size-60',
+      'flex items-center justify-center',
+      'text-neutral-200/50',
+      'dark:text-neutral-600/20',
+    ]"
+
     :initial="{ scale: 0.9, opacity: 0, x: 20 }"
     :enter="{ scale: 1, opacity: 1, x: 0 }"
     :duration="500"
-    size-60
-    flex items-center justify-center
   >
-    <div text="60" i-solar:ghost-bold-duotone />
+    <div class="i-solar:ghost-bold-duotone text-60" />
   </div>
 </template>
 

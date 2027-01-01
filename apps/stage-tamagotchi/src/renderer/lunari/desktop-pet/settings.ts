@@ -2,6 +2,9 @@ import type { TurnBackSetting } from './carry-pose'
 import type { LineLanguageSetting } from './default-pack'
 import type { WalkFrequency } from './walk-schedule'
 
+// NOTICE: AIRI keeps its own settings in IndexedDB since January 2027. The lunari settings stay in local storage, where the
+// ones of the user already are; AIRI does not touch keys that are not its own.
+// eslint-disable-next-line no-restricted-imports
 import { useLocalStorage } from '@vueuse/core'
 
 import { DEFAULT_PACK_ID } from '../../../shared/lunari/desktop-pet-pack'

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-globals -- lunari settings stay in local storage, see `settings.ts` */
 import { useLogg } from '@guiiai/logg'
 import { useElectronEventaInvoke } from '@proj-airi/electron-vueuse'
 import { useSettings } from '@proj-airi/stage-ui/stores/settings'

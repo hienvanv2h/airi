@@ -2,6 +2,8 @@ import type { GenerationProvider } from '@proj-airi/provider-inference'
 
 import en from '@proj-airi/i18n/locales/en'
 
+import { seedCachedCharacters, seedProfileSetting } from '@proj-airi/stage-shared/storage'
+import { chat as createChatModel } from '@xsai/text-chat'
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
@@ -41,10 +43,10 @@ function storeDefaultCharacter(provider: string, model: string) {
     vision: { provider: '', model: '' },
     speech: { provider: '', model: '', voice_id: '' },
   }
-  localStorage.setItem('airi-cards', JSON.stringify([['default', { name: 'Character', version: '1.0', extensions: { airi: { agents: {}, modules } } }]]))
+  seedCachedCharacters([['default', { name: 'Character', version: '1.0', extensions: { airi: { agents: {}, modules } } }]])
   // A returning device opens the chat of its stored selection before the card store initializes.
-  localStorage.setItem('airi-card-active-id', 'default')
-  localStorage.setItem('airi-card-module-defaults', JSON.stringify(modules))
+  seedProfileSetting('card.active-id', 'default')
+  seedProfileSetting('card.legacy-module-defaults', modules)
 }
 
 afterEach(() => {
@@ -54,18 +56,11 @@ afterEach(() => {
     useChatStore(pinia).dispose()
     disposePinia(pinia)
   }
-  localStorage.removeItem('settings/stickers/enabled')
-  localStorage.removeItem('settings/stickers/frequency')
-  localStorage.removeItem('settings/consciousness/active-provider')
-  localStorage.removeItem('settings/consciousness/active-model')
-  localStorage.removeItem('airi-cards')
-  localStorage.removeItem('airi-card-active-id')
-  localStorage.removeItem('airi-card-module-defaults')
 })
 
 it('captures the direct ingest session, provider, and supplement before waiting for the library', async () => {
   // A returning device opens the chat of its stored selection before the card store initializes.
-  localStorage.setItem('airi-card-active-id', 'default')
+  seedProfileSetting('card.active-id', 'default')
   const pinia = setupChat()
   const chat = useChatStore(pinia)
   const sessions = useChatSessionStore(pinia)
@@ -78,7 +73,7 @@ it('captures the direct ingest session, provider, and supplement before waiting 
   const catalog = Promise.withResolvers<undefined>()
   vi.spyOn(useStickersStore(pinia), 'selectCatalogForReply').mockReturnValue(catalog.promise)
   const provider: GenerationProvider = {
-    generation: model => ({ protocol: 'chat-completions', config: { model, baseURL: 'https://example.com/' } }),
+    generation: model => ({ protocol: 'chat-completions', model: createChatModel({ model, baseURL: 'https://example.com/' }), config: { model, baseURL: 'https://example.com/' } }),
   }
   const stream = vi.spyOn(useLLM(pinia), 'stream').mockImplementation(async (_model, _provider, _context, options) => {
     await options?.onStreamEvent?.({ type: 'text-delta', text: 'Original reply' })
@@ -117,7 +112,7 @@ it.each(['cancel', 'cleanup', 'delete', 'direct-delete'] as const)('cancels dire
   const catalog = Promise.withResolvers<undefined>()
   vi.spyOn(useStickersStore(pinia), 'selectCatalogForReply').mockReturnValue(catalog.promise)
   const provider: GenerationProvider = {
-    generation: model => ({ protocol: 'chat-completions', config: { model, baseURL: 'https://example.com/' } }),
+    generation: model => ({ protocol: 'chat-completions', model: createChatModel({ model, baseURL: 'https://example.com/' }), config: { model, baseURL: 'https://example.com/' } }),
   }
   const stream = vi.spyOn(useLLM(pinia), 'stream')
   const pending = chat.ingest('Cancelled request', { model: 'test-model', chatProvider: provider }, sessionId)
@@ -147,8 +142,8 @@ it.each(['cancel', 'cleanup', 'delete', 'direct-delete'] as const)('cancels dire
 // https://github.com/moeru-ai/airi/pull/2714#issuecomment-5976485328
 // ROOT CAUSE:
 // A catalog read after provider startup can apply newer settings to an older
-// request. Preparing eligibility once keeps missed and selected requests stable.
-it('preserves sticker eligibility across provider startup and resamples only for a new send (PR #2714)', async () => {
+// request. Each send reads the switch and the frequency once, before the provider starts.
+it('keeps the sticker switch of a send across provider startup and reads it again only for a new send (PR #2714)', async () => {
   storeDefaultCharacter('openai', 'test-model')
   const pinia = setupChat()
   const chat = useChatStore(pinia)
@@ -159,12 +154,10 @@ it('preserves sticker eligibility across provider startup and resamples only for
   consciousness.activeProvider = 'openai'
   consciousness.activeModel = 'test-model'
   const stickers = useStickersStore(pinia)
-  stickers.enabled = true
-  stickers.frequency = 50
+  stickers.enabled = false
   const sample = vi.spyOn(stickers, 'selectCatalogForReply')
-  vi.spyOn(Math, 'random').mockReturnValue(0.75)
   const provider: GenerationProvider = {
-    generation: model => ({ protocol: 'chat-completions', config: { model, baseURL: 'https://example.com/' } }),
+    generation: model => ({ protocol: 'chat-completions', model: createChatModel({ model, baseURL: 'https://example.com/' }), config: { model, baseURL: 'https://example.com/' } }),
   }
   const startup = Promise.withResolvers<GenerationProvider>()
   const resolveProvider = vi.spyOn(consciousness, 'getChatProviderInstance').mockReturnValue(startup.promise)
@@ -175,7 +168,7 @@ it('preserves sticker eligibility across provider startup and resamples only for
   const pending = chat.send({ sessionId, messageId: 'missed-sticker', text: 'Hello' })
   try {
     await expect.poll(() => resolveProvider.mock.calls.length).toBe(1)
-    stickers.frequency = 100
+    stickers.enabled = true
     startup.resolve(provider)
     const missed = await pending
     expect(sample).toHaveBeenCalledTimes(1)
@@ -208,9 +201,9 @@ it('freezes names, emotion tags, and image versions for active and queued replie
   const image = new File([blob], 'test.png', { type: 'image/png' })
   const entry = await stickers.add(image, 'Original thanks', ['thanks'])
   stickers.enabled = true
-  stickers.frequency = 100
+  stickers.frequency = 'high'
   const provider: GenerationProvider = {
-    generation: model => ({ protocol: 'chat-completions', config: { model, baseURL: 'https://example.com/' } }),
+    generation: model => ({ protocol: 'chat-completions', model: createChatModel({ model, baseURL: 'https://example.com/' }), config: { model, baseURL: 'https://example.com/' } }),
   }
   vi.spyOn(consciousness, 'getChatProviderInstance').mockResolvedValue(provider)
   const release = Promise.withResolvers<void>()
@@ -232,7 +225,7 @@ it('freezes names, emotion tags, and image versions for active and queued replie
     await stickers.save(entry.id, 'Changed angry', ['angry'], image)
     await stickers.remove(entry.id)
     stickers.enabled = false
-    stickers.frequency = 25
+    stickers.frequency = 'low'
     release.resolve()
     const replies = await Promise.all([first, queued])
     for (const reply of replies) {

@@ -1,11 +1,11 @@
 /**
  * The lip sync track of a voice file: what wLipSync heard in each frame, analyzed once and kept beside the file.
  *
- * It keeps the raw values, volume and the six AEIOUS weights, not mouth weights: the vowel driver of upstream smooths
- * them at playback, with the real frame time, as it does for speech. The track knows vowels, not models, so it fits any
+ * It keeps the raw values, volume and the six AEIOUS weights, not mouth weights: the vowel driver smooths them at
+ * playback, with the real frame time. The track knows vowels, not models, so it fits any
  * character.
  */
-import type { WLipSyncFrame } from '@proj-airi/model-driver-lipsync/shared/wlipsync'
+import type { WLipSyncFrame } from './wlipsync'
 
 export const TRACK_FPS = 60
 export const TRACK_CHANNELS = ['volume', 'A', 'E', 'I', 'O', 'U', 'S'] as const

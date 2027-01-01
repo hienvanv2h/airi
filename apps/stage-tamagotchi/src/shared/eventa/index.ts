@@ -28,7 +28,7 @@ import type {
   VrmLoadStartTracePayload,
   VrmUpdateFrameTracePayload,
 } from '@proj-airi/stage-ui-three/trace'
-import type { ChatHistoryReplyPayload } from '@proj-airi/stage-ui/components/scenarios/chat'
+import type { ChatComposerCommand, ChatHistoryReplyPayload } from '@proj-airi/stage-ui/components/scenarios/chat'
 import type { McpDispatchOutcome } from '@proj-airi/stage-ui/tools/mcp'
 import type { TraceFeedMessage } from '@proj-airi/trace-kit'
 import type { Rectangle, Size } from 'electron'
@@ -313,6 +313,8 @@ export interface ChatDraftHandover {
   replyTarget?: ChatHistoryReplyPayload
   /** Images as the composer sends them: base64 data without the data URL prefix. */
   attachments: { data: string, mimeType: string, name: string }[]
+  /** The recipe that the owner picked in the `/` menu for the code word of `text`. */
+  command?: ChatComposerCommand
 }
 
 /**
@@ -441,6 +443,7 @@ export interface ElectronUpdaterPreferences {
 export const electronGetUpdaterPreferences = defineInvokeEventa<ElectronUpdaterPreferences>('eventa:invoke:electron:auto-updater:get-preferences')
 export const electronSetUpdaterPreferences = defineInvokeEventa<ElectronUpdaterPreferences, ElectronUpdaterPreferences>('eventa:invoke:electron:auto-updater:set-preferences')
 
+export * from './card-windows'
 export * from './plugin/assets'
 export * from './plugin/capabilities'
 export * from './plugin/host'
@@ -691,6 +694,7 @@ export interface ElectronMcpTestPayload {
 export const electronMcpOpenConfigFile = defineInvokeEventa<{ path: string }>('eventa:invoke:electron:mcp:open-config-file')
 export const electronMcpApplyAndRestart = defineInvokeEventa<ElectronMcpApplyResult>('eventa:invoke:electron:mcp:apply-and-restart')
 export const electronMcpGetRuntimeStatus = defineInvokeEventa<ElectronMcpRuntimeStatus>('eventa:invoke:electron:mcp:get-runtime-status')
+export const electronMcpToolsChanged = defineEventa<{ serverName: string }>('eventa:event:electron:mcp:tools-changed')
 export const electronMcpListTools = defineInvokeEventa<ElectronMcpToolDescriptor[], { name?: string } | undefined>('eventa:invoke:electron:mcp:list-tools')
 export const electronMcpCallTool = defineInvokeEventa<ElectronMcpCallToolResult, ElectronMcpCallToolPayload>('eventa:invoke:electron:mcp:call-tool')
 export const electronMcpReadConfigText = defineInvokeEventa<ElectronMcpConfigText>('eventa:invoke:electron:mcp:read-config-text')
@@ -761,6 +765,10 @@ export const electronGetWindowLifecycleState = defineInvokeEventa<ElectronWindow
 export const electronWindowSetAlwaysOnTop = defineInvokeEventa<void, boolean>('eventa:invoke:electron:window:set-always-on-top')
 export const electronAppOpenUserDataFolder = defineInvokeEventa<{ path: string }>('eventa:invoke:electron:app:open-user-data-folder')
 export const electronAppQuit = defineInvokeEventa<void>('eventa:invoke:electron:app:quit')
+/** Reloads every open renderer window after an active local profile switch so all windows hydrate the new profile. */
+export const electronAppReloadWindows = defineInvokeEventa<void>('eventa:invoke:electron:app:reload-windows')
+/** Reads the legacy `artistry/options.json` config once for the `v0 -> v1` client storage migrator. */
+export const electronAppGetLegacyArtistryConfig = defineInvokeEventa<{ artistryProvider?: string, artistryGlobals?: Record<string, unknown> } | null>('eventa:invoke:electron:app:get-legacy-artistry-config')
 /**
  * The version of the installed app, from `app.getVersion()` in the main process.
  *
@@ -840,6 +848,12 @@ export const electronGodotStageViewStateError = defineEventa<StageViewErrorPaylo
 
 // Global shortcut ->
 
+/** The shortcut keeps this ID when its key combination changes. */
+export const PUSH_TO_TALK_SHORTCUT_ID = 'voice-push-to-talk'
+
+/** Each chat window reports its session on its own IPC context. An empty ID withdraws a hidden panel. */
+export const electronChatSessionShown = defineEventa<string>('eventa:event:electron:chat:session-shown')
+
 /**
  * Phase of a shortcut trigger event.
  *
@@ -856,6 +870,8 @@ export type ElectronShortcutTriggerPhase = 'down' | 'up'
 export interface ElectronShortcutTriggerPayload {
   id: string
   phase: ElectronShortcutTriggerPhase
+  /** Only the voice host receives a session on Push to Talk key down. */
+  sessionId?: string
 }
 
 export const electronShortcutRegister = defineInvokeEventa<ShortcutRegistrationResult, ShortcutBinding>('eventa:invoke:electron:shortcut:register')

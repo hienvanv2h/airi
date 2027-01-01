@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useActiveChatName } from '@proj-airi/stage-ui/composables/use-active-chat-name'
 import { useCharacterPreviews } from '@proj-airi/stage-ui/composables/use-character-previews'
-import { useAiriCardStore } from '@proj-airi/stage-ui/stores/modules/airi-card'
-import { Avatar, dockItemClasses } from '@proj-airi/ui'
+import { useWindowCharacterStore } from '@proj-airi/stage-ui/stores/character'
+import { Avatar, dockItemColorClasses } from '@proj-airi/ui'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -25,9 +25,9 @@ const props = withDefaults(defineProps<{
 }>(), { mirrored: false })
 
 const { t } = useI18n()
-const { activeCardId, cards } = storeToRefs(useAiriCardStore())
+const { windowCharacterId, windowCharacter } = storeToRefs(useWindowCharacterStore())
 const characterPreviews = useCharacterPreviews()
-const characterName = computed(() => cards.value.get(activeCardId.value)?.name ?? t('stage.character-switcher.empty'))
+const characterName = computed(() => windowCharacter.value?.name ?? t('stage.character-switcher.empty'))
 /** The name of the open chat, as its row shows it. A chat without a name shows the fallback in a lighter color. */
 const chatName = useActiveChatName()
 const chatTitle = computed(() => chatName.value ?? t('stage.chat.sessions.new-chat-fallback'))
@@ -46,18 +46,19 @@ const shapeClasses = computed(() => {
 <template>
   <button
     type="button"
+    data-dock-item="wide"
     :aria-label="label"
     :title="label"
     :class="[
-      'min-w-0 flex items-center rounded-full outline-none transition-colors',
+      'min-w-0 flex items-center rounded-full outline-none',
       'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-300',
-      dockItemClasses('blurry'),
+      dockItemColorClasses('blurry'),
       shapeClasses,
     ]"
   >
     <!-- Display model previews are portrait. Align them to the top so the circle keeps the head. -->
     <Avatar
-      :src="characterPreviews.get(activeCardId)"
+      :src="characterPreviews.get(windowCharacterId)"
       :class="[
         'block shrink-0 rounded-full bg-neutral-200/70 text-neutral-600 dark:bg-neutral-700/70 dark:text-neutral-300',
         '[&_[data-avatar-image]]:object-top',

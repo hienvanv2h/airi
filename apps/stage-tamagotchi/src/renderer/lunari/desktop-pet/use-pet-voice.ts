@@ -3,16 +3,16 @@
  *
  * The voice has its own audio context and volume, apart from the speech of the AI, which never plays at the same time:
  * reactions keep quiet while the AI replies. The mouth comes from the lip sync track of the voice, read at the real
- * time of playback and smoothed by the vowel driver of upstream, then written through the outside mouth of the stage.
+ * time of playback and smoothed by the vowel driver, then written through the outside mouth of the stage.
  */
 import type { Ref } from 'vue'
 
 import type { LipsyncTrack } from './lipsync-track'
 
-import { createWLipSyncVowelDriver } from '@proj-airi/model-driver-lipsync/shared/wlipsync'
 import { onScopeDispose, ref, watch } from 'vue'
 
 import { frameAt } from './lipsync-track'
+import { createWLipSyncVowelDriver } from './wlipsync'
 
 /** A voice ready to play: decoded, with its track. */
 export interface PreparedVoice {

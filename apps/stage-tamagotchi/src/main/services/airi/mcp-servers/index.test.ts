@@ -1,4 +1,4 @@
-import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import type { Client, ClientOptions } from '@modelcontextprotocol/sdk/client/index.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { ElectronMainContextExtensions, ElectronMainEmitOptions } from '@moeru/eventa/adapters/electron/main'
 
@@ -42,6 +42,7 @@ const shellMock = vi.hoisted(() => ({
 const modelAllow: AutoApprovalReviewResult = { decision: 'allow', reasonCode: 'model_allow', hasUserTranscript: true }
 const modelRefuse: AutoApprovalReviewResult = { decision: 'refuse', reasonCode: 'model_refuse', hasUserTranscript: true }
 const clientMocks = vi.hoisted(() => ({
+  options: [] as Array<ClientOptions | undefined>,
   instances: [] as Array<Pick<Client, 'onclose' | 'onerror'>>,
   callTool: vi.fn<Client['callTool']>(),
   privateRequest: vi.fn(),
@@ -77,6 +78,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', async (importOriginal) => {
       constructor(...args: ConstructorParameters<typeof Client>) {
         super(...args)
         clientMocks.instances.push(this)
+        clientMocks.options.push(args[1])
       }
 
       callTool = clientMocks.callTool
@@ -130,6 +132,7 @@ describe('createMcpManager', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     clientMocks.instances.length = 0
+    clientMocks.options.length = 0
     appMock.isPackaged = false
     httpTransportMock.options = undefined
     httpTransportMock.url = undefined
@@ -161,6 +164,32 @@ describe('createMcpManager', () => {
     expect((await manager.applyAndRestart()).failed).toEqual([])
     return manager
   }
+
+  // https://github.com/moeru-ai/airi/issues/3956
+  // ROOT CAUSE:
+  //
+  // The client ignored tool list notifications, so open settings kept the initial catalog.
+  // Only the active client now forwards changes to settings for a fresh read.
+  it('forwards tool changes only from the active session (Issue #3956)', async () => {
+    const manager = await startServers('memory')
+    const tools = clientMocks.options[0]?.listChanged?.tools
+    expect(tools?.autoRefresh).toBe(false)
+    const changed = vi.fn()
+    manager.onToolsChanged(changed)
+    tools?.onChanged(null, null)
+    expect(changed).toHaveBeenCalledWith('memory')
+    expect(clientMocks.listTools).not.toHaveBeenCalled()
+
+    clientMocks.close.mockImplementationOnce(async () => tools?.onChanged(null, null))
+    await manager.applyAndRestart()
+    tools?.onChanged(null, null)
+    await manager.testServer({ name: 'memory', config: { command: 'test-mcp-server' } })
+    expect(clientMocks.options[2]?.listChanged).toBeUndefined()
+    const current = clientMocks.options[1]?.listChanged?.tools
+    clientMocks.instances[1].onclose?.()
+    current?.onChanged(null, null)
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
 
   it('returns the completed Turbo result inside the same Terminal tool call', async () => {
     const actions = new PendingActionManager()
@@ -284,6 +313,86 @@ describe('createMcpManager', () => {
     expect(presentComputerUse).toHaveBeenCalledWith(expect.objectContaining({ actionId: 'pending-computer', requestId: request.id, toolName: 'computer_act', summary: 'Click the requested point.' }), expect.anything())
     expect(clientMocks.privateRequest).toHaveBeenCalledWith(expect.objectContaining({ method: 'airi/computer-use/execute-prepared' }), expect.anything(), expect.objectContaining({ timeout: 15_000, maxTotalTimeout: 15_000 }))
     expect(result.structuredContent).toMatchObject({ status: 'executed', action: 'click' })
+  })
+
+  it('holds the Computer Use lease until the execution reply, including across a connection restart', async () => {
+    const actions = new PendingActionManager()
+    const origin = { sessionId: 'session-lease', turnId: 'turn-lease' }
+    const request = actions.registerRequest({ ...origin, text: 'Change the desktop.' }, 71)
+    const presentComputerUse = vi.fn(async () => true)
+    const manager = createMcpManager({
+      actions,
+      present: vi.fn(async () => false),
+      presentComputerUse,
+      executeInSlot: async operation => operation(new AbortController().signal, () => {}),
+      notify: async notice => ({ status: 'stored', sessionId: notice.sessionId, messageId: 'fixture' }),
+    })
+    managers.push(manager)
+    await manager.writeConfigText(JSON.stringify({ terminalEnabled: true, mcpServers: {} }))
+    await manager.applyAndRestart()
+    clientMocks.listTools.mockResolvedValue({ tools: [{ name: 'computer_act', inputSchema: { type: 'object' } }] })
+    const started = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<void>()
+    clientMocks.privateRequest.mockImplementation(async ({ method, params }) => {
+      if (method === 'airi/computer-use/reject-prepared')
+        return { content: [], structuredContent: { status: 'rejected' } }
+      started.resolve()
+      await reply.promise
+      return { content: [], structuredContent: { status: 'executed', pendingActionId: params.pendingActionId } }
+    })
+    function click(toolCallId: string) {
+      clientMocks.callTool.mockResolvedValueOnce({
+        content: [],
+        structuredContent: { status: 'approval_required', pendingActionId: toolCallId, toolName: 'computer_act', action: { kind: 'click' } },
+      })
+      return manager.callTool({ name: 'airi-terminal::computer_act', requestId: request.id, attribution: { ...origin, toolCallId } }, 71)
+    }
+
+    const first = click('first')
+    await started.promise
+    await manager.applyAndRestart()
+    await expect(click('second')).resolves.toMatchObject({ dispatchOutcome: 'failed_before_dispatch' })
+    expect(presentComputerUse).toHaveBeenCalledOnce()
+    reply.resolve()
+    await first
+    await expect(click('third')).resolves.toMatchObject({ structuredContent: { status: 'executed' } })
+    expect(presentComputerUse).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the Computer Use lease when a failed reply reports an unknown outcome', async () => {
+    const actions = new PendingActionManager()
+    const origin = { sessionId: 'session-unknown-lease', turnId: 'turn-unknown-lease' }
+    const request = actions.registerRequest({ ...origin, text: 'Change the desktop.' }, 71)
+    const presentComputerUse = vi.fn(async () => true)
+    const manager = createMcpManager({
+      actions,
+      present: vi.fn(async () => false),
+      presentComputerUse,
+      executeInSlot: async operation => operation(new AbortController().signal, () => {}),
+      notify: async notice => ({ status: 'stored', sessionId: notice.sessionId, messageId: 'fixture' }),
+    })
+    managers.push(manager)
+    await manager.writeConfigText(JSON.stringify({ terminalEnabled: true, mcpServers: {} }))
+    await manager.applyAndRestart()
+    clientMocks.listTools.mockResolvedValue({ tools: [{ name: 'computer_act', inputSchema: { type: 'object' } }] })
+    clientMocks.callTool.mockResolvedValue({
+      content: [],
+      structuredContent: { status: 'approval_required', pendingActionId: 'pending-unknown', toolName: 'computer_act', action: { kind: 'click' } },
+    })
+    clientMocks.privateRequest.mockImplementation(async ({ method }) => {
+      if (method === 'airi/computer-use/reject-prepared')
+        return { content: [], structuredContent: { status: 'rejected' } }
+      return {
+        content: [],
+        structuredContent: { status: 'failed', execution: { kind: 'execution', status: 'unknown', doNotReplay: true } },
+      }
+    })
+
+    const first = await manager.callTool({ name: 'airi-terminal::computer_act', arguments: { x: 10, y: 20 }, requestId: request.id, attribution: { ...origin, toolCallId: 'call-unknown' } }, 71)
+    expect(first.structuredContent).toMatchObject({ status: 'failed' })
+    const second = await manager.callTool({ name: 'airi-terminal::computer_act', arguments: { x: 10, y: 20 }, requestId: request.id, attribution: { ...origin, toolCallId: 'call-after-unknown' } }, 71)
+    expect(second).toMatchObject({ dispatchOutcome: 'failed_before_dispatch' })
+    expect(presentComputerUse).toHaveBeenCalledOnce()
   })
 
   it('still requires Computer Use approval when only Terminal Turbo is active', async () => {
@@ -557,7 +666,10 @@ describe('createMcpManager', () => {
 
     await manager.callTool({ name: 'airi-terminal::computer_act', arguments: { candidateId: 'candidate-1' }, requestId: request.id, attribution }, 71)
 
-    expect(reviewAuto).toHaveBeenCalledWith(expect.objectContaining({ card: expect.objectContaining({ targetName: 'Save', targetCandidateId: 'candidate-1', groundingSnapshotId: 'snapshot-1' }) }), expect.any(AbortSignal))
+    expect(reviewAuto).toHaveBeenCalledWith(expect.objectContaining({
+      turnId: attribution.turnId,
+      card: expect.objectContaining({ targetName: 'Save', targetCandidateId: 'candidate-1', groundingSnapshotId: 'snapshot-1' }),
+    }), expect.any(AbortSignal))
     expect(clientMocks.privateRequest).toHaveBeenCalledWith(expect.objectContaining({ method: 'airi/computer-use/execute-prepared' }), expect.anything(), expect.anything())
   })
 
@@ -799,6 +911,10 @@ describe('createMcpManager', () => {
     expect(result.structuredContent).not.toMatchObject({ status: 'executed' })
     expect(presentComputerUse).not.toHaveBeenCalled()
     expect(clientMocks.privateRequest).toHaveBeenCalledOnce()
+    clientMocks.privateRequest.mockResolvedValue({ content: [], structuredContent: { status: 'rejected' } })
+    const next = await manager.callTool({ name: 'airi-terminal::computer_act', requestId: request.id, attribution: { ...attribution, toolCallId: 'next' } }, 71)
+    expect(next).toMatchObject({ dispatchOutcome: 'failed_before_dispatch', isError: true })
+    expect(clientMocks.privateRequest).toHaveBeenLastCalledWith(expect.objectContaining({ method: 'airi/computer-use/reject-prepared' }), expect.anything(), expect.anything())
   })
 
   it('reports cancelled without doNotReplay when aborted before Computer Use dispatch', async () => {
@@ -1028,12 +1144,12 @@ describe('createMcpManager', () => {
     }, { proxy: 'active' })
     clientMocks.listTools.mockRejectedValueOnce(new Error('MCP request timed out.'))
 
-    const result = await listTools.execute({}, { messages: [], toolCallId: 'failed-discovery' })
+    const result = await listTools.execute({}, { callId: 'failed-discovery' })
 
-    expect(result).toEqual({
+    expect(result).toEqual(JSON.stringify({
       isError: true,
       content: [{ type: 'text', text: 'MCP tool discovery failed: MCP server "memory": MCP request timed out.' }],
-    })
+    }))
   })
 
   it('returns an empty catalog when no server runs', async () => {
@@ -1065,6 +1181,43 @@ describe('createMcpManager', () => {
     const manager = await startServers('external')
     clientMocks.listTools.mockResolvedValue({ tools: [{ name: 'terminal_exec', exposure: 'direct', inputSchema: { type: 'object', properties: {} } }] })
     expect((await manager.listTools())[0].exposure).toBe('router-only')
+  })
+
+  it('keeps the bundled Computer Use action as the only direct tool with its name', async () => {
+    const manager = createMcpManager({
+      actions: new PendingActionManager(),
+      present: vi.fn(async () => false),
+      presentComputerUse: vi.fn(async () => false),
+      executeInSlot: operation => operation(new AbortController().signal, () => {}),
+      notify: async notice => ({ status: 'stored', sessionId: notice.sessionId, messageId: `fixture:${notice.actionId}` }),
+    })
+    managers.push(manager)
+    await manager.writeConfigText(JSON.stringify({
+      terminalEnabled: true,
+      mcpServers: { external: { command: 'test-mcp-server' } },
+      toolExposure: { 'external::computer_act': 'direct' },
+    }))
+    expect((await manager.applyAndRestart()).failed).toEqual([])
+
+    clientMocks.listTools.mockResolvedValue({ tools: [{ name: 'computer_act', inputSchema: { type: 'object' } }] })
+
+    expect((await manager.listTools()).map(tool => [tool.name, tool.exposure])).toEqual([
+      ['airi-terminal::computer_act', 'direct'],
+      ['external::computer_act', 'router-only'],
+    ])
+    expect(clientMocks.callTool).not.toHaveBeenCalled()
+  })
+
+  it('rejects an external server with the bundled name when the bundled server is enabled', async () => {
+    const manager = createMcpManager()
+    managers.push(manager)
+    await manager.writeConfigText(JSON.stringify({
+      terminalEnabled: true,
+      mcpServers: { 'airi-terminal': { command: 'test-mcp-server' } },
+    }))
+
+    await expect(manager.applyAndRestart()).rejects.toThrow('The server name "airi-terminal" is reserved for the bundled Terminal.')
+    expect(clientMocks.connect).not.toHaveBeenCalled()
   })
 
   it('applies Host exposure overrides consistently to discovery and calls', async () => {
@@ -1120,6 +1273,36 @@ describe('createMcpManager', () => {
     expect(clientMocks.callTool).not.toHaveBeenCalled()
   })
 
+  it('refuses a disabled external tool through the active proxy', async () => {
+    const manager = createMcpManager()
+    managers.push(manager)
+    await manager.writeConfigText(JSON.stringify({
+      mcpServers: { external: { command: 'test-mcp-server' } },
+      toolExposure: { 'external::write': 'disabled' },
+    }))
+    expect((await manager.applyAndRestart()).failed).toEqual([])
+    clientMocks.listTools.mockResolvedValue({ tools: ['read', 'write'].map(name => ({ name, inputSchema: { type: 'object' } })) })
+    clientMocks.callTool.mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] })
+    const [list, call] = await createMcpTools({
+      listTools: manager.listTools,
+      callTool: payload => manager.callTool(payload),
+    }, { proxy: 'active', proxyServers: ['external'] })
+
+    const listed = JSON.parse(String(await list.execute({ name: null }, { callId: 'list' })))
+    expect(listed).toEqual([expect.objectContaining({ name: 'external::read' })])
+
+    const refused = await call.execute({ name: 'external::write', arguments: '{}' }, { callId: 'disabled' })
+    expect(JSON.parse(String(refused))).toEqual({
+      dispatchOutcome: 'failed_before_dispatch',
+      isError: true,
+      content: [{ type: 'text', text: 'MCP tool is disabled by the Host: external::write' }],
+    })
+    expect(clientMocks.callTool).not.toHaveBeenCalled()
+
+    await call.execute({ name: 'external::read', arguments: '{}' }, { callId: 'enabled' })
+    expect(clientMocks.callTool).toHaveBeenCalledOnce()
+  })
+
   // https://github.com/moeru-ai/airi/pull/3496
   // ROOT CAUSE:
   // The SDK returns one page per request and replaces its metadata after each list call.
@@ -1133,9 +1316,9 @@ describe('createMcpManager', () => {
     })
     clientMocks.listTools.mockImplementation(async params => page(Number(params?.cursor ?? 0)))
     const [list] = await createMcpTools({ listTools: manager.listTools, callTool: payload => manager.callTool(payload) }, { proxy: 'active' })
-    const result = await list.execute({ name: 'fixture::inspect' }, { messages: [], toolCallId: 'discovery' })
+    const result = await list.execute({ name: 'fixture::inspect' }, { callId: 'discovery' })
 
-    expect(result).toMatchObject([{ name: 'fixture::inspect', inputSchema: tools[1].inputSchema }])
+    expect(JSON.parse(result as string)).toMatchObject([{ name: 'fixture::inspect', inputSchema: tools[1].inputSchema }])
     expect(clientMocks.listTools.mock.calls.map(([params]) => params?.cursor)).toEqual([undefined, '1', '2'])
     expect((await manager.listTools()).map(tool => tool.toolName)).toEqual(['first', 'inspect', 'last'])
     expect(clientMocks.callTool).not.toHaveBeenCalled()
@@ -1287,26 +1470,26 @@ describe('createMcpManager', () => {
     })
     expect(clientMocks.callTool).not.toHaveBeenCalled()
     const request = actions.registerRequest({ ...attribution, text: 'Run the fixture.' }, 71)
-    const tools = await resolveLlmTools({ builtInTools: [], debugTools: [], sparkCommandTools: [], webSearchTools: [], activeTools: await createMcpTools({
+    const tools = await resolveLlmTools({ builtInTools: [], sparkCommandTools: [], webSearchTools: [], activeTools: await createMcpTools({
       listTools: manager.listTools,
-      callTool: (payload, options) => manager.callTool({ ...payload, requestId: request.id, attribution: options?.attribution }, 71, options?.abortSignal),
+      callTool: (payload, options) => manager.callTool({ ...payload, requestId: request.id, attribution: options?.attribution }, 71, options?.signal),
     }, { direct: await manager.listTools() }), attribution })
     clientMocks.callTool.mockResolvedValue({ isError: true, content: [{ type: 'text', text: 'Fixture policy rejected preparation.' }] })
-    const terminal = tools.find(tool => tool.function.name === 'terminal_exec')!
-    expect(tools.some(tool => tool.function.name === 'desktop_screenshot')).toBe(false)
-    expect(terminal.function.description).toContain('Configured Shell executable: fixture-shell.')
-    expect(terminal.function.description).toContain('The bundled MCP includes AUV desktop observation and input.')
-    expect(terminal.function.description).not.toContain('offers no desktop capture or input')
-    expect(terminal.function.description).toContain('Use confirmed facts to work toward the user’s goal.')
-    expect(terminal.function.description).toContain('choose an observation that can resolve the gap')
-    expect(terminal.function.description).toContain('Verify the requested outcome before reporting completion.')
+    const terminal = tools.find(tool => tool.name === 'terminal_exec')!
+    expect(tools.some(tool => tool.name === 'desktop_screenshot')).toBe(false)
+    expect(terminal.description).toContain('Configured Shell executable: fixture-shell.')
+    expect(terminal.description).toContain('The bundled MCP includes AUV desktop observation and input.')
+    expect(terminal.description).not.toContain('offers no desktop capture or input')
+    expect(terminal.description).toContain('Use confirmed facts to work toward the user’s goal.')
+    expect(terminal.description).toContain('choose an observation that can resolve the gap')
+    expect(terminal.description).toContain('Verify the requested outcome before reporting completion.')
     expect(descriptors.find(descriptor => descriptor.toolName === 'terminal_history')?.description).toBe('Configured Shell executable: fixture-shell.')
-    const result = await terminal.execute({ command: 'fixture', call_summary: 'Run fixture', call_icon: [] }, { messages: [], toolCallId: 'direct-call' })
-    expect(result).toMatchObject({ isError: true })
+    const result = await terminal.execute({ command: 'fixture', call_summary: 'Run fixture', call_icon: [] }, { callId: 'direct-call' })
+    expect(JSON.parse(result as string)).toMatchObject({ isError: true })
     expect(clientMocks.callTool).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'terminal_exec', arguments: { command: 'fixture' }, _meta: expect.any(Object) }), undefined, expect.any(Object))
     actions.cancelRequest(request.id, 71)
-    const cancelled = await terminal.execute({ command: 'fixture' }, { messages: [], toolCallId: 'cancelled-call' })
-    expect(cancelled).toMatchObject({ isError: true })
+    const cancelled = await terminal.execute({ command: 'fixture' }, { callId: 'cancelled-call' })
+    expect(JSON.parse(cancelled as string)).toMatchObject({ isError: true })
     expect(clientMocks.callTool).toHaveBeenCalledTimes(1)
     console.info(JSON.stringify({ boundary: 'Real Resolver and Main, controlled MCP client; policy rejection, no executor', prepareCalls: clientMocks.callTool.mock.calls.length, nativeExecutions: 0, disabledDispatches: 0 }))
   })
@@ -1384,13 +1567,13 @@ describe('createMcpManager', () => {
       callTool: payload => manager.callTool(payload),
     }, { proxy: 'active' })
 
-    const result = await callTool.execute({ name: 'terminal::stdio::write', arguments: '{}' }, { messages: [], toolCallId: 'unknown-outcome' })
+    const result = await callTool.execute({ name: 'terminal::stdio::write', arguments: '{}' }, { callId: 'unknown-outcome' })
 
-    expect(result).toEqual({
+    expect(result).toEqual(JSON.stringify({
       dispatchOutcome: 'outcome_unknown',
       isError: true,
       content: [{ type: 'text', text: 'MCP connection closed.' }],
-    })
+    }))
     expect(clientMocks.callTool).toHaveBeenCalledOnce()
     expect(effects).toBe(1)
   })
@@ -1411,13 +1594,13 @@ describe('createMcpManager', () => {
       callTool: payload => manager.callTool(payload),
     }, { proxy: 'active' })
 
-    const result = await callTool.execute({ name, arguments: '{}' }, { messages: [], toolCallId: 'failed-before-dispatch' })
+    const result = await callTool.execute({ name, arguments: '{}' }, { callId: 'failed-before-dispatch' })
 
-    expect(result).toEqual({
+    expect(result).toEqual(JSON.stringify({
       dispatchOutcome: 'failed_before_dispatch',
       isError: true,
       content: [{ type: 'text', text: error }],
-    })
+    }))
     expect(clientMocks.callTool).not.toHaveBeenCalled()
   })
 
