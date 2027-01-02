@@ -70,6 +70,9 @@ const BOUNDS_INTERVAL_IDLE_MS = 100
 const BOUNDS_INTERVAL_MOVING_MS = 33
 /** Changes smaller than this, in pixels, are not sent. */
 const BOUNDS_MIN_CHANGE = 1
+/** Her motion ends so fast once her arm is led, in seconds, about as fast as the arm comes to the pointer. */
+const LED_CALM_FADE = 0.35
+const TAG_LED = 'lunari-led'
 /** The point she is held by may drift this far from the pointer, in pixels, before the window makes up for it. */
 const GRAB_MIN_SHIFT = 0.5
 /** The gap between the pointer and that point as the drag began closes with this time constant, in seconds. */
@@ -448,6 +451,24 @@ function armLead(camera: Camera | undefined, canvas: HTMLElement | undefined) {
   return { box: hold.grab.box, local: hold.grab.local, pointer, camera }
 }
 
+/** Her motion waits while her arm is led. */
+let armCalms = false
+
+/**
+ * Ends the motion she plays while she stands and her arm is led: the clip would bend the part of the arm below the hand
+ * that leads it, as one with a hand on her hip does. She rests until she is let go, or a motion for the grab takes over.
+ */
+function calmForArm() {
+  if (hold?.dragging && hold.byArm) {
+    if (motionState === 'idle')
+      armCalms = viewer.value?.restMotion(TAG_LED, LED_CALM_FADE) ?? false
+  }
+  else if (armCalms) {
+    armCalms = false
+    viewer.value?.releaseMotion(TAG_LED)
+  }
+}
+
 /** Her shoulder in the window and the reach of the arm she is held by, for the main process to tell when it lifts her. */
 function heldArm(): DesktopPetArm | undefined {
   const camera = viewer.value?.camera()
@@ -544,6 +565,8 @@ function onFrame(vrm: VRM) {
   // The camera comes before the boxes, which project through it.
   walk.onFrame(vrm, motionState === 'idle' && !hold?.dragging && !flight.isDown, dt)
   companion.onFrame(vrm, walk.shows)
+  // A clip that starts keeps the pose it finds, so it comes while the pose of the drag is off.
+  calmForArm()
   const camera = viewer.value?.camera()
   const canvas = viewer.value?.canvasElement()
   // A press that took no hold of her, as during a fall, leaves the pose alone.
@@ -767,6 +790,8 @@ onUnmounted(() => {
   stopStateEvents?.()
   stopFlightEvents?.()
   walk.dispose()
+  if (armCalms)
+    viewer.value?.releaseMotion(TAG_LED)
   reactions.dispose()
   packMotions.dispose()
   viewer.value?.setVrmFrameHook(undefined)
