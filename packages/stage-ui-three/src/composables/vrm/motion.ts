@@ -304,6 +304,22 @@ export function useVRMMotion(
     else
       clipFades.delete(name)
   }
+
+  /**
+   * Ends what plays and keeps her in the base idle until release(tag); fidgets wait meanwhile. It may be called each
+   * frame, which also ends a clip that started since. A base idle that plays already goes on from where it is.
+   */
+  function rest(tag: string, duration: number) {
+    if (mode.value === 'hold' && holdTag === tag)
+      return true
+    const playing = currentClip.value
+    const name = playing !== undefined && baseSet.has(playing) ? playing : pick(baseNames)
+    if (!name)
+      return false
+    mode.value = 'hold'
+    holdTag = tag
+    return fadeTo(name, false, duration)
+  }
   // #endregion lunari:desktop-pet
 
   toBase()
@@ -324,6 +340,7 @@ export function useVRMMotion(
     dispose,
     // #region lunari:desktop-pet
     addClip,
+    rest,
     // #endregion lunari:desktop-pet
   }
 }

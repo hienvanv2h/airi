@@ -1239,6 +1239,10 @@ defineExpose({
     vrmMotion.value.addClip(name, clip, options)
     return true
   },
+  /** Ends the body clip playing now and keeps her in the base idle, fading over `fade` seconds, until releaseMotion(tag). */
+  restMotion(tag: string, fade: number) {
+    return vrmMotion.value?.rest(tag, fade) ?? false
+  },
   /** What the body clip playing now is for: her resting motion (`base`), a clip that plays once, or one held. */
   motionMode: computed(() => vrmMotion.value?.mode.value ?? null),
   /** Drives the mouth from outside, by expression name, until called with undefined. */

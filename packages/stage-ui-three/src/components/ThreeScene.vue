@@ -1017,6 +1017,8 @@ defineExpose({
   // #region lunari:desktop-pet
   addMotionClip: (name: string, clip: AnimationClip, options?: { loop?: boolean, fade?: number }) =>
     modelRef.value?.addMotionClip(name, clip, options) ?? false,
+  /** Ends the body clip playing now and keeps her in the base idle until `releaseMotion(tag)`. */
+  restMotion: (tag: string, fade: number) => modelRef.value?.restMotion(tag, fade) ?? false,
   /** What the body clip playing now is for: her resting motion (`base`), a clip that plays once, or one held. */
   motionMode: computed(() => modelRef.value?.motionMode ?? null),
   /** Drives the mouth from outside, by expression name (`aa`, `ih`, `ou`, `ee`, `oh`), until called with undefined. */

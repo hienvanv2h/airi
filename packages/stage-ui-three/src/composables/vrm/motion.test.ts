@@ -227,6 +227,45 @@ describe('useVRMMotion', () => {
     expect(motion.mode.value).toBe('base')
   })
 
+  it('ends a clip and rests in the base until released, whatever starts meanwhile', () => {
+    const { motion, weightOf, step } = setup(metadata)
+    motion.playEmotion('happy')
+    step(1)
+    expect(weightOf('fidget_bounce')).toBe(1)
+    motion.rest('lunari-led', 0.3)
+    step(0.5)
+    expect(motion.currentClip.value).toBe('breathing')
+    expect(weightOf('breathing')).toBe(1)
+    expect(weightOf('fidget_bounce')).toBe(0)
+
+    // Another clip starts, and ends with the next call.
+    motion.hold(['thinking'], 'think')
+    step(0.1)
+    motion.rest('lunari-led', 0.3)
+    step(0.5)
+    expect(weightOf('breathing')).toBe(1)
+    expect(weightOf('thinking')).toBe(0)
+
+    // No fidget comes, and the one who held before cannot end it.
+    step(10)
+    motion.release('think')
+    expect(motion.currentClip.value).toBe('breathing')
+    expect(motion.mode.value).toBe('hold')
+    motion.release('lunari-led')
+    expect(motion.mode.value).toBe('base')
+    step(2.2)
+    expect(motion.currentClip.value).toBe('fidget_look')
+  })
+
+  it('rests without a jump of the base idle that plays already', () => {
+    const mixer = new AnimationMixer(new Object3D())
+    const idle = clip('idle', 4)
+    const motion = useVRMMotion(mixer, new Map(), idle, { fade: 0.5, random: () => 0 })
+    mixer.update(1.5)
+    motion.rest('lunari-led', 0.3)
+    expect(mixer.existingAction(idle)?.time).toBe(1.5)
+  })
+
   it('lets go of a replaced clip once it has faded out, not before', () => {
     const mixer = new AnimationMixer(new Object3D())
     const motion = useVRMMotion(mixer, new Map(), clip('idle', 4), { fade: 0.5, random: () => 0 })
