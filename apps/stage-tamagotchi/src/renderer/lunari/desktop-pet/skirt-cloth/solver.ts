@@ -106,6 +106,8 @@ function swingTurn(turn: Float64Array, ax: number, ay: number, az: number, bx: n
 
 /** Cloth counts as something to lie on from here: the cosine of its tilt. */
 const LOOKS_UP = 0.35
+/** Her legs are felt so far over and under a hand, in meters. */
+const LAP_REACH = 0.2
 
 /** Single pleats reach this much lower than the faces measured for the cloth, in meters. */
 const FLOOR_MARGIN = 0.012
@@ -803,5 +805,14 @@ export function createSkirtCloth(rig: SkirtRig, body: BodySurface, groundOf?: ()
     return highest === -Infinity ? undefined : at.addScaledVector(down, -highest).applyMatrix4(lastHips).y
   }
 
-  return { update, reset, topAt }
+  /** How high her legs are at a place, in the world, as `topAt`; nothing beside them. */
+  function legsAt(point: Vector3) {
+    if (fresh)
+      return undefined
+    const at = v2.copy(point).applyMatrix4(toHips)
+    const high = body.legsOver(at, down, LAP_REACH)
+    return high === undefined ? undefined : at.addScaledVector(down, -high).applyMatrix4(lastHips).y
+  }
+
+  return { update, reset, topAt, legsAt }
 }

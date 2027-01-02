@@ -234,6 +234,7 @@ export class BodySurface {
   /** Filled by `measure`: the legs in their order, then the pelvis. */
   readonly parts: BodyPart[]
   private readonly spoke = new Vector3()
+  private readonly line = new Vector3()
 
   constructor(readonly legs: LegSurface[], readonly pelvis: PelvisSurface) {
     this.parts = Array.from({ length: legs.length + 1 }, () => ({ gap: 0, inward: new Vector3() }))
@@ -259,6 +260,28 @@ export class BodySurface {
     trunk.gap = distance - pelvis.radius(point.x, height, point.z)
     trunk.inward.copy(spoke).multiplyScalar(-1 / distance)
     return Math.min(nearest, trunk.gap)
+  }
+
+  /**
+   * How far up against `down` the legs reach on the line through a point; nothing where the line passes them by.
+   *
+   * @param point - The place; its height does not count, but for how far off the legs may be.
+   * @param down - Down, as long as 1.
+   * @param reach - So far over and under the point they are looked for, in meters.
+   */
+  legsOver(point: Vector3, down: Vector3, reach: number): number | undefined {
+    const { line } = this
+    for (let high = reach; high > -reach;) {
+      this.measure(line.copy(point).addScaledVector(down, -high))
+      let gap = Infinity
+      for (let l = 0; l < this.legs.length; l++)
+        gap = Math.min(gap, this.parts[l].gap)
+      if (gap < 0.0005)
+        return high
+      // The radius changes along the leg, so the gap is a little more than the way to the skin.
+      high -= Math.max(0.0005, gap * 0.8)
+    }
+    return undefined
   }
 
   /** How far down a leg a point is, from 0 to 1. */

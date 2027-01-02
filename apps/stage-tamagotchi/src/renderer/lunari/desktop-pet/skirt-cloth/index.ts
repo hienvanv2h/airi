@@ -67,3 +67,8 @@ export function attachSkirtCloth(vrm: StageVrm, groundOf?: () => Plane | undefin
 export function skirtTop(vrm: StageVrm, point: Vector3, within: number): number | undefined {
   return known.get(vrm)?.topAt(point, within)
 }
+
+/** How high her legs are at a place, in the world, see `legsAt` in `solver.ts`; nothing beside them. */
+export function legsTop(vrm: StageVrm, point: Vector3): number | undefined {
+  return known.get(vrm)?.legsAt(point)
+}

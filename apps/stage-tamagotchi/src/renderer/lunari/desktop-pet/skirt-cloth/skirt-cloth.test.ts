@@ -218,6 +218,22 @@ describe('skirt cloth', () => {
     expect(cloth.topAt(lap, 0.03)).toBeCloseTo(top)
   })
 
+  it('says how high her legs are where the skirt does not reach, and nothing beside them', () => {
+    const { vrm, nodes } = model()
+    const { cloth } = clothOf(vrm)
+    for (const side of ['left', 'right'] as const)
+      nodes[`${side}UpperLeg`].rotation.x = -Math.PI / 2
+    vrm.scene.updateMatrixWorld(true)
+    const leg = nodes.leftUpperLeg.getWorldPosition(new Vector3()).add(new Vector3(0, 0, 0.25))
+    expect(cloth.legsAt(leg)).toBeUndefined()
+    cloth.reset()
+    const top = cloth.legsAt(leg)!
+    expect(top).toBeGreaterThan(leg.y + 0.02)
+    expect(top).toBeLessThan(leg.y + 0.15)
+    expect(cloth.legsAt(leg.clone().setY(top + 0.05))).toBeCloseTo(top, 2)
+    expect(cloth.legsAt(new Vector3(3, leg.y, 0))).toBeUndefined()
+  })
+
   it('gives way to a hand from outside and holds still under it', () => {
     const { vrm, joints, nodes } = model()
     const { cloth } = clothOf(vrm)

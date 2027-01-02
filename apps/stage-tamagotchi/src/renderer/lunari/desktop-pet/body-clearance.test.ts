@@ -68,6 +68,39 @@ describe('createBodyClearance', () => {
     expect(arm.at('leftLowerArm').distanceTo(arm.at('leftUpperArm'))).toBeCloseTo(0.25)
   })
 
+  it('swings a straight arm that is led out of her as a whole, for its elbow has no room', () => {
+    const arm = model()
+    const pose = () => point(arm, new Vector3(-0.7, -0.7, 0.15), new Vector3(-0.68, -0.7, 0.2))
+    pose()
+    const deep = pillar.gap(arm.at('leftLowerArm'))
+    expect(deep).toBeLessThan(-0.03)
+    for (let i = 0; i < 60; i++) {
+      pose()
+      arm.clearance.update(DT)
+    }
+    expect(pillar.gap(arm.at('leftLowerArm'))).toBeGreaterThan(-0.01)
+    expect(arm.at('leftLowerArm').distanceTo(arm.at('leftUpperArm'))).toBeCloseTo(0.25)
+  })
+
+  it('holds an arm still that is led and held still, at any frame rate', () => {
+    for (const rate of [60, 144]) {
+      for (const [first, second] of [[[-1, -0.7, 0.6], [-1, -0.4, 0.2]], [[-0.8, -0.7, 0.6], [-0.1, -0.4, 1]], [[-1, -0.7, 0.4], [-0.4, 0, 0.2]]]) {
+        const arm = model()
+        let [elbow, wrist] = [new Vector3(), new Vector3()]
+        let most = 0
+        for (let i = 0; i < 2 * rate; i++) {
+          point(arm, new Vector3(...first), new Vector3(...second))
+          arm.clearance.update(1 / rate)
+          const now = [arm.at('leftLowerArm'), arm.at('leftHand')]
+          if (i > rate)
+            most = Math.max(most, now[0].distanceTo(elbow), now[1].distanceTo(wrist))
+          ;[elbow, wrist] = now
+        }
+        expect(most, `${first} at ${rate}`).toBeLessThan(0.0003)
+      }
+    }
+  })
+
   it('takes a hand out of her that a pose puts inside', () => {
     const arm = model()
     const pose = () => point(arm, new Vector3(0, -0.6, 0.8), new Vector3(-0.8, 0.2, -0.9))
