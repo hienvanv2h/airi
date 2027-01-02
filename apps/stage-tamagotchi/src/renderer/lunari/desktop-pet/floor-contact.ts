@@ -13,7 +13,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three'
 
 import { findRoom, restHands } from './body-clearance'
 import { HANDS } from './floor'
-import { skirtTop } from './skirt-cloth'
+import { legsTop, skirtTop } from './skirt-cloth'
 import { measureArm, trunkOf } from './trunk-surface'
 
 type HandGoal = 'floor' | 'head' | 'seat' | 'knee' | 'lap' | 'edge'
@@ -83,6 +83,14 @@ export const ON_LAP = { along: 0.6, over: 0.07, onClothes: 0.29, inward: 0.03, t
 const LAP_DEPTH = [0.05, 0.16] as const
 /** A joint of a hand feels for her skirt so near to it, in meters. */
 const FEELS_WITHIN = 0.018
+/**
+ * Where the hem of a short skirt ends under her hand, the hand lies from the cloth down to her bare legs. It does so once
+ * the skirt is under less than `covered` of it. A joint farther over her lap than `farthest` counts as just so far, for
+ * it may be between her legs, in meters. Her thumb does not carry the hand there, it turns up so far at most, in degrees.
+ */
+export const OVER_HEM = { covered: 0.4, farthest: 0.03, thumbUp: 70 }
+/** A thumb has two joints and its tip, the last of the places on a hand. */
+const THUMB_PLACES = 3
 /** Half as thick as the hand is from the wrist to the knuckles, and as a finger is, in meters: one hand lies on the other. */
 export const THICK = { palm: 0.012, finger: 0.009 }
 /** How steep a hand lies there at most, along the fingers and across them. */
@@ -159,6 +167,30 @@ function slopeOf(points: [number, number, number][]): [number, number] {
   }
   const by = aa * bb - ab * ab
   return by < 1e-10 ? [0, 0] : [(ah * bb - bh * ab) / by, (bh * aa - ah * ab) / by]
+}
+
+/**
+ * The slopes along and across at which a hand comes nearest to what is under it, without going in: it lies on the highest
+ * places. A place farther under it than `farthest` counts as just so far. The points are as those of `slopeOf`.
+ */
+function layOver(points: [number, number, number][], farthest: number): [number, number] {
+  let best: [number, number] = [0, 0]
+  let least = Infinity
+  for (let i = -8; i <= 8; i++) {
+    for (let j = -8; j <= 8; j++) {
+      const [along, across] = [i / 8 * STEEPEST[0], j / 8 * STEEPEST[1]]
+      const heights = points.map(([a, b, h]) => h - along * a - across * b)
+      const top = Math.max(...heights)
+      const gap = heights.reduce((sum, height) => sum + Math.min(farthest, top - height), 0) / points.length
+      // Of two that are as near the more level one.
+      const worth = gap + 0.002 * (Math.abs(along) + Math.abs(across))
+      if (worth < least) {
+        least = worth
+        best = [along, across]
+      }
+    }
+  }
+  return best
 }
 
 /** All of her but her arms: the hands come down to the floor, she does not come up to them. */
@@ -262,6 +294,8 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
   /** How a hand lies on her skirt: how much higher than on her bare lap, and how steep along the fingers and across them. */
   interface OnCloth { higher: number, along: number, across: number }
   const onCloth: Record<'left' | 'right', OnCloth | undefined> = { left: undefined, right: undefined }
+  /** How far her thumb turns up from under the palm where it would carry the hand, in degrees. */
+  const thumbUp = { left: 0, right: 0 }
   /** A part of a hand between two joints, and half its thickness. */
   interface HandPart { from: Vector3, to: Vector3, thick: number }
   /** How the upper hand lies on the lower one, in the space of the lower one: its palm, its fingers and its back. */
@@ -318,7 +352,7 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
         turned.set(bone, kept)
         // The last one is the thumb.
         if (finger === 4)
-          by.setFromAxisAngle(UP, THUMB.inward[i] * (side === 'left' ? 1 : -1) * DEG).premultiply(underPalm.setFromAxisAngle(axis.set(flip, 0, 0), THUMB.under[i] * DEG))
+          by.setFromAxisAngle(UP, THUMB.inward[i] * (side === 'left' ? 1 : -1) * DEG).premultiply(underPalm.setFromAxisAngle(axis.set(flip, 0, 0), (THUMB.under[i] - (i === 0 ? thumbUp[side] : 0)) * DEG))
         else
           by.setFromAxisAngle(axis.set(0, 0, -mirror), bend[i] * DEG)
         bone.quaternion.slerp(by, share)
@@ -387,7 +421,7 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
 
   /**
    * Lays the hand on her lap on the cloth that is really under it: as steep as the cloth is, along and across, and so high
-   * that no joint of it is in the cloth. Works on `goal`, `normal` and `fingers`.
+   * that no joint of it is in the cloth. Past the hem of a short skirt it lies on her legs, see `OVER_HEM`. Works on `goal`, `normal` and `fingers`.
    */
   function feelLap(side: 'left' | 'right', size: number, mirror: number, palmLength: number) {
     // Places on the hand against the palm, in the space of the hand, whose x runs along the fingers.
@@ -401,24 +435,50 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
       const x = fingers.clone().multiplyScalar(mirror)
       return new Quaternion().setFromRotationMatrix(matrix.makeBasis(x, normal, new Vector3().crossVectors(x, normal)))
     }
-    const feel = (turn: Quaternion) => joints.flatMap((place) => {
+    // The palm, the wrist and the fingers; the thumb comes last.
+    const carrying = joints.length - THUMB_PLACES
+    const feel = (turn: Quaternion) => joints.map((place, i) => {
       const at = place.clone().multiplyScalar(size).applyQuaternion(turn)
-      const top = skirtTop(vrm, feels.copy(goal).add(at), FEELS_WITHIN * size)
-      return top === undefined ? [] : [{ at, top }]
+      return { at, skirt: skirtTop(vrm, feels.copy(goal).add(at), FEELS_WITHIN * size), thumb: i >= carrying, thick: i < 2 ? THICK.palm : THICK.finger }
     })
+    type Felt = ReturnType<typeof feel>
+    const onSkirt = (felt: Felt) => felt.flatMap(({ at, skirt, thumb }) => skirt === undefined ? [] : [{ at, top: skirt, thumb }])
+    /** The skirt gives way under a hand, her legs do not. */
+    const onLap = (felt: Felt) => felt.flatMap(({ at, skirt = -Infinity, thumb, thick }) => {
+      const top = Math.max(skirt, (legsTop(vrm, feels.copy(goal).add(at)) ?? -Infinity) + thick * size)
+      return top === -Infinity ? [] : [{ at, top, thumb }]
+    })
+    const over = ({ at, top }: { at: Vector3, top: number }) => top - goal.y - at.y
+    const fit = ({ at, top }: { at: Vector3, top: number }): [number, number, number] => [at.dot(flat), at.dot(beside), top - at.y]
 
     const was = onCloth[side]
-    // Her fingers bend a little, so it is the joints that come to lie along the cloth, not the back of the hand.
-    const found = still && was ? [] : feel(turnTo(0, 0))
-    if (found.length > 3) {
-      const slope = slopeOf(found.map(({ at, top }) => [at.dot(flat), at.dot(beside), top - at.y]))
-      const [along, across] = slope.map((by, i) => Math.min(STEEPEST[i], Math.max(-STEEPEST[i], by)))
-      const keep = was ? Math.exp(-lastStep / FOLLOWS) : 0
+    const keep = was ? Math.exp(-lastStep / FOLLOWS) : 0
+    const lie = ([along, across]: [number, number], highest: (felt: Felt) => number) => {
       const now = { higher: 0, along: along + ((was?.along ?? 0) - along) * keep, across: across + ((was?.across ?? 0) - across) * keep }
-      const under = feel(turnTo(now.along, now.across))
-      const higher = Math.max(...(under.length > 0 ? under : found).map(({ at, top }) => top - goal.y - at.y)) + ON_LAP.onSkirt * size
+      const felt = feel(turnTo(now.along, now.across))
+      const higher = highest(felt) + ON_LAP.onSkirt * size
       now.higher = higher + ((was?.higher ?? higher) - higher) * keep
       onCloth[side] = now
+      return { felt, higher: now.higher }
+    }
+    // Her fingers bend a little, so it is the joints that come to lie along the cloth, not the back of the hand.
+    const level = still && was ? [] : feel(turnTo(0, 0))
+    const found = onSkirt(level)
+    const covered = found.filter(({ thumb }) => !thumb).length
+    const lap = level.length > 0 && covered < OVER_HEM.covered * carrying ? onLap(level).filter(({ thumb }) => !thumb) : []
+    if (lap.length > 3) {
+      const { felt, higher } = lie(layOver(lap.map(fit), OVER_HEM.farthest * size), felt => Math.max(...onLap(felt).filter(({ thumb }) => !thumb).map(over)))
+      // The thumb turns until it lies there as well. It is about as long as the palm.
+      const sunk = Math.max(-palmLength, ...onLap(felt).filter(({ thumb }) => thumb).map(over)) - higher
+      const up = Math.min(OVER_HEM.thumbUp, Math.max(0, thumbUp[side] + sunk / palmLength / DEG))
+      thumbUp[side] += (up - thumbUp[side]) * (1 - keep)
+    }
+    else if (found.length > 3) {
+      const slope = slopeOf(found.map(fit)).map((by, i) => Math.min(STEEPEST[i], Math.max(-STEEPEST[i], by))) as [number, number]
+      lie(slope, (felt) => {
+        const under = onSkirt(felt)
+        return Math.max(...(under.length > 0 ? under : found).map(over))
+      })
     }
     const now = onCloth[side]
     if (!now)
@@ -699,8 +759,10 @@ export function createFloorContact(vrm: VRM, floor: PetFloor) {
           passes = both * 16 * (way * (1 - way)) ** 2
           shares.edge = both - shares.lap
         }
-        if (shares.lap <= 0)
+        if (shares.lap <= 0) {
           onCloth[side] = undefined
+          thumbUp[side] = 0
+        }
         if (shares.lap > 0) {
           const bend = side === near ? FINGERS_BEND.upper : FINGERS_BEND.lower
           bendFingers(side, bend, Math.min(1, shares.lap))

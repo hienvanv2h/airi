@@ -30,6 +30,13 @@ export const BODY_CLEARANCE = {
    */
   clipGive: 0.045,
   clipHandGive: 0.02,
+  /**
+   * The elbow of a straight arm has no room to swing, so an arm that is led swings at the shoulder as a whole instead: all
+   * of it when straight, less the more it bends, up to an elbow this far off the line to the wrist as a part of the upper arm.
+   */
+  ledStraight: 0.5,
+  /** An arm that is led lies so near to where it just touches her, in meters. */
+  settled: 0.0005,
   /** Half of a hand and of a finger, less what they give: a clip may lay a hand on her cheek or her heart. */
   hand: 0.006,
   /** How fast an arm comes back. It gives way at once, or it would show inside her. */
@@ -80,6 +87,8 @@ export interface ArmRoom {
   second: number
   /** How far the hand rests on something, 0 to 1: then the wrist stays, and the elbow alone makes room. */
   rests?: number
+  /** How far the arm is led by the hand, 0 to 1: then it swings as a whole where its elbow has no room. */
+  led?: number
 }
 
 const toward = new Vector3()
@@ -104,7 +113,7 @@ function reachWith(shoulder: Vector3, elbowTo: Vector3, wristTo: Vector3, elbow:
 /** Moves the elbow and the wrist until the sleeve lies on her. `hand` does the same for the hand and tells whether it touched. */
 export function findRoom(arm: ArmRoom, hand?: () => boolean) {
   const options = BODY_CLEARANCE
-  const { trunk, shape, more, scale, shoulder, elbowTo, wristTo, rests = 0 } = arm
+  const { trunk, shape, more, scale, shoulder, elbowTo, wristTo, rests = 0, led = 0 } = arm
   const depth = (room: number) => {
     const missing = room - trunk.gap(checked, false)
     if (missing > 0)
@@ -114,11 +123,15 @@ export function findRoom(arm: ArmRoom, hand?: () => boolean) {
   reachWith(shoulder, elbowTo, wristTo, arm.elbow, arm.first, arm.second)
   for (let pass = 0; pass < options.passes; pass++) {
     let touched = false
+    const long = toward.subVectors(wristTo, shoulder).length()
+    const aside = checked.subVectors(elbowTo, shoulder).addScaledVector(toward, -checked.dot(toward) / (long * long)).length()
+    const whole = led * (1 - rests) * Math.max(0, 1 - aside / (arm.first * options.ledStraight)) * long / arm.first
     for (const way of UPPER) {
       checked.lerpVectors(shoulder, elbowTo, way)
       const missing = depth(thickness(shape.upper, way) - options.upperGive - more)
       if (missing > 0) {
         elbowTo.addScaledVector(wayOut, missing * scale / way)
+        wristTo.addScaledVector(wayOut, missing * scale / way * whole)
         touched = true
       }
     }
@@ -185,6 +198,21 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
     return missing
   }
 
+  // Of an arm that is led: how far it is moved as the pose of a clip, and the two ends between which its place is.
+  const elbowPosed = new Vector3()
+  const wristPosed = new Vector3()
+  const elbowNear = new Vector3()
+  const wristNear = new Vector3()
+  const elbowFar = new Vector3()
+  const wristFar = new Vector3()
+
+  /** Where the fingers are with the arm moved, into `point`. */
+  function fingerTo(i: number, second: number) {
+    from.copy(wrist).sub(elbow).divideScalar(second)
+    to.copy(wristTo).sub(elbowTo).normalize()
+    return point.copy(fingerAt[i]).applyQuaternion(lowerTurn.setFromUnitVectors(from, to)).add(wristTo)
+  }
+
   /** Turns a bone by a rotation of the world. */
   function turnBone(bone: Object3D, by: Quaternion) {
     bone.parent!.getWorldQuaternion(parent)
@@ -211,7 +239,7 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
     wristTo.copy(wrist).addScaledVector(arm.wristBy, keep)
     const straighten = () => reachWith(shoulder, elbowTo, wristTo, elbow, first, second)
     const rests = resting.get(vrm)?.[arm.side] ?? 0
-    findRoom({ trunk, shape: arm.shape, more, scale, shoulder, elbowTo, wristTo, elbow, first, second, rests }, () => {
+    const room = () => findRoom({ trunk, shape: arm.shape, more, scale, shoulder, elbowTo, wristTo, elbow, first, second, rests, led: 1 - posed }, () => {
       let touched = false
       from.copy(wrist).sub(elbow).divideScalar(second)
       to.copy(wristTo).sub(elbowTo).normalize()
@@ -226,6 +254,57 @@ export function createBodyClearance(vrm: StageVrm, trunk: Pick<TrunkSurface, 'ga
       }
       return touched
     })
+    // An arm that is led all the way does not need this way.
+    if (posed > 0)
+      room()
+    if (posed < 1) {
+      // That ends anywhere outside her, a little elsewhere in each frame, and an arm that is held still would shake. So one
+      // that is led goes on from where it is: only as far out as it takes to just touch her, or back to there.
+      elbowPosed.copy(elbowTo).sub(elbow)
+      wristPosed.copy(wristTo).sub(wrist)
+      const deepest = () => {
+        let most = 0
+        for (const [list, ways, give, start, end] of [[arm.shape.upper, UPPER, options.upperGive, shoulder, elbowTo], [arm.shape.lower, LOWER, options.lowerGive, elbowTo, wristTo]] as const) {
+          for (const way of ways)
+            most = Math.max(most, thickness(list, way) - give - more - trunk.gap(point.lerpVectors(start, end, way), false))
+        }
+        for (let i = 0; i < arm.fingers.length; i++)
+          most = Math.max(most, options.hand - options.clipHandGive * posed - trunk.gap(fingerTo(i, second), false))
+        return most
+      }
+      // From the pose, or from where the arm is when that is inside her, to a place outside.
+      elbowNear.set(0, 0, 0)
+      wristNear.set(0, 0, 0)
+      elbowFar.copy(arm.elbowBy)
+      wristFar.copy(arm.wristBy)
+      const moveBy = (share: number) => {
+        elbowTo.lerpVectors(elbowNear, elbowFar, share).add(elbow)
+        wristTo.lerpVectors(wristNear, wristFar, share).add(wrist)
+        straighten()
+        return deepest()
+      }
+      let least = moveBy(1)
+      const touched = least > options.settled
+      if (touched) {
+        room()
+        least = deepest()
+        elbowNear.copy(elbowFar)
+        wristNear.copy(wristFar)
+        elbowFar.copy(elbowTo).sub(elbow)
+        wristFar.copy(wristTo).sub(wrist)
+      }
+      const enough = Math.max(least, options.settled)
+      let [near, far] = [0, 1]
+      if (moveBy(0) <= enough)
+        far = 0
+      for (let i = 0; i < 10 && far > 0; i++) {
+        const middle = (near + far) / 2
+        moveBy(middle) <= enough ? far = middle : near = middle
+      }
+      moveBy(touched ? far : Math.max(far, keep))
+      elbowTo.sub(elbow).lerp(elbowPosed, posed).add(elbow)
+      wristTo.sub(wrist).lerp(wristPosed, posed).add(wrist)
+    }
     const farthest = options.farthest * scale
     const step = options.fastest * scale * dt
     for (const [by, now, next] of [[arm.elbowBy, elbow, elbowTo], [arm.wristBy, wrist, wristTo]] as const) {
